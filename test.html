@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowball Ops — Connection test</title>
+<link rel="icon" href="assets/snowball_icon.png">
+<link rel="stylesheet" href="css/style.css">
+<style>
+  body { overflow: auto; }
+  .card { margin: 40px auto !important; justify-self: center; }
+  .step { display: flex; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+  .dot { width: 14px; height: 14px; border-radius: 50%; background: #556; flex: none; }
+  .ok .dot { background: #49d17d; } .bad .dot { background: #ff6b61; } .wait .dot { background: #ffc24a; animation: p 1s infinite; }
+  @keyframes p { 50% { opacity: .3; } }
+  #code-big { font: 900 44px ui-monospace, Menlo, monospace; letter-spacing: .2em; }
+</style>
+</head>
+<body>
+<div class="menus" style="position:static"><div class="bg"></div>
+<div class="card">
+  <h2>Connection test</h2>
+  <p class="small">Checks that two school computers can connect for Snowball Ops. Takes about a minute. Open this page on <b>two</b> computers on the school network.</p>
+  <div id="s1" class="step"><span class="dot"></span><span>Matchmaking server reachable</span></div>
+  <div id="s2" class="step"><span class="dot"></span><span>Computer-to-computer connection</span></div>
+  <div id="s3" class="step"><span class="dot"></span><span>Speed (round trip)</span></div>
+  <div class="two">
+    <div class="pane"><h3>Computer 1</h3><button class="btn" id="b-host">Make a test code</button><div id="code-big"></div></div>
+    <div class="pane"><h3>Computer 2</h3><input id="code" class="code-in" maxlength="4" placeholder="CODE"><button class="btn" id="b-join">Connect</button></div>
+  </div>
+  <p id="out" class="msg"></p>
+  <p class="small"><a href="./">← Back to the game</a></p>
+</div></div>
+<script src="vendor/peerjs.min.js"></script>
+<script type="module">
+import { CONFIG } from './js/config.js';
+import { roomCode } from './js/shared.js';
+const $ = (id) => document.getElementById(id);
+const set = (id, cls, txt) => { const e = $(id); e.className = 'step ' + cls; if (txt) e.lastElementChild.textContent = txt; };
+const PFX = CONFIG.PEER_PREFIX + 'test-';
+
+async function routeType(conn) {
+  try {
+    const pc = conn.peerConnection; const st = await pc.getStats();
+    let pair = null; st.forEach((r) => { if (r.type === 'candidate-pair' && (r.selected || r.nominated) && r.state === 'succeeded') pair = r; });
+    if (!pair) return '';
+    const loc = st.get(pair.localCandidateId);
+    return { host: 'direct on the local network', srflx: 'direct through the internet', prflx: 'direct', relay: 'through a relay server (works, slightly slower)' }[loc?.candidateType] || '';
+  } catch { return ''; }
+}
+
+function serverCheck(peer) {
+  set('s1', 'wait');
+  peer.on('open', () => set('s1', 'ok', 'Matchmaking server reachable ✓'));
+  peer.on('error', (e) => {
+    if (e.type === 'peer-unavailable') { set('s2', 'bad', 'No test with that code — check the code on Computer 1.'); return; }
+    set('s1', 'bad', 'Matchmaking server blocked or unreachable (' + e.type + ')');
+    $('out').textContent = 'The school network seems to block 0.peerjs.com. Ask IT to allow it, or tell Claude to switch the game to the Firebase fallback.';
+  });
+}
+
+function pingLoop(conn) {
+  const rtts = [];
+  conn.on('data', async (m) => {
+    if (m.t === 'ping') conn.send({ t: 'pong', ts: m.ts });
+    if (m.t === 'pong') {
+      rtts.push(performance.now() - m.ts);
+      if (rtts.length < 10) conn.send({ t: 'ping', ts: performance.now() });
+      else {
+        const avg = rtts.reduce((a, b) => a + b, 0) / rtts.length;
+        set('s3', avg < 150 ? 'ok' : 'bad', `Round trip ${avg.toFixed(0)} ms ${avg < 60 ? '— excellent' : avg < 150 ? '— fine for the game' : '— laggy'}`);
+        const how = await routeType(conn);
+        $('out').textContent = (avg < 150 ? '✅ You’re good to play. ' : '⚠️ It works but may lag. ') + (how ? 'Connected ' + how + '.' : '');
+        conn.send({ t: 'done', avg, how });
+      }
+    }
+    if (m.t === 'done') { set('s3', 'ok', `Round trip ${m.avg.toFixed(0)} ms`); $('out').textContent = '✅ Connected. ' + (m.how ? 'Route: ' + m.how + '.' : ''); }
+  });
+}
+
+$('b-host').onclick = () => {
+  const code = roomCode(); $('b-host').disabled = true;
+  const peer = new Peer(PFX + code); serverCheck(peer);
+  peer.on('open', () => { $('code-big').textContent = code; set('s2', 'wait', 'Waiting for Computer 2 to type the code…'); });
+  peer.on('connection', (conn) => {
+    conn.on('open', () => { set('s2', 'ok', 'Computer-to-computer connection ✓'); set('s3', 'wait'); pingLoop(conn); conn.send({ t: 'ping', ts: performance.now() }); });
+  });
+};
+$('b-join').onclick = () => {
+  const code = $('code').value.trim().toUpperCase(); if (code.length !== 4) return;
+  $('b-join').disabled = true;
+  const peer = new Peer(); serverCheck(peer);
+  peer.on('open', () => {
+    set('s2', 'wait', 'Connecting…');
+    const conn = peer.connect(PFX + code, { reliable: true });
+    const to = setTimeout(() => { set('s2', 'bad', 'Could not connect computer-to-computer (blocked by the network?)'); $('out').textContent = 'The network may block WebRTC. Try a different network (e.g. a phone hotspot) to confirm, then tell Claude.'; }, 20000);
+    conn.on('open', () => { clearTimeout(to); set('s2', 'ok', 'Computer-to-computer connection ✓'); set('s3', 'wait'); pingLoop(conn); });
+  });
+};
+$('code').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); };
+</script>
+</body>
+</html>

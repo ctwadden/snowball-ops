@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Snowball Ops — Staff Snowball Showdown</title>
+<meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
+<link rel="icon" href="assets/snowball_icon.png">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div id="world"></div>
+
+<!-- ============ MENUS ============ -->
+<section id="menus" class="menus">
+  <div class="bg"></div>
+  <div class="card" id="screen-signin">
+    <h1 class="logo">SNOWBALL<span>OPS</span></h1>
+    <p class="tag">Staff Snowball Showdown · Winter Break Edition</p>
+    <div id="google-area" class="hidden">
+      <div id="gbtn"></div>
+      <p class="small">School Google accounts only (@gnspes.ca or @hrce.ca). You get a ✓ next to your name.</p>
+      <div class="or"><span>or</span></div>
+    </div>
+    <div id="name-area">
+      <label for="name">Your name (what other teachers will see)</label>
+      <input id="name" maxlength="24" placeholder="e.g. Mr. Wadden" autocomplete="nickname">
+      <button id="btn-name" class="btn">Play with just a name</button>
+    </div>
+    <p id="signin-msg" class="msg"></p>
+    <p class="small links"><a href="test.html" target="_blank">Connection test</a> · <a href="#" id="link-how">How to play</a></p>
+  </div>
+
+  <div class="card hidden" id="screen-face">
+    <h2>Put your face in the game</h2>
+    <p class="small">Your photo stays on this computer and goes straight to the other players during the match. It is never uploaded to a website or server.</p>
+    <div class="face-row">
+      <div class="face-stage">
+        <video id="cam" playsinline muted class="hidden"></video>
+        <canvas id="face-canvas" width="320" height="320"></canvas>
+      </div>
+      <div class="face-tools">
+        <button id="btn-cam" class="btn alt">📷 Use webcam</button>
+        <button id="btn-snap" class="btn hidden">Take photo</button>
+        <label class="btn alt file">🖼 Upload a photo<input id="file" type="file" accept="image/*"></label>
+        <label class="row">Zoom <input id="zoom" type="range" min="0.5" max="4" step="0.01" value="1"></label>
+        <p class="small">Drag the photo to centre your face in the circle.</p>
+        <label class="row chk"><input id="remember" type="checkbox" checked> Remember my face on this computer</label>
+        <button id="btn-forget" class="link hidden">Forget my saved face</button>
+      </div>
+    </div>
+    <p id="face-msg" class="msg"></p>
+    <div class="actions">
+      <button id="btn-skip" class="btn ghost">Skip (cartoon face)</button>
+      <button id="btn-face-done" class="btn">Looks good →</button>
+    </div>
+  </div>
+
+  <div class="card hidden" id="screen-play">
+    <h2>Hi, <span id="hello-name"></span> <span id="hello-ver"></span></h2>
+    <div class="two">
+      <div class="pane">
+        <h3>Host a game</h3>
+        <label>Mode
+          <select id="mode"><option value="ctf">Capture the Flag (Staff Room vs Hallway)</option><option value="teams">Team Freeze (Staff Room vs Hallway)</option><option value="ffa">Free-for-all</option></select>
+        </label>
+        <label>Round length
+          <select id="round"><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="480">8 minutes</option></select>
+        </label>
+        <button id="btn-host" class="btn">Host a game</button>
+        <p class="small">You get a 4-letter code to give the others. Keep this tab open: your browser runs the game.</p>
+      </div>
+      <div class="pane">
+        <h3>Join a game</h3>
+        <label>Room code<input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" class="code-in"></label>
+        <button id="btn-join" class="btn">Join</button>
+        <p class="small">Ask the host for the code.</p>
+      </div>
+    </div>
+    <label class="row">Graphics
+      <select id="quality"><option value="high">High (laptops/desktops)</option><option value="low">Fast (Chromebooks/older laptops)</option></select>
+    </label>
+    <p id="play-msg" class="msg"></p>
+    <div class="actions"><button id="btn-back-face" class="btn ghost">← Change face</button></div>
+  </div>
+</section>
+
+<!-- ============ HUD ============ -->
+<section id="hud" class="hidden">
+  <div id="crosshair"></div>
+  <div id="charge"></div>
+  <div id="hitmarker">✕</div>
+  <div id="timer">0:00</div>
+  <div id="mini"></div>
+  <div id="feed"></div>
+  <div id="ammo"></div>
+  <div id="pile-hint" class="hidden">Refilling snowballs…</div>
+  <div id="melee-hint" class="hidden"></div>
+  <div id="flag-banner" class="hidden"></div>
+  <div id="chill"></div>
+  <div id="warmth"><span>🌡 Body heat</span><div class="bar"><i></i></div><b id="warmth-n">100%</b></div>
+  <div id="frozen" class="hidden"><img src="assets/splat.png" alt=""><div><b>FROZEN!</b><span id="frozen-by"></span><div class="thaw"><i id="thaw-bar"></i></div><em id="frozen-t">Warming up…</em></div></div>
+  <div id="scoreboard"><h2 id="sb-title">Scoreboard</h2><div id="sb-body"></div><div id="sb-actions"></div></div>
+
+  <div id="menu" class="panel">
+    <div class="room"><small>ROOM CODE</small><b id="room-code">----</b><button id="btn-copy" class="link">copy link</button></div>
+    <button id="btn-resume" class="btn big">Click to play</button>
+    <div id="lobby-state" class="small"></div>
+    <div id="host-controls" class="hidden">
+      <div class="row gap">
+        <button id="btn-start" class="btn">Start round</button>
+        <button id="btn-bot-add" class="btn alt">+ Bot</button>
+        <button id="btn-bot-rem" class="btn alt">− Bot</button>
+        <select id="mode-live"><option value="ctf">Capture the Flag</option><option value="teams">Team Freeze</option><option value="ffa">Free-for-all</option></select>
+      </div>
+    </div>
+    <h4>Players <span id="pcount"></span></h4>
+    <ul id="plist"></ul>
+    <details>
+      <summary>Settings &amp; controls</summary>
+      <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
+      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
+    </details>
+    <button id="btn-leave" class="link danger">Leave game</button>
+  </div>
+</section>
+
+<div id="howto" class="modal hidden"><div class="card">
+  <h2>How to play</h2>
+  <ol>
+    <li>One teacher clicks <b>Host a game</b> and reads out the 4-letter code.</li>
+    <li>Everyone else clicks <b>Join</b> and types the code (up to 12 players).</li>
+    <li>The host picks a mode and clicks <b>Start round</b>.</li>
+    <li><b>Body heat:</b> snowballs cool you down (headshots more). At zero you freeze solid in an ice block: no moving or throwing until you warm up. Snowballs that hit you while you're frozen keep you frozen longer.</li>
+    <li><b>Snow down the jacket:</b> get right next to an enemy and press <b>F</b> (or right-click) to freeze them instantly. Then everyone can pile on.</li>
+    <li><b>Capture the Flag:</b> each team defends the flag in its snow fort. Grab theirs and bring it to your base ring while your own flag is home. Freeze a carrier to make them drop it. First to 3 captures wins.</li>
+    <li>Hold the mouse to throw harder and farther. Refill at the snow piles with blue rings.</li>
+  </ol>
+  <p class="small">Your face photo and name only go to the players in your match, and nothing is saved on a server. Built for staff, demo-only, no student data.</p>
+  <button class="btn" id="btn-howto-close">Got it</button>
+</div></div>
+
+<script src="vendor/peerjs.min.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

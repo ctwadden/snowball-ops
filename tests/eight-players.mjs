@@ -1,0 +1,96 @@
+// Load test: 1 host + 7 joining "teachers" in separate headless Chrome contexts, over real PeerJS/WebRTC.
+// Run (from a folder with playwright installed): node eight-players.mjs <game-folder> [seconds]
+import { chromium } from 'playwright';
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+// Built-in static server for the game folder (argv[2]), so the test doesn't depend on another server.
+const ROOT = path.resolve(process.argv[2] || '.');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.json': 'application/json' };
+const server = http.createServer((req, res) => {
+  const u = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  const f = path.join(ROOT, u.endsWith('/') ? u + 'index.html' : u);
+  if (!f.startsWith(ROOT)) { res.writeHead(403).end(); return; }
+  fs.readFile(f, (err, data) => { if (err) { res.writeHead(404).end(); return; } res.writeHead(200, { 'Content-Type': TYPES[path.extname(f)] || 'application/octet-stream' }).end(data); });
+}).listen(0, '127.0.0.1');
+await new Promise((r) => server.on('listening', r));
+const BASE = `http://127.0.0.1:${server.address().port}/`;
+const SECS = +(process.argv[3] || 60);
+const N = 8;
+const browser = await chromium.launch({ channel: 'chrome', headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--disable-background-timer-throttling', '--disable-renderer-backgrounding', '--disable-backgrounding-occluded-windows', '--autoplay-policy=no-user-gesture-required'] });
+const errors = [];
+const pages = [];
+async function open(url, label) {
+  const ctx = await browser.newContext({ viewport: { width: 640, height: 400 } });
+  const page = await ctx.newPage();
+  page.on('pageerror', (e) => errors.push(`${label}: ${e.message}`));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(`${label}: ${m.text()}`); });
+  await page.goto(url);
+  pages.push({ page, label });
+  return page;
+}
+const t0 = Date.now();
+const host = await open(`${BASE}?auto=host&name=Host%20Teacher&quality=low&mode=ctf&autoplay=1`, 'host');
+await host.waitForFunction(() => window.__snow?.code, null, { timeout: 30000 });
+const code = await host.evaluate(() => window.__snow.code);
+console.log('room code', code, `(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+for (let i = 1; i < N; i++) {
+  // Render only some clients so the test machine isn't the bottleneck.
+  const nr = i > 2 ? '&norender=1' : '';
+  await new Promise((r) => setTimeout(r, 1500));
+  await open(`${BASE}?auto=join&code=${code}&name=Teacher%20${i}&quality=low&autoplay=1${nr}`, `t${i}`);
+}
+try {
+  await Promise.all(pages.map(({ page }) => page.waitForFunction(() => window.__snow?.game?.myId, null, { timeout: 30000 })));
+} catch (e) {
+  for (const { page, label } of pages) console.log(label, await page.evaluate(() => ({ id: window.__snow?.game?.myId, msg: document.getElementById('play-msg').textContent, net: !!window.__snow })));
+  console.log(errors.join('\n')); await browser.close(); process.exit(1);
+}
+console.log('all joined', `(${((Date.now() - t0) / 1000).toFixed(1)}s)`);
+await host.evaluate(() => window.__snow.host.handle('HOST', { t: 'start' }));
+const start = Date.now();
+await new Promise((r) => setTimeout(r, SECS * 1000));
+const elapsed = (Date.now() - start) / 1000;
+// Scripted combat over the network: t1 (blue) puts snow down the host's (red) jacket; t3 (blue) throws at t4 (red).
+async function scripted(page, targetId, kind) {
+  return page.evaluate(async ({ targetId, kind }) => {
+    const g = window.__snow.game; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    window.__noAuto = true;
+    let tries = 0;
+    for (let i = 0; i < 6; i++) {
+      const tp = g.players.get(targetId); if (!tp || !g.alive) { await sleep(800); continue; }
+      const d = kind === 'mel' ? 1.4 : 4;
+      g.pos.set(tp.cur.x + d, tp.cur.y, tp.cur.z); g.vel.set(0, 0, 0);
+      g.yaw = Math.PI / 2; g.pitch = 0; // face -x, toward the target
+      await sleep(250);
+      const t2 = g.players.get(targetId); g.pos.set(t2.cur.x + d, t2.cur.y, t2.cur.z);
+      if (kind === 'mel') { g.lastMelee = 0; g.meleeAttack(); } else { g.ammo = 6; g.lastThrow = 0; g.throwBall(g.yaw, -0.08, 0.3); }
+      tries++; await sleep(1400);
+    }
+    return tries;
+  }, { targetId, kind });
+}
+const ids = {};
+for (const { page, label } of pages) ids[label] = await page.evaluate(() => window.__snow.game.myId);
+await Promise.all([scripted(pages[1].page, ids.host, 'mel'), scripted(pages[3].page, ids.t4, 'th')]);
+const hostState = await host.evaluate(() => {
+  const h = window.__snow.host;
+  return { phase: h.phase, caps: h.caps, players: [...h.players.values()].map((p) => ({ name: p.name, team: p.team, hits: p.hits, freezes: p.freezes, outs: p.outs })), conns: h.net.conns.size };
+});
+const clients = [];
+for (const { page, label } of pages) {
+  clients.push(await page.evaluate((label) => {
+    const g = window.__snow.game;
+    return { label, others: g.players.size, snaps: g.stats.snaps, throwsSeen: g.stats.throwsSeen, hitsSeen: g.stats.hitsSeen, jacketsSeen: g.stats.jacketsSeen, phase: g.phase, fps: null };
+  }, label));
+}
+console.log('host:', JSON.stringify(hostState, null, 0));
+console.table(clients.map((c) => ({ ...c, snapsPerSec: +(c.snaps / elapsed).toFixed(1) })));
+const realErrors = errors.filter((e) => !/ERR_CONNECTION_RESET/.test(e));
+const ok = realErrors.length === 0 && hostState.players.find((p) => p.name === 'Teacher 1').freezes > 0 && hostState.players.find((p) => p.name === 'Teacher 3').hits > 0 && hostState.players.length === N && clients.every((c) => c.others === N - 1 && c.snaps / elapsed > 10);
+const totalHits = hostState.players.reduce((s, p) => s + p.hits, 0);
+console.log(`players on host: ${hostState.players.length}, total hits: ${totalHits}, errors: ${realErrors.length} (+${errors.length - realErrors.length} local-server resets ignored)`);
+if (realErrors.length) console.log(realErrors.slice(0, 15).join('\n'));
+console.log(ok ? 'PASS: 8 players connected, >10 updates/sec each, network hit + jacket freeze registered' : 'FAIL');
+await browser.close(); server.close();
+process.exit(ok ? 0 : 1);

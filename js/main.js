@@ -1,0 +1,234 @@
+// Screens and glue: sign-in -> face -> host/join -> game.
+import { CONFIG } from './config.js';
+import { googleAvailable, mountGoogleButton, nameUser } from './auth.js';
+import { FaceEditor, savedFace, saveFace, forgetFace, defaultFace, loadImage, safeFaceData } from './face.js';
+import { HostNet, ClientNet } from './net.js';
+import { HostGame } from './host.js';
+import { Game } from './game.js';
+import { initAudio, setVolume, volume } from './sfx.js';
+import { C, esc, TEAMS } from './shared.js';
+
+const $ = (id) => document.getElementById(id);
+const Q = new URLSearchParams(location.search);
+const show = (id) => { for (const s of ['screen-signin', 'screen-face', 'screen-play']) $(s).classList.toggle('hidden', s !== id); };
+
+let user = null, face = null, net = null, host = null, game = null, editor = null, stream = null, code = null;
+
+// ---------- sign-in ----------
+function signedIn(u) {
+  user = u;
+  localStorage.setItem('snowops.name', u.name);
+  $('hello-name').textContent = u.name;
+  $('hello-ver').innerHTML = u.verified ? `<span class="ver" title="Signed in with school Google">✓ @${esc(u.domain)}</span>` : '';
+  face = savedFace(u.email);
+  $('btn-forget').classList.toggle('hidden', !face);
+  show('screen-face');
+  editor = editor || new FaceEditor($('face-canvas'));
+  if (face) loadImage(face).then((i) => editor.setImage(i)); else editor.draw();
+}
+
+if (googleAvailable()) {
+  $('google-area').classList.remove('hidden');
+  mountGoogleButton($('gbtn'), signedIn, (m) => { $('signin-msg').textContent = m; });
+}
+if (CONFIG.REQUIRE_SCHOOL_SIGNIN && googleAvailable()) $('name-area').classList.add('hidden');
+$('name').value = localStorage.getItem('snowops.name') || '';
+$('btn-name').onclick = () => {
+  const n = $('name').value.trim();
+  if (!n) { $('signin-msg').textContent = 'Type your name first.'; $('name').focus(); return; }
+  signedIn(nameUser(n));
+};
+$('name').onkeydown = (e) => { if (e.key === 'Enter') $('btn-name').click(); };
+$('link-how').onclick = (e) => { e.preventDefault(); $('howto').classList.remove('hidden'); };
+$('btn-howto-close').onclick = () => $('howto').classList.add('hidden');
+
+// ---------- face ----------
+function stopCam() { if (stream) { stream.getTracks().forEach((t) => t.stop()); stream = null; } $('cam').classList.add('hidden'); $('btn-snap').classList.add('hidden'); $('btn-cam').classList.remove('hidden'); }
+$('btn-cam').onclick = async () => {
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { width: 640, height: 480, facingMode: 'user' }, audio: false });
+    const v = $('cam'); v.srcObject = stream; await v.play();
+    v.classList.remove('hidden'); $('btn-snap').classList.remove('hidden'); $('btn-cam').classList.add('hidden');
+    $('face-msg').textContent = '';
+  } catch { $('face-msg').textContent = 'Could not open the webcam. You can upload a photo instead.'; }
+};
+$('btn-snap').onclick = () => {
+  const v = $('cam'), c = document.createElement('canvas'); c.width = v.videoWidth; c.height = v.videoHeight;
+  const g = c.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(v, 0, 0); // mirror like the preview
+  stopCam(); loadImage(c.toDataURL('image/jpeg', 0.9)).then((i) => editor.setImage(i));
+};
+$('file').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const url = URL.createObjectURL(f);
+  loadImage(url).then((i) => { editor.setImage(i); $('zoom').value = 1; }).catch(() => { $('face-msg').textContent = 'That file is not a photo I can read.'; });
+};
+$('zoom').oninput = (e) => editor.setZoom(+e.target.value);
+$('btn-forget').onclick = () => { forgetFace(user.email); face = null; editor.setImage(null); editor.draw(); $('btn-forget').classList.add('hidden'); $('face-msg').textContent = 'Saved face deleted from this computer.'; };
+$('btn-skip').onclick = () => { stopCam(); face = null; toPlay(); };
+$('btn-face-done').onclick = () => {
+  stopCam();
+  const out = editor.export();
+  if (!out) { $('face-msg').textContent = 'Add a photo first, or click Skip.'; return; }
+  face = out;
+  if ($('remember').checked) saveFace(user.email, face); else forgetFace(user.email);
+  toPlay();
+};
+function toPlay() {
+  show('screen-play');
+  $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) ? 'low' : 'high');
+  if (Q.get('code')) $('code').value = Q.get('code').toUpperCase();
+}
+$('btn-back-face').onclick = () => show('screen-face');
+$('code').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); };
+$('code').onkeydown = (e) => { if (e.key === 'Enter') $('btn-join').click(); };
+
+// ---------- host / join ----------
+function myHello() {
+  return { t: 'hello', name: user.name, dom: user.verified ? user.domain : '', verified: user.verified, face: face || defaultFace(user.name.length) };
+}
+function busy(b) { for (const id of ['btn-host', 'btn-join']) $(id).disabled = b; }
+
+function startGame(isHost, send) {
+  const quality = $('quality').value; localStorage.setItem('snowops.quality', quality);
+  $('menus').classList.add('hidden'); $('hud').classList.remove('hidden');
+  let queue = Promise.resolve();
+  game = new Game({ container: $('world'), send, me: { name: user.name, verified: user.verified, face: face || defaultFace(user.name.length) }, isHost, quality, onEvent });
+  window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; } };
+  return (msg) => { queue = queue.then(() => game.onMessage(msg)).catch((e) => console.error(e)); };
+}
+
+$('btn-host').onclick = async () => {
+  initAudio(); busy(true); $('play-msg').textContent = 'Opening a room…';
+  try {
+    net = new HostNet();
+    code = await net.start();
+    host = new HostGame(net, { mode: $('mode').value, roundSec: +$('round').value });
+    host.hostId = 'HOST';
+    const deliver = startGame(true, (m) => host.handle('HOST', m));
+    host.toLocal = deliver;
+    if (CONFIG.REQUIRE_SCHOOL_SIGNIN) host.requireVerified = true;
+    host.handle('HOST', myHello());
+    for (let i = 0; i < (+Q.get('bots') || 0); i++) host.addBot();
+    afterJoin(true);
+  } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+};
+
+$('btn-join').onclick = async () => {
+  const c = $('code').value.trim().toUpperCase();
+  if (c.length !== 4) { $('play-msg').textContent = 'Room codes are 4 letters.'; return; }
+  initAudio(); busy(true); $('play-msg').textContent = 'Joining ' + c + '…';
+  try {
+    net = new ClientNet();
+    await net.connect(c);
+    code = c;
+    const deliver = startGame(false, (m) => net.send(m));
+    net.onMessage = deliver;
+    net.onClose = (m) => leave(m);
+    net.send(myHello());
+    afterJoin(false);
+  } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+};
+
+function afterJoin(isHost) {
+  $('room-code').textContent = code;
+  $('host-controls').classList.toggle('hidden', !isHost);
+  $('mode-live').value = isHost ? host.mode : 'ctf';
+  $('sens').value = game.sens; $('vol').value = volume;
+  renderMenu();
+}
+
+function leave(reason) {
+  try { game?.destroy(); } catch {}
+  try { host?.destroy(); } catch {}
+  try { net?.close(); } catch {}
+  if (document.pointerLockElement) document.exitPointerLock();
+  game = host = net = null;
+  $('hud').classList.add('hidden'); $('menus').classList.remove('hidden'); busy(false);
+  show('screen-play'); $('play-msg').textContent = typeof reason === 'string' ? reason : '';
+}
+
+// ---------- in-game menu ----------
+$('btn-resume').onclick = () => { initAudio(); game?.lock(); };
+$('btn-start').onclick = () => host?.handle('HOST', { t: 'start' });
+$('btn-bot-add').onclick = () => host?.handle('HOST', { t: 'bot+' });
+$('btn-bot-rem').onclick = () => host?.handle('HOST', { t: 'bot-' });
+$('mode-live').onchange = (e) => host?.handle('HOST', { t: 'mode', mode: e.target.value });
+$('btn-leave').onclick = () => { if (confirm(host ? 'Leave? You are the host: the game ends for everyone.' : 'Leave the game?')) leave(''); };
+$('btn-copy').onclick = () => {
+  const url = location.origin + location.pathname + '?code=' + code;
+  navigator.clipboard?.writeText(url).then(() => { $('btn-copy').textContent = 'copied!'; setTimeout(() => ($('btn-copy').textContent = 'copy link'), 1500); });
+};
+$('sens').oninput = (e) => { if (game) game.sens = +e.target.value; localStorage.setItem('snowops.sens', e.target.value); };
+$('vol').oninput = (e) => setVolume(+e.target.value);
+$('plist').onclick = (e) => { const id = e.target.dataset.kick; if (id && host) host.handle('HOST', { t: 'kick', id }); };
+
+function renderMenu() {
+  if (!game) return;
+  const rows = game.rows();
+  $('pcount').textContent = `(${rows.length})`;
+  $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.me ? ' <small>(you)</small>' : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
+  const ph = game.phase;
+  $('lobby-state').textContent = ph === 'lobby' ? (host ? 'Warm-up: run around while people join. Click Start round when everyone is in.' : 'Warm-up: waiting for the host to start the round.')
+    : ph === 'play' ? 'Round in progress.' : 'Round over.';
+  $('btn-start').textContent = ph === 'play' ? 'Restart round' : ph === 'end' ? 'Play again' : 'Start round';
+}
+
+let frozenTimer = null;
+function onEvent(kind, data) {
+  if (kind === 'lock') { document.body.classList.toggle('locked', data); renderMenu(); }
+  else if (kind === 'roster' || kind === 'welcome') renderMenu();
+  else if (kind === 'frozen') {
+    $('frozen').classList.remove('hidden');
+    $('frozen-by').textContent = data.how === 'SNOW DOWN YOUR JACKET' ? `${data.by} put snow down your jacket!` : `by ${data.by}${data.how ? ' — ' + data.how : ''}`;
+    clearInterval(frozenTimer);
+    frozenTimer = setInterval(() => {
+      if (!game) return;
+      const k = Math.max(0, Math.min(1, (game.warmth || 0) / C.THAW_AT));
+      $('thaw-bar').style.width = (k * 100).toFixed(0) + '%';
+      $('frozen-t').textContent = k < 0.05 ? 'Brrr! Getting pelted keeps you frozen…' : 'Warming up…';
+    }, 100);
+  } else if (kind === 'thawed') { $('frozen').classList.add('hidden'); clearInterval(frozenTimer); }
+  else if (kind === 'chilled') { const c = $('chill'); c.classList.add('on'); setTimeout(() => c.classList.remove('on'), 60); }
+  else if (kind === 'phase') {
+    renderMenu();
+    if (data.phase === 'end') {
+      const rows = game.rows();
+      let title;
+      if (game.mode === 'ctf' || game.mode === 'teams') {
+        const tt = game.mode === 'ctf' ? game.caps : game.teamTotals(rows);
+        const r = tt.red, b = tt.blue;
+        title = r === b ? 'It’s a tie!' : `${r > b ? TEAMS.red.name : TEAMS.blue.name} wins! ${Math.max(r, b)}–${Math.min(r, b)}`;
+      } else title = rows[0] ? `${esc(rows[0].name)} wins with ${rows[0].freezes} freezes!` : 'Round over';
+      $('sb-title').innerHTML = `<div class="winner">❄ ${title} ❄</div>`;
+      $('sb-actions').innerHTML = host ? '<button class="btn" id="btn-again">Play again</button>' : '<p class="small">Waiting for the host to start another round…</p>';
+      const again = $('btn-again'); if (again) again.onclick = () => host.handle('HOST', { t: 'start' });
+      game.renderScoreboard(); $('scoreboard').classList.add('show');
+      if (document.pointerLockElement) document.exitPointerLock();
+    } else if (data.phase === 'play') {
+      $('scoreboard').classList.remove('show'); $('sb-title').textContent = 'Scoreboard'; $('sb-actions').innerHTML = '';
+      $('frozen').classList.add('hidden');
+    }
+  } else if (kind === 'tick') {
+    $('pile-hint').classList.toggle('hidden', !(game.alive && game.ammo < C.AMMO_MAX && game.refillAcc > 0));
+  } else if (kind === 'error') leave(data);
+}
+setInterval(() => { if (game && !document.body.classList.contains('locked')) renderMenu(); }, 1000);
+
+// ---------- automation hooks for testing (no effect unless ?auto= is in the URL) ----------
+if (Q.get('auto')) {
+  user = nameUser(Q.get('name') || 'Tester'); face = null;
+  $('hello-name').textContent = user.name;
+  show('screen-play');
+  if (Q.get('quality')) $('quality').value = Q.get('quality');
+  if (Q.get('auto') === 'host') { $('mode').value = Q.get('mode') || 'ctf'; $('btn-host').click(); }
+  if (Q.get('auto') === 'join') { $('code').value = Q.get('code') || ''; $('btn-join').click(); }
+  if (Q.get('autoplay')) {
+    // Wander and throw like a (bad) human, to load-test the network.
+    setInterval(() => {
+      if (!game || !game.myId || window.__noAuto) return;
+      const k = game.keys; k.KeyW = Math.random() < 0.7; k.KeyA = Math.random() < 0.2; k.KeyD = Math.random() < 0.2; k.Space = Math.random() < 0.05;
+      game.yaw += (Math.random() - 0.5) * 1.2;
+      if (game.alive && game.ammo >= 1 && Math.random() < 0.5) game.throwBall(game.yaw, 0.15 + Math.random() * 0.2, Math.random());
+    }, 700);
+  }
+}

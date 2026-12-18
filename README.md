@@ -1,0 +1,58 @@
+# Snowball Ops: Staff Snowball Showdown
+
+A first-person snowball fight for school staff. It runs in any modern browser (Chrome or Edge recommended) and supports up to 12 players. One teacher hosts and everyone else joins with a 4-letter code.
+
+## How it plays
+- **Body heat:** snowball hits cool you down (40%, headshots 60%). At 0 you freeze solid in an ice block: you can't move or throw, but you can look around. You thaw in about 4 seconds, and every snowball that hits you while you're frozen keeps you frozen longer (10 seconds at most).
+- **Snow down the jacket:** right next to an enemy, press **F** or right-click to freeze them instantly.
+- **Modes:** Capture the Flag (default; first to 3 captures), Team Freeze (team freeze count), Free-for-all.
+- **Controls:** WASD to move, mouse to aim, hold the click to charge and release to throw. Space jumps, Shift sprints, C crouches, Tab shows scores, Esc opens the menu. Stand in a blue ring to refill snowballs.
+- The host can add bots to fill out small games.
+
+## Privacy
+- Face photos are cropped and shrunk in the browser. They go directly from player to player during a match (WebRTC). Nothing is uploaded to a server or saved on GitHub.
+- "Remember my face" stores the photo only in that browser's localStorage. "Forget my saved face" deletes it.
+- With Google sign-in, other players see only your name and email domain (for example `@hrce.ca`), never your full email address.
+- No student data is involved anywhere.
+
+## How the multiplayer works
+GitHub Pages only serves files, so the host's browser runs the game. PeerJS's free public matchmaking server (`0.peerjs.com`) introduces the browsers to each other, and after that they talk directly. If a direct connection is blocked, PeerJS falls back to its public relay.
+
+**Before using it at school, run `test.html` on two school computers.** If the matchmaking server is blocked, ask IT to allow `0.peerjs.com`, or switch to a Firebase relay (needs a free Google Firebase project).
+
+The host must keep their tab open and in front. If the host leaves, the game ends.
+
+## Google sign-in (optional, one-time setup by the owner)
+Until this is set up, everyone uses "Play with just a name".
+1. Go to https://console.cloud.google.com/ and sign in.
+2. Create a project (any name, e.g. "Snowball Ops").
+3. Go to **APIs & Services → OAuth consent screen**. Choose External, set the app name to "Snowball Ops", and fill in the support email. You don't need any scopes beyond the defaults.
+4. Go to **APIs & Services → Credentials → Create credentials → OAuth client ID → Web application**. Under *Authorized JavaScript origins*, add the GitHub Pages origin, e.g. `https://ctwadden.github.io`.
+5. Copy the client ID (`…apps.googleusercontent.com`) into `GOOGLE_CLIENT_ID` in `js/config.js` and push.
+6. Test it with your own @gnspes.ca account. If HRCE's Google admins block unapproved apps, you'll see "Access blocked". Players can still use "Play with just a name".
+
+Only `@gnspes.ca` and `@hrce.ca` accounts are accepted (`ALLOWED_DOMAINS` in `js/config.js`). This check runs in the browser, so it keeps students and impostors out but won't stop a determined hacker. That's fine for a staff game.
+`REQUIRE_SCHOOL_SIGNIN: true` hides the name option and makes the host reject players who aren't signed in. Only turn it on once Google sign-in is confirmed to work.
+
+## Run locally
+```
+python3 -m http.server 8820
+```
+Then open http://127.0.0.1:8820. To test multiplayer on one machine, use two browser windows.
+
+## Test (8 players)
+`tests/eight-players.mjs` opens a host and 7 joining players in headless Chrome and checks that they connect, that updates arrive, and that a snowball hit and a jacket freeze register across the network. It needs Node and Playwright:
+```
+npm i playwright && node tests/eight-players.mjs . 30
+```
+
+## Files
+- `index.html`, `css/style.css`: screens and HUD
+- `js/main.js`: sign-in → face → host/join flow
+- `js/game.js`: rendering, local player, client side of the network
+- `js/host.js`: authoritative game (body heat, hits, flags, bots, timer), runs in the host's browser
+- `js/world.js`: map layout and collision. `js/avatar.js`: characters with face photos
+- `js/net.js`: PeerJS wrapper. `js/auth.js`: Google sign-in. `js/face.js`: photo crop
+- `assets/`: art generated with the Codex image model (originals in `art-src/originals/`, not committed)
+- `vendor/`: three.js r187 and PeerJS 1.5.5 (MIT licences included)
+- `test.html`: connection test

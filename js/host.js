@@ -1,0 +1,411 @@
+// Runs only in the host's browser: the authoritative game (body heat, snowballs, hits, flags, bots, round timer).
+import * as THREE from '../vendor/three.module.js';
+import { C, TEAMS, MODES, FFA_COLORS, stepBall, ballHitsPlayer, throwVelocity, cleanName } from './shared.js';
+import { SPAWNS, PILES, FLAG_HOMES, collide, groundAt, clearLine, nearPile } from './world.js';
+import { defaultFace, safeFaceData } from './face.js';
+
+const BOT_NAMES = ['Snowbot Sanderson', 'Robo-Sub Reilly', 'Frosty McGrader', 'Bot Ms. Blizzard', 'Mr. Flurry-Bot', 'Coach Icicle', 'Librarian 3000', 'Auto-Vice-Principal', 'Sleetbot Singh', 'Unit Plan Unit'];
+
+export class HostGame {
+  constructor(net, opts) {
+    this.net = net;
+    this.mode = MODES[opts.mode] ? opts.mode : 'ffa';
+    this.roundSec = opts.roundSec || 300;
+    this.players = new Map();
+    this.balls = [];
+    this.ballSeq = 1;
+    this.phase = 'lobby';
+    this.endsAt = 0;
+    this.toLocal = () => {};   // set by main.js: delivers host messages to the host's own client
+    this.snapAcc = 0;
+    this.colorSeq = 0;
+    this.caps = { red: 0, blue: 0 };
+    this.resetFlags();
+    net.onJoin = () => {};
+    net.onMessage = (id, msg) => this.handle(id, msg);
+    net.onLeave = (id) => this.removePlayer(id);
+    this._timer = setInterval(() => this.tick(1 / 30), 1000 / 30);
+  }
+  destroy() { clearInterval(this._timer); }
+  now() { return performance.now() / 1000; }
+  get teamMode() { return MODES[this.mode].teams; }
+
+  // ---------- messaging ----------
+  sendTo(id, msg) { if (id === this.hostId) this.toLocal(msg); else this.net.send(id, msg); }
+  broadcast(msg, except) { this.net.broadcast(msg, except); if (except !== this.hostId) this.toLocal(msg); }
+  feed(text) { this.broadcast({ t: 'feed', text }); }
+
+  publicInfo(p) {
+    return { id: p.id, name: p.name, dom: p.dom, verified: p.verified, team: p.team, color: p.color, isBot: !!p.isBot, hits: p.hits, freezes: p.freezes, outs: p.outs, caps: p.caps };
+  }
+  rosterMsg() { return [...this.players.values()].map((q) => this.publicInfo(q)); }
+
+  pickTeam() {
+    if (!this.teamMode) return null;
+    let r = 0, b = 0; for (const p of this.players.values()) { if (p.team === 'red') r++; else if (p.team === 'blue') b++; }
+    return r <= b ? 'red' : 'blue';
+  }
+
+  addPlayer(id, info, isBot = false) {
+    const team = this.pickTeam();
+    const color = team ? TEAMS[team].color : FFA_COLORS[this.colorSeq++ % FFA_COLORS.length];
+    const p = {
+      id, isBot, team, color,
+      name: cleanName(info.name), dom: String(info.dom || '').slice(0, 40), verified: !!info.verified,
+      face: safeFaceData(info.face) || defaultFace(this.players.size + 3),
+      x: 0, y: 0, z: 0, ry: 0, rx: 0, vy: 0, crouch: false, charge: 0,
+      alive: true, warmth: C.WARM_MAX, lastHit: 0, frozenAt: 0, protectUntil: 0,
+      hits: 0, freezes: 0, outs: 0, caps: 0, ammo: C.AMMO_MAX, lastThrow: 0, lastMelee: 0,
+    };
+    this.players.set(id, p);
+    this.spawn(p, false);
+    this.broadcast({ t: 'join', p: this.publicInfo(p) }, id);
+    this.sendTo(id, { t: 'welcome', you: id, mode: this.mode, phase: this.phase, tl: this.timeLeft(), roster: this.rosterMsg(), spawn: [p.x, p.y, p.z, p.ry], caps: this.caps });
+    // Faces go one per message (each message must stay under PeerJS's 16 KB limit).
+    this.broadcast({ t: 'face', id, face: p.face }, id);
+    for (const q of this.players.values()) if (q.id !== id) this.sendTo(id, { t: 'face', id: q.id, face: q.face });
+    this.feed(`${p.name} joined`);
+    return p;
+  }
+
+  removePlayer(id) {
+    const p = this.players.get(id); if (!p) return;
+    this.dropFlagOf(p);
+    this.players.delete(id);
+    this.broadcast({ t: 'leave', id });
+    this.feed(`${p.name} left`);
+  }
+
+  addBot() {
+    const n = [...this.players.values()].filter((p) => p.isBot).length;
+    const id = 'bot' + Math.random().toString(36).slice(2, 7);
+    const p = this.addPlayer(id, { name: BOT_NAMES[n % BOT_NAMES.length], face: defaultFace(n + 1) }, true);
+    p.bot = { wander: null, strafe: 1, nextThink: 0, nextThrow: this.now() + 2 + Math.random() * 2, target: null, role: n % 2 ? 'attack' : 'defend' };
+  }
+  removeBot() { const b = [...this.players.values()].reverse().find((p) => p.isBot); if (b) this.removePlayer(b.id); }
+
+  handle(id, msg) {
+    const p = this.players.get(id);
+    switch (msg.t) {
+      case 'hello':
+        if (this.requireVerified && !msg.verified && id !== this.hostId) { this.net.send(id, { t: 'denied' }); setTimeout(() => this.net.kick(id), 300); return; }
+        if (!p) this.addPlayer(id, msg);
+        break;
+      case 'st':
+        if (!p || !Array.isArray(msg.p)) return;
+        if (p.alive) {
+          const [x, y, z] = msg.p.map(Number);
+          if ([x, y, z].every(Number.isFinite)) { p.x = x; p.y = y; p.z = z; }
+        }
+        p.ry = +msg.ry || 0; p.rx = +msg.rx || 0; p.crouch = !!msg.c; p.charge = Math.max(0, Math.min(1, +msg.ch || 0));
+        break;
+      case 'th': {
+        if (!p || !p.alive || this.phase === 'end') return;
+        const t = this.now();
+        if (t - p.lastThrow < C.THROW_COOLDOWN * 0.8) return;
+        p.lastThrow = t;
+        const o = (msg.o || []).map(Number), v = (msg.v || []).map(Number);
+        if (o.length !== 3 || v.length !== 3 || ![...o, ...v].every(Number.isFinite)) return;
+        const sp = Math.hypot(v[0], v[1], v[2]);
+        if (sp > C.BALL_MAX + 4) { const k = (C.BALL_MAX + 4) / sp; v[0] *= k; v[1] *= k; v[2] *= k; }
+        this.spawnBall(id, o, v, id);
+        break;
+      }
+      case 'mel': if (p) this.melee(p); break;
+      case 'start': if (id === this.hostId) this.startRound(); break;
+      case 'bot+': if (id === this.hostId) this.addBot(); break;
+      case 'bot-': if (id === this.hostId) this.removeBot(); break;
+      case 'mode': if (id === this.hostId && MODES[msg.mode]) { this.mode = msg.mode; this.reteam(); } break;
+      case 'kick':
+        if (id === this.hostId && msg.id !== this.hostId) {
+          const q = this.players.get(msg.id);
+          if (q && !q.isBot) this.net.kick(msg.id);
+          this.removePlayer(msg.id);
+        }
+        break;
+    }
+  }
+
+  reteam() {
+    let i = 0;
+    for (const p of this.players.values()) {
+      if (this.teamMode) { p.team = i++ % 2 ? 'blue' : 'red'; p.color = TEAMS[p.team].color; }
+      else { p.team = null; p.color = FFA_COLORS[i++ % FFA_COLORS.length]; }
+    }
+    this.resetFlags();
+    this.broadcast({ t: 'roster', mode: this.mode, roster: this.rosterMsg() });
+  }
+
+  timeLeft() { return this.phase === 'play' ? Math.max(0, this.endsAt - this.now()) : this.roundSec; }
+
+  startRound() {
+    this.phase = 'play';
+    this.endsAt = this.now() + this.roundSec;
+    this.balls = [];
+    this.caps = { red: 0, blue: 0 };
+    this.resetFlags();
+    for (const p of this.players.values()) { p.hits = p.freezes = p.outs = p.caps = 0; p.ammo = C.AMMO_MAX; this.spawn(p, true); }
+    this.broadcast({ t: 'phase', phase: 'play', tl: this.roundSec, mode: this.mode, roster: this.rosterMsg(), caps: this.caps });
+  }
+
+  endRound() {
+    this.phase = 'end';
+    this.balls = [];
+    this.broadcast({ t: 'phase', phase: 'end', tl: 0, mode: this.mode, roster: this.rosterMsg(), caps: this.caps });
+  }
+
+  spawn(p, announce = true) {
+    const list = p.team ? SPAWNS[p.team] : SPAWNS.any;
+    let best = list[0], bestD = -1;
+    for (const s of list) {
+      let d = Infinity;
+      for (const q of this.players.values()) if (q !== p && q.alive) d = Math.min(d, (q.x - s[0]) ** 2 + (q.z - s[1]) ** 2);
+      d += Math.random() * 30;
+      if (d > bestD) { bestD = d; best = s; }
+    }
+    p.x = best[0] + (Math.random() - 0.5) * 2; p.z = best[1] + (Math.random() - 0.5) * 2; p.y = groundAt(p.x, p.z, 5);
+    p.ry = p.x < 0 ? -Math.PI / 2 : Math.PI / 2;
+    p.alive = true; p.vy = 0; p.ammo = C.AMMO_MAX; p.warmth = C.WARM_MAX;
+    p.protectUntil = this.now() + C.SPAWN_PROTECT;
+    if (announce) this.broadcast({ t: 'spawn', id: p.id, p: [p.x, p.y, p.z, p.ry] });
+  }
+
+  spawnBall(by, o, v, exceptEcho) {
+    const b = { id: this.ballSeq++, by, p: o.slice(), v: v.slice(), life: 0 };
+    this.balls.push(b);
+    this.broadcast({ t: 'th', id: b.id, by, o, v }, exceptEcho);
+  }
+
+  enemies(a, b) { return a !== b && (!this.teamMode || !a.team || a.team !== b.team); }
+
+  // ---------- body heat ----------
+  freeze(victim, by, how) {
+    victim.alive = false; victim.warmth = 0; victim.frozenAt = this.now(); victim.outs++;
+    if (by) by.freezes++;
+    this.dropFlagOf(victim);
+  }
+
+  // Apply a cooling hit. Returns true if this hit froze them.
+  chill(victim, by, amount) {
+    const t = this.now();
+    victim.lastHit = t;
+    if (!victim.alive) { victim.warmth = Math.max(0, victim.warmth - C.HIT_FROZEN); return false; }
+    victim.warmth -= amount;
+    if (victim.warmth <= 0) { this.freeze(victim, by); return true; }
+    return false;
+  }
+
+  melee(p) {
+    const t = this.now();
+    if (!p.alive || this.phase === 'end' || t - p.lastMelee < C.MELEE_COOLDOWN) return;
+    p.lastMelee = t;
+    const fx = -Math.sin(p.ry), fz = -Math.cos(p.ry);
+    let best = null, bd = Infinity;
+    for (const q of this.players.values()) {
+      if (!this.enemies(p, q) || !q.alive || t < q.protectUntil) continue;
+      const dx = q.x - p.x, dz = q.z - p.z, d = Math.hypot(dx, dz);
+      if (d > C.MELEE_RANGE + 0.4 || Math.abs(q.y - p.y) > 1.4) continue;
+      if (d > 0.5 && (dx * fx + dz * fz) / d < 0.35) continue; // must be roughly in front
+      if (d < bd) { bd = d; best = q; }
+    }
+    if (!best) { this.sendTo(p.id, { t: 'whiff' }); return; }
+    best.lastHit = t;
+    this.freeze(best, p, 'jacket');
+    p.hits++;
+    this.broadcast({ t: 'mel', by: p.id, v: best.id, s: this.scoreList() });
+  }
+
+  // ---------- capture the flag ----------
+  resetFlags() {
+    this.flags = {};
+    for (const tm of ['red', 'blue']) { const [x, z] = FLAG_HOMES[tm]; this.flags[tm] = { team: tm, x, y: 0, z, carrier: null, home: true, droppedAt: 0 }; }
+  }
+  returnFlag(tm, by) {
+    const f = this.flags[tm]; const [x, z] = FLAG_HOMES[tm];
+    Object.assign(f, { x, y: 0, z, carrier: null, home: true });
+    this.broadcast({ t: 'flag', ev: 'return', team: tm, by: by?.id || null });
+  }
+  dropFlagOf(p) {
+    if (this.mode !== 'ctf') return;
+    for (const f of Object.values(this.flags)) if (f.carrier === p.id) {
+      Object.assign(f, { carrier: null, home: false, x: p.x, y: p.y, z: p.z, droppedAt: this.now() });
+      this.broadcast({ t: 'flag', ev: 'drop', team: f.team, by: p.id });
+    }
+  }
+  ctfTick(t) {
+    if (this.mode !== 'ctf' || this.phase === 'end') return;
+    for (const f of Object.values(this.flags)) {
+      const c = f.carrier && this.players.get(f.carrier);
+      if (f.carrier && !c) { this.returnFlag(f.team); continue; }
+      if (c) { f.x = c.x; f.y = c.y; f.z = c.z; }
+      if (!f.home && !f.carrier && t - f.droppedAt > C.FLAG_RETURN) this.returnFlag(f.team);
+    }
+    for (const p of this.players.values()) {
+      if (!p.alive || !p.team) continue;
+      const enemyTeam = p.team === 'red' ? 'blue' : 'red';
+      const ef = this.flags[enemyTeam], own = this.flags[p.team];
+      // Pick up the enemy flag.
+      if (!ef.carrier && (p.x - ef.x) ** 2 + (p.z - ef.z) ** 2 < C.FLAG_GRAB ** 2 && Math.abs(p.y - ef.y) < 2) {
+        ef.carrier = p.id; ef.home = false;
+        this.broadcast({ t: 'flag', ev: 'take', team: enemyTeam, by: p.id });
+      }
+      // Return own dropped flag by touching it.
+      if (!own.home && !own.carrier && (p.x - own.x) ** 2 + (p.z - own.z) ** 2 < C.FLAG_GRAB ** 2) this.returnFlag(p.team, p);
+      // Score: carry the enemy flag to your own flag while yours is home.
+      const [hx, hz] = FLAG_HOMES[p.team];
+      if (ef.carrier === p.id && own.home && (p.x - hx) ** 2 + (p.z - hz) ** 2 < C.FLAG_SCORE ** 2) {
+        this.caps[p.team]++; p.caps++;
+        const [ex, ez] = FLAG_HOMES[enemyTeam]; Object.assign(ef, { carrier: null, home: true, x: ex, y: 0, z: ez });
+        this.broadcast({ t: 'flag', ev: 'cap', team: enemyTeam, by: p.id, caps: this.caps, s: this.scoreList() });
+        if (this.caps[p.team] >= C.CTF_CAPS) this.endRound();
+      }
+    }
+  }
+
+  // ---------- simulation ----------
+  tick(dt) {
+    const t = this.now();
+    if (this.phase === 'play' && t >= this.endsAt) this.endRound();
+
+    for (const p of this.players.values()) {
+      if (p.alive) {
+        if (t - p.lastHit > C.REGEN_DELAY) p.warmth = Math.min(C.WARM_MAX, p.warmth + C.REGEN * dt);
+      } else {
+        p.warmth += C.THAW_RATE * dt;
+        if (p.warmth >= C.THAW_AT || t - p.frozenAt > C.FREEZE_MAX || this.phase === 'end') {
+          p.alive = true; p.warmth = Math.max(p.warmth, C.THAW_AT); p.protectUntil = t + C.THAW_PROTECT; p.lastHit = t;
+          this.broadcast({ t: 'thaw', id: p.id });
+        }
+      }
+      if (p.isBot) this.botThink(p, dt, t);
+    }
+    this.ctfTick(t);
+
+    for (let i = this.balls.length - 1; i >= 0; i--) {
+      const b = this.balls[i];
+      const res = stepBall(b, dt);
+      const thrower = this.players.get(b.by);
+      let victim = null, where = null;
+      for (const p of this.players.values()) {
+        if (p.id === b.by) continue;
+        if (thrower && !this.enemies(thrower, p)) continue;
+        const h = ballHitsPlayer(b.p, p);
+        if (h) { victim = p; where = h; break; }
+      }
+      if (victim) {
+        this.balls.splice(i, 1);
+        if (t < victim.protectUntil || this.phase === 'end') { this.broadcast({ t: 'poof', at: b.p }); continue; }
+        const wasFrozen = !victim.alive;
+        const froze = this.chill(victim, thrower, where === 'head' ? C.HIT_HEAD : C.HIT_BODY);
+        if (thrower) thrower.hits++;
+        this.broadcast({ t: 'hit', v: victim.id, by: b.by, at: b.p, head: where === 'head', fz: froze, pile: wasFrozen, s: this.scoreList() });
+      } else if (res) {
+        this.balls.splice(i, 1);
+      }
+    }
+
+    this.snapAcc += dt;
+    if (this.snapAcc >= 1 / C.NET_HZ) {
+      this.snapAcc = 0;
+      const ps = [];
+      for (const p of this.players.values()) {
+        const fl = (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (t < p.protectUntil ? 4 : 0);
+        ps.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.ry.toFixed(3), +p.rx.toFixed(3), fl, Math.round(p.charge * 9), Math.round(p.warmth)]);
+      }
+      const msg = { t: 'snap', ps, tl: Math.round(this.timeLeft()), ph: this.phase };
+      if (this.mode === 'ctf') msg.fl = Object.values(this.flags).map((f) => [f.team, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), f.carrier, f.home ? 1 : 0]);
+      this.broadcast(msg);
+    }
+  }
+
+  scoreList() { return [...this.players.values()].map((p) => [p.id, p.hits, p.outs, p.freezes, p.caps]); }
+
+  // ---------- bots ----------
+  botThink(p, dt, t) {
+    if (!p.alive || this.phase === 'end') { p.charge = 0; return; }
+    const B = p.bot;
+    const ctf = this.mode === 'ctf' && p.team;
+    if (t >= B.nextThink) {
+      B.nextThink = t + 0.4 + Math.random() * 0.3;
+      let best = null, bd = Infinity;
+      const eye = new THREE.Vector3(p.x, p.y + 1.5, p.z);
+      for (const q of this.players.values()) {
+        if (B.goingPile) break;
+        if (!this.enemies(p, q) || !q.alive) continue;
+        const d = (q.x - p.x) ** 2 + (q.z - p.z) ** 2;
+        if (d < bd && d < 40 * 40 && clearLine(eye, new THREE.Vector3(q.x, q.y + 1.3, q.z))) { bd = d; best = q; }
+      }
+      B.target = best ? best.id : null;
+      if (Math.random() < 0.25) B.strafe *= -1;
+      if (ctf) {
+        const enemyTeam = p.team === 'red' ? 'blue' : 'red';
+        const ef = this.flags[enemyTeam], own = this.flags[p.team];
+        if (ef.carrier === p.id) { B.wander = FLAG_HOMES[p.team]; B.target = null; }      // run home
+        else if (!own.home && !own.carrier) B.wander = [own.x, own.z];                     // recover our flag
+        else if (own.carrier) { B.target = own.carrier; }                                   // chase the thief
+        else if (B.role === 'attack' && !ef.carrier) { B.wander = [ef.x, ef.z]; if (bd > 36) B.target = null; }
+        else if (!best) { const h = FLAG_HOMES[p.team]; B.wander = [h[0] + (Math.random() - 0.5) * 10, h[1] + (Math.random() - 0.5) * 10]; }
+      } else if (!best && (!B.wander || Math.random() < 0.15)) {
+        const pile = p.ammo < 2 ? PILES[Math.floor(Math.random() * PILES.length)] : null;
+        B.wander = pile ? [pile[0], pile[1]] : [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56];
+      }
+    }
+    const target = B.target && this.players.get(B.target);
+    let mx = 0, mz = 0;
+    const carrying = ctf && Object.values(this.flags).some((f) => f.carrier === p.id);
+    if (target && target.alive && !carrying) {
+      const dx = target.x - p.x, dz = target.z - p.z, d = Math.hypot(dx, dz) || 1;
+      p.ry = Math.atan2(-dx, -dz);
+      // Close enough: snow down the jacket.
+      if (d < C.MELEE_RANGE && t - p.lastMelee > C.MELEE_COOLDOWN && Math.random() < 0.5) { this.melee(p); return; }
+      const want = target.id === this.flags?.[p.team]?.carrier ? 1.5 : 12;
+      const fwd = d > want + 4 ? 1 : d < want - 6 ? -1 : 0;
+      mx = (dx / d) * fwd + (-dz / d) * B.strafe * 0.8;
+      mz = (dz / d) * fwd + (dx / d) * B.strafe * 0.8;
+      if (p.ammo >= 1 && t >= B.nextThrow) {
+        p.charge = Math.min(1, p.charge + dt / C.CHARGE_TIME);
+        if (p.charge >= Math.min(1, d / 30)) {
+          const lead = 0.35;
+          const tx = target.x + (target.vx || 0) * lead * d / 20, tz = target.z + (target.vz || 0) * lead * d / 20;
+          const dist = Math.hypot(tx - p.x, tz - p.z);
+          const yaw = Math.atan2(-(tx - p.x), -(tz - p.z)) + (Math.random() - 0.5) * 0.09;
+          const pitch = this.solvePitch(dist, target.y + 1.1 - (p.y + 1.5), p.charge) + (Math.random() - 0.5) * 0.06;
+          this.spawnBall(p.id, [p.x - Math.sin(yaw) * 0.5, p.y + 1.55, p.z - Math.cos(yaw) * 0.5], throwVelocity(yaw, pitch, p.charge));
+          p.ammo--; p.charge = 0; p.rx = pitch;
+          B.nextThrow = t + 0.9 + Math.random() * 1.4;
+        }
+      }
+    } else if (B.wander) {
+      const dx = B.wander[0] - p.x, dz = B.wander[1] - p.z, d = Math.hypot(dx, dz);
+      if (d < 1.2) { if (!ctf) B.wander = null; } else { mx = dx / d; mz = dz / d; p.ry = Math.atan2(-dx, -dz); }
+      p.charge = 0;
+    }
+    if (nearPile(p.x, p.z) && p.ammo < C.AMMO_MAX) p.ammo = Math.min(C.AMMO_MAX, p.ammo + dt * 3);
+    if (p.ammo < 1 && !B.goingPile && !carrying) { const pl = PILES[Math.floor(Math.random() * PILES.length)]; B.wander = [pl[0], pl[1]]; B.target = null; B.nextThink = t + 6; B.goingPile = true; }
+    if (B.goingPile && p.ammo >= C.AMMO_MAX - 0.01) { B.goingPile = false; B.nextThink = t; }
+    const sp = C.WALK * 0.85;
+    const ox = p.x, oz = p.z;
+    p.x += mx * sp * dt; p.z += mz * sp * dt;
+    const pos = { x: p.x, y: p.y, z: p.z };
+    collide(pos, C.RADIUS, C.HEIGHT);
+    if (Math.hypot(pos.x - p.x, pos.z - p.z) > 0.01) { if (Math.random() < 0.08) B.strafe *= -1; if (Math.random() < 0.03) p.vy = p.y <= groundAt(p.x, p.z, p.y) + 0.01 ? C.JUMP : p.vy; }
+    p.x = pos.x; p.z = pos.z;
+    const g = groundAt(p.x, p.z, p.y);
+    p.vy -= C.GRAVITY * dt; p.y += p.vy * dt;
+    if (p.y <= g) { p.y = g; p.vy = 0; }
+    p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt;
+  }
+
+  solvePitch(dist, dy, charge) {
+    let best = 0, err = Infinity;
+    for (let a = -0.3; a <= 0.9; a += 0.02) {
+      const v = throwVelocity(0, a, charge);
+      const vh = Math.hypot(v[0], v[2]); if (vh < 1) continue;
+      const tt = dist / vh;
+      const y = v[1] * tt - 0.5 * C.BALL_G * tt * tt;
+      const e = Math.abs(y - dy);
+      if (e < err) { err = e; best = a; }
+    }
+    return best;
+  }
+}
