@@ -34,6 +34,9 @@ Until this is set up, everyone uses "Play with just a name".
 Only `@gnspes.ca` and `@hrce.ca` accounts are accepted (`ALLOWED_DOMAINS` in `js/config.js`). This check runs in the browser, so it keeps students and impostors out but won't stop a determined hacker. That's fine for a staff game.
 `REQUIRE_SCHOOL_SIGNIN: true` hides the name option and makes the host reject players who aren't signed in. Only turn it on once Google sign-in is confirmed to work.
 
+## Editing the code
+`index.html` loads `js/bundle.min.js` (all the code plus three.js, minified: 164 KB compressed). After editing anything in `js/`, run `./build.sh` to rebuild it.
+
 ## Run locally
 ```
 python3 -m http.server 8820
