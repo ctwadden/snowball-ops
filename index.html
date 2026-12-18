@@ -96,6 +96,9 @@
   <div id="ammo"></div>
   <div id="pile-hint" class="hidden">Refilling snowballs…</div>
   <div id="melee-hint" class="hidden"></div>
+  <div id="scope"><div class="lens"></div></div>
+  <div id="power-hud" class="hidden"></div>
+  <div id="toast"></div>
   <div id="flag-banner" class="hidden"></div>
   <div id="chill"></div>
   <div id="warmth"><span>🌡 Body heat</span><div class="bar"><i></i></div><b id="warmth-n">100%</b></div>
@@ -120,7 +123,7 @@
       <summary>Settings &amp; controls</summary>
       <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
-      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
+      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a snowman shield (3 snowballs) · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
     </details>
     <button id="btn-leave" class="link danger">Leave game</button>
   </div>
@@ -135,7 +138,10 @@
     <li><b>Body heat:</b> snowballs cool you down (headshots more). At zero you freeze solid in an ice block: no moving or throwing until you warm up. Snowballs that hit you while you're frozen keep you frozen longer.</li>
     <li><b>Snow down the jacket:</b> get right next to an enemy and press <b>F</b> (or right-click) to freeze them instantly. Then everyone can pile on.</li>
     <li><b>Capture the Flag:</b> each team defends the flag in its snow fort. Grab theirs and bring it to your base ring while your own flag is home. Freeze a carrier to make them drop it. First to 3 captures wins.</li>
-    <li>Hold the mouse to throw harder and farther. Refill at the snow piles with blue rings.</li>
+    <li><b>More snowballs:</b> hold <b>R</b> to scoop snow anywhere, or stand in a glowing blue ring by a snow pile.</li>
+    <li><b>Snowman shield:</b> press <b>Q</b> to build a snowman in front of you (costs 3 snowballs). It blocks snowballs until 4 hits smash it. Two at a time.</li>
+    <li><b>Frost Scope:</b> grab the glowing ice rifle on the bus roof or the big snow wall. Hold right-click to zoom, left-click fires a super-fast icicle that freezes in one hit (3 shots). It respawns 45 seconds after someone takes it.</li>
+    <li>Hold the mouse to throw harder and farther.</li>
   </ol>
   <p class="small">Your face photo and name only go to the players in your match, and nothing is saved on a server. Built for staff, demo-only, no student data.</p>
   <button class="btn" id="btn-howto-close">Got it</button>

@@ -1,7 +1,7 @@
 // Client side: renders the world, runs the local player, shows other players from host snapshots.
 import * as THREE from '../vendor/three.module.js';
-import { C, TEAMS, MODES, stepBall, throwVelocity, esc } from './shared.js';
-import { BOXES, TREES, PILES, FLAG, FLAG_HOMES, MAP, collide, groundAt, nearPile } from './world.js';
+import { C, TEAMS, MODES, stepBall, throwVelocity, snipeVelocity, esc } from './shared.js';
+import { BOXES, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, MAP, collide, groundAt, nearPile, addSnowman, removeSnowman } from './world.js';
 import { makeAvatar, animateAvatar, setFace } from './avatar.js';
 import { loadImage, safeFaceData, defaultFace } from './face.js';
 import { play, initAudio } from './sfx.js';
@@ -34,7 +34,7 @@ export class Game {
     this.alive = true; this.crouch = false; this.onGround = true;
     this.ammo = C.AMMO_MAX; this.charge = 0; this.charging = false; this.lastThrow = 0; this.refillAcc = 0;
     this.keys = {}; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
-    this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.protect = false;
+    this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.snipe = 0; this.zoomHeld = false; this.snowmen = new Map(); this.jacketT = 0; this.protect = false;
     this.noRender = Q.has('norender');
     this.stats = { snaps: 0, throwsSeen: 0, hitsSeen: 0, jacketsSeen: 0 };
     this._initRenderer();
@@ -153,7 +153,25 @@ export class Game {
     arm.add(sleeve, mitt, ball); arm.scale.setScalar(0.55); arm.position.set(0.3, -0.3, -0.62);
     this.camera.add(arm); this.fpArm = arm; this.fpBall = ball; this.fpSleeve = sleeve;
 
+    const rifleMat = new THREE.MeshStandardMaterial({ color: 0x9fe3ff, roughness: 0.1, metalness: 0.3, emissive: 0x2a8fd0, emissiveIntensity: 0.9 });
+    const rifle = new THREE.Group();
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.026, 0.55, 10), rifleMat); barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.25; rifle.add(barrel);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.26), rifleMat); body.position.z = 0.05; rifle.add(body);
+    const scopeM = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.18, 10), new THREE.MeshStandardMaterial({ color: 0x1d2128 })); scopeM.rotation.x = Math.PI / 2; scopeM.position.set(0, 0.06, -0.02); rifle.add(scopeM);
+    rifle.visible = false; this.camera.add(rifle); this.fpRifle = rifle;
+    // Frost Scope pickups.
+    this.powerMeshes = POWER_SPOTS.map(([x, y, z]) => {
+      const g = new THREE.Group(); g.position.set(x, y + 1.1, z);
+      const big = rifle.clone(); big.visible = true; big.scale.setScalar(2.6); g.add(big);
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 30, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0x7fd0ff, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }));
+      beam.position.y = 14; g.add(beam);
+      const light = new THREE.PointLight(0x7fd0ff, 6, 8); g.add(light);
+      this.scene.add(g); return g;
+    });
+    this.snowmanMats = { snow: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8 }), coal: new THREE.MeshStandardMaterial({ color: 0x15171c, roughness: 0.6 }), carrot: new THREE.MeshStandardMaterial({ color: 0xff7a1a, roughness: 0.6 }), stick: new THREE.MeshStandardMaterial({ color: 0x5a3a22, roughness: 1 }) };
     this.ballGeo = new THREE.SphereGeometry(C.BALL_R, 12, 10);
+    this.icicleGeo = new THREE.ConeGeometry(0.07, 0.7, 8); this.icicleGeo.rotateX(-Math.PI / 2);
+    this.icicleMat = new THREE.MeshStandardMaterial({ color: 0xbff0ff, emissive: 0x3fb6ff, emissiveIntensity: 1.6, roughness: 0.1 });
     this.ballMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.45, emissive: 0x6688aa, emissiveIntensity: 0.25 });
     this.partGeo = new THREE.BufferGeometry();
   }
@@ -335,28 +353,32 @@ export class Game {
       if (e.code === 'Tab') { e.preventDefault(); $('scoreboard').classList.add('show'); this.renderScoreboard(); }
       if (e.code === 'Space') e.preventDefault();
       if (e.code === 'KeyF' && !e.repeat) this.meleeAttack();
+      if (e.code === 'KeyQ' && !e.repeat) this.buildSnowman();
     };
     this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
     this._mm = (e) => {
       if (!this.locked) return;
-      this.yaw -= e.movementX * 0.0022 * this.sens;
-      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * 0.0022 * this.sens));
+      const z = this.zoom ? 0.28 : 1;
+      this.yaw -= e.movementX * 0.0022 * this.sens * z;
+      this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * 0.0022 * this.sens * z));
+      this.swayX = Math.max(-3, Math.min(3, (this.swayX || 0) + e.movementX * 0.02));
+      this.swayY = Math.max(-3, Math.min(3, (this.swayY || 0) + e.movementY * 0.02));
     };
     this._plc = () => {
       this.locked = document.pointerLockElement === el;
       this.onEvent('lock', this.locked);
-      if (!this.locked) this.charging = false;
+      if (!this.locked) { this.charging = false; this.zoomHeld = false; }
     };
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
     document.addEventListener('mousemove', this._mm); document.addEventListener('pointerlockchange', this._plc);
     el.addEventListener('mousedown', (e) => {
       initAudio();
       if (!this.locked) { this.lock(); return; }
-      if (e.button === 0) this.startCharge();
-      if (e.button === 2) this.meleeAttack();
+      if (e.button === 0) { if (this.zoom) this.fireSnipe(); else this.startCharge(); }
+      if (e.button === 2) { if (this.snipe > 0) this.zoomHeld = true; else this.meleeAttack(); }
     });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('mouseup', (e) => { if (e.button === 0 && this.charging) this.release(); });
+    window.addEventListener('mouseup', (e) => { if (e.button === 0 && this.charging) this.release(); if (e.button === 2) this.zoomHeld = false; });
   }
   lock() { const p = this.renderer.domElement.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); }
 
@@ -389,6 +411,25 @@ export class Game {
     play('throw');
     this.updateHud();
   }
+  fireSnipe() {
+    if (!this.alive || this.snipe < 1 || this.phase === 'end') return;
+    this.snipe--;
+    const eye = this.eyePos();
+    const fwd = new THREE.Vector3(-Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), -Math.cos(this.yaw) * Math.cos(this.pitch));
+    const o = eye.clone().addScaledVector(fwd, 0.6);
+    const oa = [+o.x.toFixed(3), +o.y.toFixed(3), +o.z.toFixed(3)], va = snipeVelocity(this.yaw, this.pitch).map((n) => +n.toFixed(3));
+    this.addBall('L' + this.localBallSeq++, this.myId, oa, va, 'snipe');
+    this.send({ t: 'th', o: oa, v: va, k: 'snipe' });
+    play('snipe'); this.pitch += 0.03; // a little kick
+    if (this.snipe < 1) this.zoomHeld = false;
+    this.updateHud();
+  }
+  buildSnowman() {
+    if (!this.alive || this.phase === 'end') return;
+    if (this.ammo < C.SNOWMAN_COST) { play('empty'); this.flashAmmo(); this.toast(`A snowman takes ${C.SNOWMAN_COST} snowballs. Hold R to scoop more.`); return; }
+    this.ammo -= C.SNOWMAN_COST; this.fpLungeT = 0.3; play('pickup'); this.send({ t: 'build' }); this.updateHud();
+  }
+  toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
   flashAmmo() { const a = $('ammo'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }
 
   eyePos() { return new THREE.Vector3(this.pos.x, this.pos.y + (this.crouch ? C.EYE_CROUCH : C.EYE), this.pos.z); }
@@ -403,6 +444,8 @@ export class Game {
         for (const p of msg.roster) await this.addPlayer(p);
         this.pos.set(msg.spawn[0], msg.spawn[1], msg.spawn[2]); this.yaw = msg.spawn[3]; this.alive = true;
         this.applyMyColor();
+        for (const sm of msg.snowmen || []) this.addSnowmanVisual(sm);
+        (msg.powers || []).forEach((on, i) => { if (this.powerMeshes[i]) this.powerMeshes[i].visible = !!on; });
         this.onEvent('welcome', msg);
         this.updateHud();
         break;
@@ -419,7 +462,7 @@ export class Game {
         for (const [id, x, y, z, ry, rx, fl, ch, w] of msg.ps) {
           if (id === this.myId) { this.protect = !!(fl & 4); this.warmth = w; continue; }
           const p = this.players.get(id); if (!p) continue;
-          p.tgt.set(x, y, z); p.ry = ry; p.rx = rx; p.alive = !!(fl & 1); p.crouch = !!(fl & 2); p.protect = !!(fl & 4); p.charge = ch / 9; p.warmth = w;
+          p.tgt.set(x, y, z); p.ry = ry; p.rx = rx; p.alive = !!(fl & 1); p.crouch = !!(fl & 2); p.protect = !!(fl & 4); p.scoop = !!(fl & 8); p.zoom = !!(fl & 16); p.snipe = !!(fl & 32); p.charge = ch / 9; p.warmth = w;
           if (!p.seen) { p.cur.copy(p.tgt); p.seen = true; }
         }
         this.flagState = msg.fl || null;
@@ -427,8 +470,8 @@ export class Game {
       case 'th':
         this.stats.throwsSeen++;
         if (msg.by === this.myId) break;
-        this.addBall('H' + msg.id, msg.by, msg.o, msg.v);
-        { const p = this.players.get(msg.by); if (p) { p.av.throwT = 0.25; this.play3d('throw', p.cur); } }
+        this.addBall('H' + msg.id, msg.by, msg.o, msg.v, msg.k);
+        { const p = this.players.get(msg.by); if (p) { if (msg.k !== 'snipe') p.av.throwT = 0.3; this.play3d(msg.k === 'snipe' ? 'snipe' : 'throw', p.cur); } }
         break;
       case 'hit': {
         this.stats.hitsSeen++;
@@ -436,9 +479,9 @@ export class Game {
         this.burst(msg.at, 26);
         this.removeBallNear(msg.at);
         const v = this.players.get(msg.v);
-        if (msg.fz) this.addFeed(`${tag(msg.by)} <span class="fz">❄ froze ❄</span> ${tag(msg.v)}${msg.head ? ' <span class="hs">HEADSHOT</span>' : ''}`);
+        if (msg.fz) this.addFeed(`${tag(msg.by)} <span class="fz">❄ froze ❄</span> ${tag(msg.v)}${msg.snipe ? ' <span class="hs">🎯 SNIPED</span>' : msg.head ? ' <span class="hs">HEADSHOT</span>' : ''}`);
         if (msg.v === this.myId) {
-          if (msg.fz) this.becomeFrozen(name(msg.by), msg.head ? 'HEADSHOT' : '');
+          if (msg.fz) this.becomeFrozen(name(msg.by), msg.snipe ? 'SNIPED with the Frost Scope' : msg.head ? 'HEADSHOT' : '');
           else if (msg.pile) play('splat');
           else { play('splat'); this.onEvent('chilled'); }
         } else {
@@ -455,13 +498,26 @@ export class Game {
         this.addFeed(`${tag(msg.by)} put snow down ${tag(msg.v)}’s jacket! <span class="fz">🥶</span>`);
         const v = this.players.get(msg.v), by = this.players.get(msg.by);
         if (by) by.av.throwT = 0.25;
-        if (msg.v === this.myId) { play('jacket'); this.becomeFrozen(name(msg.by), 'SNOW DOWN YOUR JACKET'); }
+        if (msg.v === this.myId) { play('jacket'); this.jacketT = 1.8; this.becomeFrozen(name(msg.by), 'SNOW DOWN YOUR JACKET'); }
         else { if (v) { v.alive = false; this.burst([v.cur.x, v.cur.y + 1.6, v.cur.z], 30); } this.play3d('jacket', v?.cur); }
         if (msg.by === this.myId) this.hitMarker(true);
         this.updateHud();
         break;
       }
       case 'whiff': play('empty'); break;
+      case 'sm': this.addSnowmanVisual(msg.s); if (msg.by !== this.myId) this.play3d('pickup', new THREE.Vector3(msg.s[1], msg.s[2], msg.s[3])); break;
+      case 'smhit': this.hitSnowmanVisual(msg.id, msg.hp, msg.at); this.removeBallNear(msg.at); break;
+      case 'smdie': this.removeSnowmanVisual(msg.id); break;
+      case 'smclear': for (const id of [...this.snowmen.keys()]) this.removeSnowmanVisual(id); break;
+      case 'nobuild': this.ammo = Math.min(C.AMMO_MAX, this.ammo + C.SNOWMAN_COST); this.toast('No room to build a snowman there.'); this.updateHud(); break;
+      case 'pw':
+        if (this.powerMeshes[msg.i]) this.powerMeshes[msg.i].visible = !!msg.on;
+        if (!msg.on && msg.by) this.addFeed(`${tag(msg.by)} picked up the <b style="color:#7fd0ff">FROST SCOPE</b> 🎯`);
+        if (msg.on) this.addFeed('A <b style="color:#7fd0ff">Frost Scope</b> is back!');
+        break;
+      case 'power':
+        if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(`FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); this.updateHud(); }
+        break;
       case 'face': {
         const p = this.players.get(msg.id); const f = safeFaceData(msg.face);
         if (!p || !f) break;
@@ -496,7 +552,7 @@ export class Game {
         this.phase = msg.phase; this.mode = msg.mode; this.timeLeft = msg.tl; if (msg.caps) this.caps = msg.caps;
         for (const p of msg.roster) { const q = this.players.get(p.id); if (q) { Object.assign(q.info, p); this.recolor(q); } else if (p.id === this.myId) this.selfInfo = p; }
         this.applyMyColor();
-        if (msg.phase === 'play') { this.ammo = C.AMMO_MAX; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
+        if (msg.phase === 'play') { this.ammo = C.AMMO_MAX; this.snipe = 0; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
         if (msg.phase === 'end') { play('horn'); }
         this.onEvent('phase', msg); this.updateHud();
         break;
@@ -576,10 +632,41 @@ export class Game {
     }
   }
 
-  addBall(key, by, o, v) {
-    const mesh = new THREE.Mesh(this.ballGeo, this.ballMat); mesh.castShadow = true;
+  addBall(key, by, o, v, k) {
+    const snipe = k === 'snipe';
+    const mesh = new THREE.Mesh(snipe ? this.icicleGeo : this.ballGeo, snipe ? this.icicleMat : this.ballMat); mesh.castShadow = true;
     mesh.position.set(o[0], o[1], o[2]); this.scene.add(mesh);
-    this.balls.set(key, { by, p: o.slice(), v: v.slice(), life: 0, mesh });
+    if (snipe) mesh.lookAt(o[0] + v[0], o[1] + v[1], o[2] + v[2]);
+    this.balls.set(key, { by, p: o.slice(), v: v.slice(), life: 0, mesh, k, g: snipe ? C.SNIPE_G : undefined });
+  }
+
+  // ---------- snowmen ----------
+  addSnowmanVisual([id, x, y, z, ry, hp, owner, color]) {
+    if (this.snowmen.has(id)) return;
+    addSnowman(id, x, z, y);
+    const M = this.snowmanMats, g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = ry;
+    const parts = [[0.55, 0.5], [0.42, 1.18], [0.3, 1.68]];
+    for (const [r, h] of parts) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 18, 14), M.snow); b.position.y = h; b.castShadow = b.receiveShadow = true; g.add(b); }
+    for (const sx of [-0.1, 0.1]) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.04, 8, 6), M.coal); e.position.set(sx, 1.75, -0.27); g.add(e); }
+    for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), M.coal); b.position.set(0, 1.0 + i * 0.17, -0.41 + Math.abs(i - 1) * 0.02); g.add(b); }
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.3, 8), M.carrot); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 1.66, -0.42); g.add(nose);
+    for (const sx of [-1, 1]) { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.03, 0.8, 5), M.stick); a.position.set(sx * 0.62, 1.35, 0); a.rotation.z = sx * -1.0; g.add(a); }
+    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.07, 8, 18), new THREE.MeshStandardMaterial({ color: color || 0xe8483f, roughness: 0.8 })); scarf.rotation.x = Math.PI / 2; scarf.position.y = 1.45; g.add(scarf);
+    g.scale.setScalar(0.01); this.scene.add(g);
+    this.snowmen.set(id, { g, hp, grow: 0 });
+    this.burst([x, y + 0.6, z], 20);
+  }
+  hitSnowmanVisual(id, hp, at) {
+    const m = this.snowmen.get(id); if (!m) return;
+    m.hp = hp; m.wobble = 0.35; this.burst(at, 16);
+    // Chunks knocked off: shrink a bit each hit.
+    m.g.children.forEach((c, i) => { if (i < 3) c.scale.multiplyScalar(0.92); });
+  }
+  removeSnowmanVisual(id) {
+    const m = this.snowmen.get(id); if (!m) return;
+    removeSnowman(id); this.scene.remove(m.g); this.snowmen.delete(id);
+    this.burst([m.g.position.x, m.g.position.y + 1.0, m.g.position.z], 45);
+    this.play3d('splat', m.g.position);
   }
   removeBallNear(at) {
     if (!at) return;
@@ -588,12 +675,12 @@ export class Game {
     if (best) { this.scene.remove(this.balls.get(best).mesh); this.balls.delete(best); }
   }
 
-  burst(at, n = 18) {
+  burst(at, n = 18, sp = 1) {
     if (!at || this.noRender) return;
     const pos = new Float32Array(n * 3), vel = [];
     for (let i = 0; i < n; i++) {
       pos.set(at, i * 3);
-      vel.push([(Math.random() - 0.5) * 6, Math.random() * 5 + 1, (Math.random() - 0.5) * 6]);
+      vel.push([(Math.random() - 0.5) * 6 * sp, (Math.random() * 5 + 1) * sp, (Math.random() - 0.5) * 6 * sp]);
     }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     const pts = new THREE.Points(g, new THREE.PointsMaterial({ size: 0.22, map: this.flakeTex, transparent: true, depthWrite: false }));
@@ -645,6 +732,13 @@ export class Game {
     } else {
       $('mini').innerHTML = `<div class="mode">Free-for-all · freezes</div>` + rows.slice(0, 3).map((x, i) => `<div class="${x.me ? 'me' : ''}">${i + 1}. ${esc(x.name)} <b>${x.freezes}</b></div>`).join('');
     }
+    const ph = $('power-hud');
+    if (this.snipe > 0) { ph.innerHTML = `🎯 FROST SCOPE ×${this.snipe} <small>hold right-click to zoom · left-click to fire</small>`; ph.classList.remove('hidden'); } else ph.classList.add('hidden');
+    const hint = $('pile-hint');
+    if (this.alive && this.ammo < 1 && !this.scooping) { hint.textContent = 'Out of snowballs! Hold R to scoop, or stand in a blue ring'; hint.classList.remove('hidden'); }
+    else if (this.alive && this.refillAcc > 0 && this.ammo < C.AMMO_MAX) { hint.textContent = 'Refilling snowballs…'; hint.classList.remove('hidden'); }
+    else if (this.scooping) { hint.textContent = 'Scooping snow…'; hint.classList.remove('hidden'); }
+    else hint.classList.add('hidden');
     const w = Math.max(0, Math.min(100, this.warmth ?? 100));
     const wb = $('warmth'); wb.style.setProperty('--w', w / 100); wb.classList.toggle('cold', w < 45); wb.classList.toggle('frozen', !this.alive);
     $('warmth-n').textContent = this.alive ? `${Math.round(w)}%` : 'FROZEN';
@@ -682,6 +776,7 @@ export class Game {
     for (const [k, b] of this.balls) {
       const hit = stepBall(b, dt);
       b.mesh.position.set(b.p[0], b.p[1], b.p[2]);
+      if (b.k === 'snipe' && !this.noRender) this.burst(b.p, 3, 0.15);
       // Local visual hit test vs avatars (the host decides the real hit).
       if (hit) { if (hit.type === 'world') { this.burst(b.p, 12); this.play3d('splat', new THREE.Vector3(...b.p)); } this.scene.remove(b.mesh); this.balls.delete(k); }
     }
@@ -701,8 +796,12 @@ export class Game {
       p.av.root.position.copy(p.cur);
       let d = p.ry - p.av.root.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d));
       p.av.root.rotation.y += d * Math.min(1, dt * 14);
-      const spd = before.distanceTo(p.cur) / Math.max(dt, 1e-3);
-      animateAvatar(p.av, dt, { speed: spd, charge: p.charge, crouch: p.crouch, pitch: p.rx, frozen: !p.alive, protect: p.protect });
+      const spd = Math.hypot(p.cur.x - before.x, p.cur.z - before.z) / Math.max(dt, 1e-3);
+      p.spd = (p.spd || 0) + (spd - (p.spd || 0)) * Math.min(1, dt * 10);
+      animateAvatar(p.av, dt, { speed: p.spd, y: p.cur.y, charge: p.charge, crouch: p.crouch, pitch: p.rx, frozen: !p.alive, protect: p.protect, scoop: p.scoop, zoom: p.zoom, snipe: p.snipe });
+      // Snow kicked up by running feet.
+      p.puff = (p.puff || 0) + dt;
+      if (p.alive && p.spd > 5 && p.puff > 0.22 && !this.noRender) { p.puff = 0; this.burst([p.cur.x, p.cur.y + 0.05, p.cur.z], 4, 0.35); }
     }
     // Ambient: snow, flag, pile rings.
     if (!this.noRender) {
@@ -716,6 +815,12 @@ export class Game {
       for (let i = 0; i < fp.count; i++) { const x = base[i * 3]; fp.array[i * 3 + 2] = Math.sin(x * 2.2 - now * 4) * 0.12 * x; }
       fp.needsUpdate = true;
       this.pileRings.forEach((r, i) => { r.material.opacity = 0.35 + Math.sin(now * 2.5 + i) * 0.2; });
+      this.powerMeshes.forEach((g, i) => { g.rotation.y = now * 1.4 + i; g.children[0].position.y = Math.sin(now * 2 + i) * 0.15; });
+      for (const m of this.snowmen.values()) {
+        m.grow = Math.min(1, m.grow + dt * 3); const sc = 1 - Math.pow(1 - m.grow, 3);
+        m.wobble = Math.max(0, (m.wobble || 0) - dt);
+        m.g.scale.setScalar(Math.max(0.01, sc)); m.g.rotation.z = Math.sin(now * 40) * m.wobble * 0.3;
+      }
     }
     if (!this.noRender) this._updateCtfFlags(now);
     // Snow-down-the-jacket prompt.
@@ -731,61 +836,100 @@ export class Game {
     const K = this.keys;
     const crouchWanted = !!(K.KeyC || K.ControlLeft);
     this.crouch = this.alive && crouchWanted;
+    this.zoom = !!(this.zoomHeld && this.snipe > 0 && this.alive);
+    this.scooping = !!(this.alive && K.KeyR && this.onGround && this.ammo < C.AMMO_MAX && !this.charging && !this.zoom);
     if (this.alive) {
-      const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
-      const s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
-      const sprint = (K.ShiftLeft || K.ShiftRight) && f > 0 && !this.crouch && !this.charging;
-      const speed = this.crouch ? C.CROUCH : sprint ? C.SPRINT : C.WALK * (this.charging ? 0.75 : 1);
+      let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
+      let s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+      if (this.scooping) { f = 0; s = 0; }
+      const sprint = (K.ShiftLeft || K.ShiftRight) && f > 0 && !this.crouch && !this.charging && !this.zoom;
+      const speed = this.crouch ? C.CROUCH : sprint ? C.SPRINT : C.WALK * (this.charging ? 0.75 : this.zoom ? 0.45 : 1);
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
       let wx = fx * f + rx * s, wz = fz * f + rz * s; const l = Math.hypot(wx, wz); if (l > 0) { wx /= l; wz /= l; }
       const accel = this.onGround ? 14 : 3;
       this.vel.x += (wx * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wz * speed - this.vel.z) * Math.min(1, accel * dt);
-      if (K.Space && this.onGround) { this.vel.y = C.JUMP; this.onGround = false; }
+      if (K.Space && this.onGround && !this.scooping) { this.vel.y = C.JUMP; this.onGround = false; }
     } else { this.vel.x *= 0.8; this.vel.z *= 0.8; }
     this.vel.y -= C.GRAVITY * dt;
     const p = { x: this.pos.x + this.vel.x * dt, y: this.pos.y + this.vel.y * dt, z: this.pos.z + this.vel.z * dt };
     collide(p, C.RADIUS, this.crouch ? C.HEIGHT_CROUCH : C.HEIGHT);
     const g = groundAt(p.x, p.z, Math.max(this.pos.y, p.y));
-    if (p.y <= g) { p.y = g; this.vel.y = 0; this.onGround = true; } else this.onGround = p.y - g < 0.05;
+    if (p.y <= g) { if (this.vel.y < -9) play('splat', 0.25); p.y = g; this.vel.y = 0; this.onGround = true; } else this.onGround = p.y - g < 0.05;
     this.pos.set(p.x, p.y, p.z);
 
-    // Charging + refill.
+    // Charging, scooping, refilling at piles.
     if (this.charging) this.charge = Math.min(1, this.charge + dt / C.CHARGE_TIME);
+    if (this.scooping) {
+      this.scoopAcc = (this.scoopAcc || 0) + dt;
+      if (this.scoopAcc >= C.SCOOP_TIME) { this.scoopAcc = 0; this.ammo = Math.min(C.AMMO_MAX, this.ammo + 1); play('pickup', 0.7); this.updateHud(); }
+    } else this.scoopAcc = 0;
     if (this.alive && nearPile(this.pos.x, this.pos.z) && this.ammo < C.AMMO_MAX) {
       this.refillAcc += dt;
       if (this.refillAcc >= C.REFILL_EVERY) { this.refillAcc = 0; this.ammo = Math.min(C.AMMO_MAX, this.ammo + 1); play('pickup', 0.6); this.updateHud(); }
     } else this.refillAcc = 0;
 
-    // Camera.
-    const eyeH = this.crouch ? C.EYE_CROUCH : C.EYE;
+    // Camera: normal view, or knocked flat on your back while frozen.
+    this.downK = (this.downK || 0) + ((this.alive ? 0 : 1) - (this.downK || 0)) * Math.min(1, dt * (this.alive ? 3.5 : 7));
+    const dk = this.downK;
+    const eyeH = this.scooping ? 0.85 : this.crouch ? C.EYE_CROUCH : C.EYE;
     this._eyeH = this._eyeH == null ? eyeH : this._eyeH + (eyeH - this._eyeH) * Math.min(1, dt * 14);
-    const bob = this.onGround ? Math.sin(now * 11) * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 8) * 0.04 : 0;
-    this.camera.position.set(this.pos.x, this.pos.y + this._eyeH + bob, this.pos.z);
-    if (!this.alive) { this.camera.position.y += 0.2; }
-    this.camera.rotation.set(this.pitch, this.yaw, 0, 'YXZ');
-    const targetFov = (this.keys.ShiftLeft && this.vel.length() > 7) ? 82 : this.charging ? 70 : 75;
-    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 8); this.camera.updateProjectionMatrix();
-    // First-person arm.
+    const moveK = Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 8);
+    const bob = this.onGround && !this.zoom ? Math.sin(now * 11) * moveK * 0.045 : 0;
+    const shake = dk > 0.5 ? Math.sin(now * 47) * 0.012 : 0; // shivering
+    const back = dk * 0.55;
+    this.camera.position.set(this.pos.x + Math.sin(this.yaw) * back, this.pos.y + this._eyeH * (1 - dk) + dk * 0.32 + bob + shake, this.pos.z + Math.cos(this.yaw) * back);
+    const camPitch = this.pitch * (1 - dk) + dk * 1.05;
+    this.camera.rotation.set(camPitch, this.yaw + shake, dk * 0.4 + Math.sin(now * 2.1) * 0.01 * moveK, 'YXZ');
+    if (!this.alive && this.jacketT > 0) {
+      this.jacketT -= dt;
+      this._pourAcc = (this._pourAcc || 0) + dt;
+      if (this._pourAcc > 0.04) { this._pourAcc = 0; this.pour(); }
+    }
+    const targetFov = this.zoom ? C.SNIPE_FOV : (K.ShiftLeft && this.vel.length() > 7) ? 82 : this.charging ? 70 : 75;
+    this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * (this.zoom ? 14 : 8)); this.camera.updateProjectionMatrix();
+    const scoped = this.zoom && this.camera.fov < 40;
+    $('scope').classList.toggle('on', scoped); $('crosshair').style.display = scoped ? 'none' : '';
+
+    // First-person arm: bob, sway with the mouse, wind-up, throw, lunge, scoop.
+    this.swayX = (this.swayX || 0) * Math.pow(0.0005, dt); this.swayY = (this.swayY || 0) * Math.pow(0.0005, dt);
     this.fpThrowT = Math.max(0, (this.fpThrowT || 0) - dt);
-    const ap = this.fpArm.position;
-    const tz = this.charging ? -0.5 + this.charge * 0.14 : this.fpThrowT > 0 ? -0.9 : -0.62;
-    const ty = this.charging ? -0.2 + this.charge * 0.04 : -0.3 + bob * 0.5;
-    ap.z += (tz - ap.z) * Math.min(1, dt * 18); ap.y += (ty - ap.y) * Math.min(1, dt * 18);
+    const ap = this.fpArm.position, kk = Math.min(1, dt * 18);
+    let tx = 0.3 - this.swayX * 0.04 + Math.cos(now * 5.5) * 0.02 * moveK, ty = -0.3 + bob * 0.6 + this.swayY * 0.03, tz = -0.62, rotX = 0;
+    if (this.charging) { tx = 0.34; ty = -0.16 + this.charge * 0.05; tz = -0.42 + this.charge * 0.12; rotX = 0.5 + this.charge * 0.5; }
+    if (this.fpThrowT > 0) { const u = 1 - this.fpThrowT / 0.25; tz = -0.62 - Math.sin(u * Math.PI) * 0.4; ty = -0.22 - u * 0.18; rotX = -0.6 * Math.sin(u * Math.PI); }
+    if (this.scooping) { const w = Math.sin(now * 10); tx = 0.12 + w * 0.06; ty = -0.5 + Math.abs(w) * 0.05; tz = -0.5; rotX = -0.9; }
+    ap.x += (tx - ap.x) * kk; ap.y += (ty - ap.y) * kk; ap.z += (tz - ap.z) * kk;
+    this.fpArm.rotation.x += (rotX - this.fpArm.rotation.x) * kk;
     this.fpLungeT = Math.max(0, (this.fpLungeT || 0) - dt);
-    if (this.fpLungeT > 0) { const k = Math.sin((this.fpLungeT / 0.3) * Math.PI); ap.z = -0.62 - k * 0.45; ap.x = 0.3 - k * 0.25; ap.y = -0.3 + k * 0.08; } else ap.x += (0.3 - ap.x) * Math.min(1, dt * 18);
-    this.fpArm.rotation.x = this.charging ? 0.4 + this.charge * 0.4 : 0;
-    this.fpBall.visible = this.ammo >= 1 && this.fpThrowT <= 0;
-    this.fpArm.visible = this.alive;
-    $('charge').style.setProperty('--c', this.charging ? this.charge : 0);
-    $('charge').classList.toggle('on', this.charging);
+    if (this.fpLungeT > 0) { const q = Math.sin((this.fpLungeT / 0.3) * Math.PI); ap.z = -0.62 - q * 0.45; ap.x = 0.3 - q * 0.25; ap.y = -0.3 + q * 0.08; }
+    this.fpBall.visible = this.ammo >= 1 && this.fpThrowT <= 0.08;
+    this.fpArm.visible = this.alive && !this.zoom && !(this.snipe > 0);
+    this.fpRifle.visible = this.alive && this.snipe > 0 && !this.zoom;
+    if (this.fpRifle.visible) { this.fpRifle.position.set(0.28 - this.swayX * 0.04, -0.27 + bob * 0.6, -0.55); }
+    $('charge').style.setProperty('--c', this.charging ? this.charge : this.scooping ? this.scoopAcc / C.SCOOP_TIME : 0);
+    $('charge').classList.toggle('on', this.charging || this.scooping);
 
     this.netAcc += dt;
     if (this.netAcc >= 1 / C.NET_HZ) { this.netAcc = 0; this._sendState(); }
   }
 
+  // Snow pouring down onto you (snow down the jacket).
+  pour() {
+    if (this.noRender) return;
+    const c = this.camera.position;
+    const n = 6, pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) {
+      pos.set([c.x + (Math.random() - 0.5) * 0.6, c.y + 0.9 + Math.random() * 0.4, c.z + (Math.random() - 0.5) * 0.6], i * 3);
+      vel.push([(Math.random() - 0.5) * 0.6, -2 - Math.random() * 2, (Math.random() - 0.5) * 0.6]);
+    }
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(gm, new THREE.PointsMaterial({ size: 0.14, map: this.flakeTex, transparent: true, depthWrite: false }));
+    this.scene.add(pts); this.particles.push({ pts, vel, life: 0.7 });
+  }
+
   _sendState() {
     if (!this.myId) return;
-    this.send({ t: 'st', p: [+this.pos.x.toFixed(2), +this.pos.y.toFixed(2), +this.pos.z.toFixed(2)], ry: +this.yaw.toFixed(3), rx: +this.pitch.toFixed(3), c: this.crouch ? 1 : 0, ch: +this.charge.toFixed(2) });
+    this.send({ t: 'st', p: [+this.pos.x.toFixed(2), +this.pos.y.toFixed(2), +this.pos.z.toFixed(2)], ry: +this.yaw.toFixed(3), rx: +this.pitch.toFixed(3), c: this.crouch ? 1 : 0, ch: +this.charge.toFixed(2), sc: this.scooping ? 1 : 0, zm: this.zoom ? 1 : 0 });
   }
 }

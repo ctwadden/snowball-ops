@@ -60,6 +60,12 @@ export function play(kind, vol = 1) {
     y.frequency.setValueAtTime(700, t + 0.45); y.frequency.linearRampToValueAtTime(1100, t + 0.6);
     env(yg, t + 0.45, 0.01, 0.25, 0.2); y.connect(yg).connect(out); y.start(t + 0.45); y.stop(t + 0.7);
     play('splat', vol);
+  } else if (kind === 'snipe') { // icy crack + whistle
+    const n = noise(0.15), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'highpass'; f.frequency.value = 2500; env(g, t, 0.002, 0.9, 0.12); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.2);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
+    o.frequency.setValueAtTime(3200, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.35);
+    env(og, t, 0.005, 0.2, 0.35); o.connect(og).connect(out); o.start(t); o.stop(t + 0.4);
   } else if (kind === 'jingle') { // sleigh-bell-ish
     for (let i = 0; i < 6; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 2600 + Math.random() * 1400;

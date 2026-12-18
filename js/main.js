@@ -208,8 +208,6 @@ function onEvent(kind, data) {
       $('scoreboard').classList.remove('show'); $('sb-title').textContent = 'Scoreboard'; $('sb-actions').innerHTML = '';
       $('frozen').classList.add('hidden');
     }
-  } else if (kind === 'tick') {
-    $('pile-hint').classList.toggle('hidden', !(game.alive && game.ammo < C.AMMO_MAX && game.refillAcc > 0));
   } else if (kind === 'error') leave(data);
 }
 setInterval(() => { if (game && !document.body.classList.contains('locked')) renderMenu(); }, 1000);

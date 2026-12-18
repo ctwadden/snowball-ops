@@ -14,6 +14,12 @@ export const C = {
   MELEE_RANGE: 2.4, MELEE_COOLDOWN: 1.2,
   // Capture the flag.
   CTF_CAPS: 3, FLAG_RETURN: 25, FLAG_GRAB: 1.7, FLAG_SCORE: 2.6,
+  // Scooping snow from the ground (hold R).
+  SCOOP_TIME: 0.7,
+  // Snowmen shields (Q).
+  SNOWMAN_COST: 3, SNOWMAN_HP: 4, SNOWMAN_MAX: 2, SNOWMAN_BUILD: 0.6,
+  // Frost Scope sniper power-up.
+  SNIPE_SHOTS: 3, SNIPE_SPEED: 95, SNIPE_G: 1.5, SNIPE_FOV: 18, POWER_RESPAWN: 45, POWER_GRAB: 1.6,
 };
 
 export const MODES = {
@@ -31,14 +37,15 @@ export const FFA_COLORS = [0xe8483f, 0x2f8cff, 0x2fbf71, 0xf2b632, 0x9b5de5, 0xf
 // Step a ball; returns null while flying, or {type:'world'|'expire', at:[x,y,z]}.
 export function stepBall(b, dt) {
   b.life += dt;
-  b.v[1] -= C.BALL_G * dt;
+  b.v[1] -= (b.g ?? C.BALL_G) * dt;
   const nx = b.p[0] + b.v[0] * dt, ny = b.p[1] + b.v[1] * dt, nz = b.p[2] + b.v[2] * dt;
   // Sub-sample to avoid tunnelling through thin walls.
-  const n = 3;
+  const n = Math.max(3, Math.ceil(Math.hypot(nx - b.p[0], ny - b.p[1], nz - b.p[2]) / 0.3));
   for (let i = 1; i <= n; i++) {
     const t = i / n;
     const x = b.p[0] + (nx - b.p[0]) * t, y = b.p[1] + (ny - b.p[1]) * t, z = b.p[2] + (nz - b.p[2]) * t;
-    if (solidAt(x, y, z)) { b.p = [x, Math.max(y, 0.02), z]; return { type: 'world', at: b.p }; }
+    const hit = solidAt(x, y, z);
+    if (hit) { b.p = [x, Math.max(y, 0.02), z]; return { type: 'world', at: b.p, box: hit }; }
   }
   b.p = [nx, ny, nz];
   if (b.life > C.BALL_LIFE) return { type: 'expire', at: b.p };
@@ -57,11 +64,28 @@ export function ballHitsPlayer(p, pl) {
   return null;
 }
 
+// Swept test: did the ball touch the player anywhere between from and to?
+export function sweptHit(from, to, pl) {
+  const d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]);
+  const n = Math.max(1, Math.ceil(d / 0.25));
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const h = ballHitsPlayer([from[0] + (to[0] - from[0]) * t, from[1] + (to[1] - from[1]) * t, from[2] + (to[2] - from[2]) * t], pl);
+    if (h) return h;
+  }
+  return null;
+}
+
 export function throwVelocity(yaw, pitch, charge) {
   const s = C.BALL_MIN + (C.BALL_MAX - C.BALL_MIN) * Math.min(1, charge);
   const cp = Math.cos(pitch);
   // Slight upward bias so a flat throw still arcs nicely.
   return [-Math.sin(yaw) * cp * s, Math.sin(pitch) * s + 1.5, -Math.cos(yaw) * cp * s];
+}
+
+export function snipeVelocity(yaw, pitch) {
+  const cp = Math.cos(pitch);
+  return [-Math.sin(yaw) * cp * C.SNIPE_SPEED, Math.sin(pitch) * C.SNIPE_SPEED, -Math.cos(yaw) * cp * C.SNIPE_SPEED];
 }
 
 export function roomCode() {

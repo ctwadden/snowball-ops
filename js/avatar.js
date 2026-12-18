@@ -4,9 +4,11 @@ import * as THREE from '../vendor/three.module.js';
 const geo = {
   body: new THREE.CylinderGeometry(0.34, 0.42, 0.95, 12),
   hips: new THREE.CylinderGeometry(0.42, 0.36, 0.25, 12),
-  leg: new THREE.CylinderGeometry(0.13, 0.12, 0.7, 8),
+  thigh: new THREE.CylinderGeometry(0.14, 0.12, 0.4, 8),
+  shin: new THREE.CylinderGeometry(0.12, 0.11, 0.36, 8),
   boot: new THREE.BoxGeometry(0.24, 0.16, 0.36),
-  arm: new THREE.CylinderGeometry(0.1, 0.09, 0.62, 8),
+  upper: new THREE.CylinderGeometry(0.105, 0.095, 0.34, 8),
+  fore: new THREE.CylinderGeometry(0.095, 0.085, 0.3, 8),
   mitt: new THREE.SphereGeometry(0.12, 10, 8),
   head: new THREE.SphereGeometry(0.3, 20, 14),
   face: new THREE.SphereGeometry(0.303, 24, 16, Math.PI / 2 - 0.72, 1.44, 1.1, 1.3),
@@ -23,6 +25,8 @@ const mats = {
   boot: new THREE.MeshStandardMaterial({ color: 0x3b2a1f, roughness: 0.8 }),
   snow: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, emissive: 0x223344, emissiveIntensity: 0.15 }),
   white: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.9 }),
+  iceRifle: new THREE.MeshStandardMaterial({ color: 0x9fe3ff, roughness: 0.1, metalness: 0.3, emissive: 0x2a8fd0, emissiveIntensity: 0.9 }),
+  dark: new THREE.MeshStandardMaterial({ color: 0x1d2128, roughness: 0.6 }),
   ice: new THREE.MeshStandardMaterial({ color: 0xbfe6ff, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.55 }),
 };
 
@@ -44,45 +48,58 @@ function tagTexture(name, sub, color, verified) {
 
 export function makeAvatar({ name, color, faceImg, verified, sub }) {
   const root = new THREE.Group();
-  const rig = new THREE.Group(); rig.rotation.y = Math.PI; root.add(rig); // face toward -z
+  const fall = new THREE.Group(); root.add(fall);            // tips over backwards when frozen
+  const bob = new THREE.Group(); fall.add(bob);              // bounce + lean while moving
+  const rig = new THREE.Group(); rig.rotation.y = Math.PI; bob.add(rig); // model front (+z) faces -z
   const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
   const coatDark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.8 });
 
   const hips = new THREE.Mesh(geo.hips, mats.pants); hips.position.y = 0.78; rig.add(hips);
-  const body = new THREE.Mesh(geo.body, coat); body.position.y = 1.15; rig.add(body);
-  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.8, 0.02), coatDark); zip.position.set(0, 1.15, 0.39); rig.add(zip);
+  const torso = new THREE.Group(); torso.position.y = 0.8; rig.add(torso);
+  const body = new THREE.Mesh(geo.body, coat); body.position.y = 0.35; torso.add(body);
+  const zip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.8, 0.02), coatDark); zip.position.set(0, 0.35, 0.39); torso.add(zip);
+  const pocketL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.03), coatDark); pocketL.position.set(-0.2, 0.1, 0.39); torso.add(pocketL);
+  const pocketR = pocketL.clone(); pocketR.position.x = 0.2; torso.add(pocketR);
 
   const legs = [];
   for (const s of [-1, 1]) {
     const hip = new THREE.Group(); hip.position.set(0.17 * s, 0.75, 0); rig.add(hip);
-    const leg = new THREE.Mesh(geo.leg, mats.pants); leg.position.y = -0.35; hip.add(leg);
-    const boot = new THREE.Mesh(geo.boot, mats.boot); boot.position.set(0, -0.7, 0.05); hip.add(boot);
-    legs.push(hip);
+    const thigh = new THREE.Mesh(geo.thigh, mats.pants); thigh.position.y = -0.19; hip.add(thigh);
+    const knee = new THREE.Group(); knee.position.y = -0.38; hip.add(knee);
+    const shin = new THREE.Mesh(geo.shin, mats.pants); shin.position.y = -0.17; knee.add(shin);
+    const boot = new THREE.Mesh(geo.boot, mats.boot); boot.position.set(0, -0.33, 0.05); knee.add(boot);
+    legs.push({ hip, knee });
   }
   const arms = [];
   for (const s of [-1, 1]) {
-    const sh = new THREE.Group(); sh.position.set(0.45 * s, 1.5, 0); rig.add(sh);
-    const arm = new THREE.Mesh(geo.arm, coat); arm.position.y = -0.3; sh.add(arm);
-    const mitt = new THREE.Mesh(geo.mitt, coatDark); mitt.position.y = -0.64; sh.add(mitt);
-    sh.rotation.z = 0.18 * s;
-    arms.push(sh);
+    const sh = new THREE.Group(); sh.position.set(0.45 * s, 0.7, 0); torso.add(sh);
+    const upper = new THREE.Mesh(geo.upper, coat); upper.position.y = -0.16; sh.add(upper);
+    const elbow = new THREE.Group(); elbow.position.y = -0.32; sh.add(elbow);
+    const fore = new THREE.Mesh(geo.fore, coat); fore.position.y = -0.14; elbow.add(fore);
+    const mitt = new THREE.Mesh(geo.mitt, coatDark); mitt.position.y = -0.32; elbow.add(mitt);
+    arms.push({ sh, elbow, mitt, s });
   }
-  const held = new THREE.Mesh(geo.ball, mats.snow); held.position.y = -0.78; arms[1].add(held);
+  const held = new THREE.Mesh(geo.ball, mats.snow); held.position.y = -0.42; arms[1].elbow.add(held);
+  // Frost Scope rifle (shown while the player has sniper shots).
+  const rifle = new THREE.Group();
+  const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.05, 0.9, 8), mats.iceRifle); barrel.rotation.x = Math.PI / 2; barrel.position.z = 0.3; rifle.add(barrel);
+  const stock = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.14, 0.35), mats.iceRifle); stock.position.z = -0.15; rifle.add(stock);
+  const scope = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.28, 8), mats.dark); scope.rotation.x = Math.PI / 2; scope.position.set(0, 0.09, 0.1); rifle.add(scope);
+  rifle.position.set(0, -0.38, 0.05); rifle.rotation.x = Math.PI / 2; rifle.visible = false; arms[1].elbow.add(rifle);
 
-  const neck = new THREE.Group(); neck.position.y = 1.58; neck.scale.setScalar(1.5); rig.add(neck);
+  const neck = new THREE.Group(); neck.position.y = 0.78; neck.scale.setScalar(1.5); torso.add(neck);
   const head = new THREE.Mesh(geo.head, new THREE.MeshStandardMaterial({ color: 0xf0c8a8, roughness: 0.7 })); head.position.y = 0.2; neck.add(head);
   const faceTex = new THREE.Texture(); faceTex.colorSpace = THREE.SRGBColorSpace;
   const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.65 });
-  const face = new THREE.Mesh(geo.face, faceMat); face.position.y = 0.2; face.rotation.y = 0; neck.add(face);
+  const face = new THREE.Mesh(geo.face, faceMat); face.position.y = 0.2; neck.add(face);
   const toque = new THREE.Mesh(geo.toque, coat); toque.position.y = 0.24; neck.add(toque);
   const cuff = new THREE.Mesh(geo.cuff, mats.white); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.335; cuff.scale.set(1.05, 1.05, 0.8); neck.add(cuff);
   const pom = new THREE.Mesh(geo.pom, mats.white); pom.position.y = 0.58; neck.add(pom);
   const scarf = new THREE.Mesh(geo.scarf, coatDark); scarf.rotation.x = Math.PI / 2; scarf.position.y = -0.07; neck.add(scarf);
   const tail = new THREE.Mesh(geo.tail, coatDark); tail.position.set(0.12, -0.2, 0.25); tail.rotation.z = 0.2; neck.add(tail);
 
-  // Ice block shown while frozen.
-  const ice = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.6, 1.2), mats.ice); ice.position.y = 1.3; ice.visible = false; root.add(ice);
-  // Spawn-protection ring.
+  // Ice block shown while frozen (lies down with the body).
+  const ice = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.7, 1.2), mats.ice); ice.position.y = 1.3; ice.visible = false; fall.add(ice);
   const ring = new THREE.Mesh(geo.ring, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; ring.visible = false; root.add(ring);
 
@@ -92,7 +109,7 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   ice.castShadow = false; ring.castShadow = false;
 
-  const av = { root, rig, legs, arms, neck, head, held, ice, ring, tag, faceTex, walk: 0, throwT: 0 };
+  const av = { root, fall, bob, rig, torso, legs, arms, neck, head, held, rifle, ice, ring, tag, faceTex, walk: 0, throwT: 0, t: Math.random() * 10, fallK: 0, prevY: 0, vy: 0 };
   setFace(av, faceImg);
   return av;
 }
@@ -120,26 +137,68 @@ export function setFace(av, img) {
   av.head.material.color.setStyle(skin);
 }
 
-// Per-frame animation. speed in m/s, charge 0..1, crouch bool, pitch (radians).
-export function animateAvatar(av, dt, { speed = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false }) {
-  av.ice.visible = frozen;
+const lerp = (a, b, k) => a + (b - a) * k;
+
+// Per-frame animation. speed m/s, y = feet height (for jumps), charge 0..1, pitch radians.
+export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false }) {
+  const k = Math.min(1, dt * 14);
+  av.t += dt;
+  av.vy = lerp(av.vy, (y - av.prevY) / Math.max(dt, 1e-3), Math.min(1, dt * 10)); av.prevY = y;
   av.ring.visible = protect && !frozen;
   if (protect) av.ring.rotation.z += dt * 2;
-  if (frozen) return;
-  av.walk += dt * speed * 1.6;
-  const sw = Math.sin(av.walk) * Math.min(1, speed / 5) * 0.7;
-  av.legs[0].rotation.x = sw; av.legs[1].rotation.x = -sw;
-  av.arms[0].rotation.x = -sw * 0.8;
-  const target = crouch ? 0.45 : 0;
-  av.rig.position.y += (-target - av.rig.position.y) * Math.min(1, dt * 12);
-  av.legs.forEach((l) => { l.rotation.x += crouch ? -0.9 : 0; });
-  av.neck.rotation.x = -pitch * 0.5;
+
+  // Frozen: topple over backwards in an ice block, arms out.
+  av.fallK = lerp(av.fallK, frozen ? 1 : 0, Math.min(1, dt * (frozen ? 7 : 4)));
+  av.fall.rotation.x = av.fallK * 1.38;
+  av.fall.position.y = av.fallK * 0.32;
+  av.fall.position.z = av.fallK * 0.3;
+  av.ice.visible = frozen;
+  if (frozen) {
+    av.arms.forEach((a) => { a.sh.rotation.x = lerp(a.sh.rotation.x, -0.4, k); a.sh.rotation.z = lerp(a.sh.rotation.z, 1.3 * a.s, k); a.elbow.rotation.x = lerp(a.elbow.rotation.x, -0.3, k); });
+    av.legs.forEach((l, i) => { l.hip.rotation.x = lerp(l.hip.rotation.x, i ? -0.25 : 0.15, k); l.knee.rotation.x = lerp(l.knee.rotation.x, 0.3, k); });
+    av.held.visible = false;
+    return;
+  }
+
+  const air = Math.abs(av.vy) > 1.5;
+  av.walk += dt * Math.min(speed, 10) * 1.75;
+  const amp = Math.min(1, speed / 6);
+  const ph = av.walk;
+  // Body bounce, forward lean when running, crouch drop.
+  const crouchK = crouch || scoop ? 1 : 0;
+  av.bob.position.y = lerp(av.bob.position.y, Math.abs(Math.sin(ph)) * 0.07 * amp - crouchK * 0.42, k);
+  av.bob.rotation.x = lerp(av.bob.rotation.x, -0.14 * amp - (scoop ? 0.35 : 0), k);
+  av.torso.scale.y = 1 + Math.sin(av.t * 2.2) * 0.012; // breathing
+
+  // Legs: swing + knee bend on the recovery stroke; tuck in the air; squat when crouching.
+  av.legs.forEach((l, i) => {
+    const p = ph + i * Math.PI;
+    let hip = -Math.sin(p) * 0.75 * amp, knee = 0.08 + Math.max(0, Math.cos(p)) * 1.1 * amp;
+    if (air) { hip = i ? -0.7 : -0.2; knee = i ? 1.2 : 0.5; }
+    if (crouchK) { hip = -1.1 + hip * 0.3; knee = 1.9; }
+    l.hip.rotation.x = lerp(l.hip.rotation.x, hip, k);
+    l.knee.rotation.x = lerp(l.knee.rotation.x, knee, k);
+  });
+
+  // Arms.
+  const [L, R] = av.arms;
+  let lx = Math.sin(ph) * 0.6 * amp, lz = -0.15, le = -0.35 - 0.35 * amp;
+  let rx = -Math.sin(ph) * 0.6 * amp, rz = 0.15, re = -0.35 - 0.35 * amp, twist = 0;
+  if (air) { lx = -0.6; lz = -0.6; rx = -0.6; rz = 0.6; }
+  if (scoop) { const w = Math.sin(av.t * 9) * 0.25; lx = -1.3 + w; rx = -1.3 - w; le = -0.5; re = -0.5; lz = -0.1; rz = 0.1; }
+  if (charge > 0) { rx = 2.2 + charge * 0.5; re = -0.9; rz = 0.25; lx = -0.9; lz = -0.2; twist = -0.45 * charge; }
+  if (zoom || snipe) { rx = -1.45 - pitch * 0.8; re = -0.15; rz = 0.05; lx = -1.35 - pitch * 0.8; le = -0.5; lz = 0.35; twist = 0.15; }
   if (av.throwT > 0) {
     av.throwT -= dt;
-    av.arms[1].rotation.x = 2.4 - (1 - av.throwT / 0.25) * 3.6;
-    av.held.visible = false;
-  } else {
-    av.arms[1].rotation.x = charge > 0 ? 2.2 + charge * 0.6 : sw * 0.8;
-    av.held.visible = true;
+    const u = 1 - Math.max(0, av.throwT) / 0.3; // 0 -> 1
+    rx = 2.5 - u * 3.9; re = -0.2; twist = -0.45 + u * 0.85; lx = -0.6 + u * 0.9;
   }
+  L.sh.rotation.x = lerp(L.sh.rotation.x, lx, k); L.sh.rotation.z = lerp(L.sh.rotation.z, lz, k); L.elbow.rotation.x = lerp(L.elbow.rotation.x, le, k);
+  const kr = av.throwT > 0 ? 1 : k;
+  R.sh.rotation.x = lerp(R.sh.rotation.x, rx, kr); R.sh.rotation.z = lerp(R.sh.rotation.z, rz, k); R.elbow.rotation.x = lerp(R.elbow.rotation.x, re, kr);
+  av.torso.rotation.y = lerp(av.torso.rotation.y, twist, kr);
+  av.neck.rotation.x = lerp(av.neck.rotation.x, -pitch * 0.5, k);
+  av.neck.rotation.y = -av.torso.rotation.y * 0.8; // keep looking forward while twisting
+  av.rifle.visible = snipe;
+  av.held.visible = !snipe && av.throwT <= 0.05;
 }

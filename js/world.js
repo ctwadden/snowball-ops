@@ -78,10 +78,17 @@ for (const b of BOXES) { b.top = b.y0 + b.h; }
 
 const STEP = 0.5;
 
+// Dynamic obstacles (snowmen). Same shape as BOXES entries plus {snowman: id}.
+export const DYN = [];
+const LISTS = [BOXES, DYN];
+
+// Frost Scope sniper pickups: on the bus roof and on top of the big snow wall.
+export const POWER_SPOTS = [[10, 3.35, 4], [0, 2.2, 28]];
+
 // Highest surface under (x,z) that the feet at y can step onto.
 export function groundAt(x, z, y, r = 0.3) {
   let g = 0;
-  for (const b of BOXES) {
+  for (const L of LISTS) for (const b of L) {
     if (b.m === 'none') continue;
     if (Math.abs(x - b.x) < b.w / 2 + r * 0.5 && Math.abs(z - b.z) < b.d / 2 + r * 0.5) {
       if (b.top <= y + STEP && b.top > g) g = b.top;
@@ -93,7 +100,7 @@ export function groundAt(x, z, y, r = 0.3) {
 // Push a cylinder (feet y, height h, radius r) out of boxes in XZ. Mutates pos {x,y,z}.
 export function collide(pos, r = 0.4, h = 1.8) {
   for (let iter = 0; iter < 2; iter++) {
-    for (const b of BOXES) {
+    for (const L of LISTS) for (const b of L) {
       if (b.top <= pos.y + STEP || b.y0 >= pos.y + h) continue;
       const hw = b.w / 2, hd = b.d / 2;
       const cx = Math.max(b.x - hw, Math.min(pos.x, b.x + hw));
@@ -118,7 +125,7 @@ export function collide(pos, r = 0.4, h = 1.8) {
 // Is a point inside solid geometry (or the ground)?
 export function solidAt(x, y, z) {
   if (y <= 0) return true;
-  for (const b of BOXES) {
+  for (const L of LISTS) for (const b of L) {
     if (y > b.y0 && y < b.top && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2) return b;
   }
   return false;
@@ -133,6 +140,12 @@ export function clearLine(a, b) {
   }
   return true;
 }
+
+export function addSnowman(id, x, z, y0 = 0) {
+  removeSnowman(id);
+  DYN.push({ x, z, w: 1.0, d: 1.0, h: 1.75, y0, top: y0 + 1.75, m: 'snowman', snowman: id });
+}
+export function removeSnowman(id) { const i = DYN.findIndex((b) => b.snowman === id); if (i >= 0) DYN.splice(i, 1); }
 
 export function nearPile(x, z) {
   for (const [px, pz] of PILES) if ((x - px) ** 2 + (z - pz) ** 2 < PILE_RADIUS ** 2) return true;
