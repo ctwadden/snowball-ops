@@ -43,6 +43,10 @@ box(-26, 18.4, 2.2, 1.8, 0.45, 'wood', 0);
 // School bus (centre-east), body sits on wheels.
 box(10, 4, 12, 2.7, 2.8, 'bus', 0.55, { kind: 'bus' });
 box(10, 4, 11, 2.4, 0.55, 'dark', 0);
+// Snow-block stairs up the back of the bus (to the Frost Scope on its roof).
+box(16.7, 4, 1.4, 2.4, 2.9, 'snowblock');
+box(18.1, 4, 1.4, 2.4, 2.0, 'snowblock');
+box(19.5, 4, 1.4, 2.4, 1.0, 'snowblock');
 // Dumpster by the gym.
 box(-14, -23.5, 3.6, 2, 1.7, 'green', 0);
 // Picnic tables (low, can hop on).
@@ -187,12 +191,14 @@ export function removeSnowman(id) { const i = DYN.findIndex((b) => b.snowman ===
 // Mounted snow machine guns (ry = the way they face) and the snow tank's garage.
 export const TURRETS = [{ x: -29.5, z: -6, ry: -Math.PI / 2 }, { x: 29.5, z: 6, ry: Math.PI / 2 }, { x: 0, z: 28.4, ry: 0, y: 2.2 }];
 export const TANK_HOME = { x: 3, z: 16, ry: 0 };
+export const HELI_HOME = { x: 27, z: -21, ry: Math.PI };
 export const PATROL_ROUTE = [[-16, 9], [17, 9], [17, -9], [-16, -9]];
-export function setVehicleBox(id, x, z, on) {
+export function setVehicleBox(id, x, z, on, y = 0) {
   let b = DYN.find((q) => q.vehicle === id);
   if (!on) { if (b) DYN.splice(DYN.indexOf(b), 1); return null; }
-  if (!b) { b = { w: 3.0, d: 3.0, h: 1.9, y0: 0, top: 1.9, m: 'vehicle', vehicle: id }; DYN.push(b); }
-  b.x = x; b.z = z; return b;
+  const heli = id === 'heli';
+  if (!b) { b = { w: heli ? 3.4 : 3.0, d: heli ? 3.4 : 3.0, h: heli ? 2.3 : 1.9, y0: 0, top: 1.9, m: 'vehicle', vehicle: id }; DYN.push(b); }
+  b.x = x; b.z = z; b.y0 = y; b.top = y + b.h; return b;
 }
 
 export function insideWing(x, z) { return x > WING.x0 && x < WING.x1 && z > WING.z0 && z < WING.z1; }

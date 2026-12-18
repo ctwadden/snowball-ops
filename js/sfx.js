@@ -78,6 +78,9 @@ export function play(kind, vol = 1) {
   } else if (kind === 'blast') { // frosty hiss
     const n = noise(0.2), f = ctx.createBiquadFilter(), g = ctx.createGain();
     f.type = 'highpass'; f.frequency.value = 3000; env(g, t, 0.02, 0.25, 0.16); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.22);
+  } else if (kind === 'rotor') {
+    const n = noise(0.09), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'lowpass'; f.frequency.value = 260; env(g, t, 0.01, 0.6, 0.07); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.1);
   } else if (kind === 'beep') {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
     env(g, t, 0.003, 0.12, 0.06); o.connect(g).connect(out); o.start(t); o.stop(t + 0.08);

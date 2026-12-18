@@ -32,6 +32,7 @@ export const C = {
   // Mounted snow machine gun (E to man it).
   MG_EVERY: 0.09, MG_SPEED: 46, MG_DMG: 14, MG_HEAT: 3.2, MG_ARC: 1.25, USE_RANGE: 2.2,
   // Snow tank (E to drive).
+  HELI_HP: 14, HELI_SPEED: 11, HELI_CLIMB: 5.5, HELI_MAX_Y: 22, HELI_RESPAWN: 35,
   TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
 };
 

@@ -142,3 +142,7 @@ body.locked #menu { display: none; }
 #charge.hot { filter: hue-rotate(160deg) saturate(2); }
 body.toasty #warmth { box-shadow: 0 0 22px rgba(255,150,60,.85); }
 body.toasty::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255,140,50,.35); }
+
+.screen-splat { position: fixed; width: 22vmin; aspect-ratio: 1; background: url(../assets/splat.png) center/contain no-repeat; pointer-events: none; z-index: 5; transform: rotate(var(--r)); animation: splatSlide 3.5s ease-in forwards; opacity: .9; }
+.screen-splat.big { width: 38vmin; }
+@keyframes splatSlide { 0% { transform: rotate(var(--r)) scale(.6); opacity: 0; } 6% { transform: rotate(var(--r)) scale(1.05); opacity: .95; } 35% { transform: rotate(var(--r)) translateY(0); opacity: .9; } 100% { transform: rotate(var(--r)) translateY(45vh) scaleY(1.3); opacity: 0; } }

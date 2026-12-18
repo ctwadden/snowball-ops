@@ -1,28 +1,33 @@
-// Low-poly teacher in a parka, toque and scarf, with their face photo on the head.
+// Low-poly tactical teacher: faceted parka in team colour, plate carrier, snow goggles, pack, knee pads, face photo.
 import * as THREE from '../vendor/three.module.js';
 
 const geo = {
-  body: new THREE.CylinderGeometry(0.34, 0.42, 0.95, 12),
-  hips: new THREE.CylinderGeometry(0.42, 0.36, 0.25, 12),
-  thigh: new THREE.CylinderGeometry(0.14, 0.12, 0.4, 8),
-  shin: new THREE.CylinderGeometry(0.12, 0.11, 0.36, 8),
-  boot: new THREE.BoxGeometry(0.24, 0.16, 0.36),
-  upper: new THREE.CylinderGeometry(0.105, 0.095, 0.34, 8),
-  fore: new THREE.CylinderGeometry(0.095, 0.085, 0.3, 8),
-  mitt: new THREE.SphereGeometry(0.12, 10, 8),
-  head: new THREE.SphereGeometry(0.3, 20, 14),
+  body: new THREE.CylinderGeometry(0.34, 0.42, 0.95, 7),
+  hips: new THREE.CylinderGeometry(0.42, 0.36, 0.25, 7),
+  thigh: new THREE.CylinderGeometry(0.14, 0.12, 0.4, 6),
+  shin: new THREE.CylinderGeometry(0.12, 0.11, 0.36, 6),
+  boot: new THREE.BoxGeometry(0.26, 0.18, 0.4),
+  upper: new THREE.CylinderGeometry(0.105, 0.095, 0.34, 6),
+  fore: new THREE.CylinderGeometry(0.095, 0.085, 0.3, 6),
+  mitt: new THREE.BoxGeometry(0.17, 0.2, 0.16),
+  head: new THREE.SphereGeometry(0.3, 10, 8),
   face: new THREE.SphereGeometry(0.303, 24, 16, Math.PI / 2 - 0.72, 1.44, 1.1, 1.3),
-  toque: new THREE.SphereGeometry(0.315, 20, 10, 0, Math.PI * 2, 0, 1.12),
-  cuff: new THREE.TorusGeometry(0.29, 0.06, 8, 20),
-  pom: new THREE.SphereGeometry(0.1, 10, 8),
-  scarf: new THREE.TorusGeometry(0.24, 0.08, 8, 18),
+  toque: new THREE.SphereGeometry(0.315, 9, 5, 0, Math.PI * 2, 0, 1.12),
+  cuff: new THREE.TorusGeometry(0.29, 0.06, 4, 9),
+  pom: new THREE.IcosahedronGeometry(0.1, 0),
+  scarf: new THREE.TorusGeometry(0.24, 0.08, 4, 9),
+  blob: new THREE.IcosahedronGeometry(1, 0),
   tail: new THREE.BoxGeometry(0.14, 0.42, 0.05),
   ball: new THREE.SphereGeometry(0.13, 12, 10),
   ring: new THREE.RingGeometry(0.5, 0.62, 24),
 };
 const mats = {
-  pants: new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.9 }),
-  boot: new THREE.MeshStandardMaterial({ color: 0x3b2a1f, roughness: 0.8 }),
+  pants: new THREE.MeshStandardMaterial({ color: 0x2a3140, roughness: 0.9, flatShading: true }),
+  boot: new THREE.MeshStandardMaterial({ color: 0x3b2a1f, roughness: 0.8, flatShading: true }),
+  gear: new THREE.MeshStandardMaterial({ color: 0x3e4537, roughness: 0.85, flatShading: true }),
+  gearDark: new THREE.MeshStandardMaterial({ color: 0x23272b, roughness: 0.7, flatShading: true }),
+  lens: new THREE.MeshStandardMaterial({ color: 0xffa94d, roughness: 0.1, metalness: 0.7, emissive: 0x7a3a00, emissiveIntensity: 0.5, flatShading: true }),
+  splat: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6, flatShading: true, emissive: 0x334455, emissiveIntensity: 0.2 }),
   snow: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, emissive: 0x223344, emissiveIntensity: 0.15 }),
   white: new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.9 }),
   iceRifle: new THREE.MeshStandardMaterial({ color: 0x9fe3ff, roughness: 0.1, metalness: 0.3, emissive: 0x2a8fd0, emissiveIntensity: 0.9 }),
@@ -51,8 +56,8 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   const fall = new THREE.Group(); root.add(fall);            // tips over backwards when frozen
   const bob = new THREE.Group(); fall.add(bob);              // bounce + lean while moving
   const rig = new THREE.Group(); rig.rotation.y = Math.PI; bob.add(rig); // model front (+z) faces -z
-  const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.75 });
-  const coatDark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.8 });
+  const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, flatShading: true });
+  const coatDark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.8, flatShading: true });
 
   const hips = new THREE.Mesh(geo.hips, mats.pants); hips.position.y = 0.78; rig.add(hips);
   const torso = new THREE.Group(); torso.position.y = 0.8; rig.add(torso);
@@ -60,6 +65,15 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   const zip = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.8, 0.02), coatDark); zip.position.set(0, 0.35, 0.39); torso.add(zip);
   const pocketL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.03), coatDark); pocketL.position.set(-0.2, 0.1, 0.39); torso.add(pocketL);
   const pocketR = pocketL.clone(); pocketR.position.x = 0.2; torso.add(pocketR);
+  // Tactical kit: plate carrier with pouches, shoulder straps, belt, pack with a bedroll.
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.5, 0.1), mats.gear); plate.position.set(0, 0.47, 0.38); plate.rotation.x = -0.06; torso.add(plate);
+  const back = plate.clone(); back.position.z = -0.38; back.rotation.x = 0.06; torso.add(back);
+  for (const x of [-0.17, 0, 0.17]) { const pch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.15, 0.08), mats.gearDark); pch.position.set(x, 0.33, 0.46); torso.add(pch); }
+  for (const x of [-0.2, 0.2]) { const st = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.8), mats.gear); st.position.set(x, 0.75, 0); torso.add(st); }
+  const belt = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.09, 7), mats.gearDark); belt.position.y = 0.88; rig.add(belt);
+  const pack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.52, 0.22), mats.gear); pack.position.set(0, 0.42, -0.53); torso.add(pack);
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.48, 6), mats.white); roll.rotation.z = Math.PI / 2; roll.position.set(0, 0.74, -0.53); torso.add(roll);
+  const chestSnow = new THREE.Group(); chestSnow.position.set(0, 0.5, 0.47); torso.add(chestSnow);
 
   const legs = [];
   for (const s of [-1, 1]) {
@@ -68,6 +82,7 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
     const knee = new THREE.Group(); knee.position.y = -0.38; hip.add(knee);
     const shin = new THREE.Mesh(geo.shin, mats.pants); shin.position.y = -0.17; knee.add(shin);
     const boot = new THREE.Mesh(geo.boot, mats.boot); boot.position.set(0, -0.33, 0.05); knee.add(boot);
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.15, 0.08), mats.gearDark); pad.position.set(0, -0.02, 0.13); knee.add(pad);
     legs.push({ hip, knee });
   }
   const arms = [];
@@ -88,7 +103,7 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   rifle.position.set(0, -0.38, 0.05); rifle.rotation.x = Math.PI / 2; rifle.visible = false; arms[1].elbow.add(rifle);
 
   const neck = new THREE.Group(); neck.position.y = 0.78; neck.scale.setScalar(1.5); torso.add(neck);
-  const head = new THREE.Mesh(geo.head, new THREE.MeshStandardMaterial({ color: 0xf0c8a8, roughness: 0.7 })); head.position.y = 0.2; neck.add(head);
+  const head = new THREE.Mesh(geo.head, new THREE.MeshStandardMaterial({ color: 0xf0c8a8, roughness: 0.7, flatShading: true })); head.position.y = 0.2; neck.add(head);
   const faceTex = new THREE.Texture(); faceTex.colorSpace = THREE.SRGBColorSpace;
   const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.65 });
   const face = new THREE.Mesh(geo.face, faceMat); face.position.y = 0.2; neck.add(face);
@@ -97,6 +112,11 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   const pom = new THREE.Mesh(geo.pom, mats.white); pom.position.y = 0.58; neck.add(pom);
   const scarf = new THREE.Mesh(geo.scarf, coatDark); scarf.rotation.x = Math.PI / 2; scarf.position.y = -0.07; neck.add(scarf);
   const tail = new THREE.Mesh(geo.tail, coatDark); tail.position.set(0.12, -0.2, 0.25); tail.rotation.z = 0.2; neck.add(tail);
+  // Snow goggles pushed up on the toque.
+  const gog = new THREE.Group(); gog.position.set(0, 0.43, 0.2); gog.rotation.x = -0.75; neck.add(gog);
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.07), mats.gearDark); gog.add(frame);
+  const lens = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.03), mats.lens); lens.position.z = 0.04; gog.add(lens);
+  const faceSnow = new THREE.Group(); faceSnow.position.set(0, 0.2, 0.3); neck.add(faceSnow);
 
   // Ice block shown while frozen (lies down with the body).
   const ice = new THREE.Mesh(new THREE.BoxGeometry(1.25, 2.7, 1.2), mats.ice); ice.position.y = 1.3; ice.visible = false; fall.add(ice);
@@ -109,7 +129,7 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   ice.castShadow = false; ring.castShadow = false;
 
-  const av = { root, fall, bob, rig, torso, legs, arms, neck, head, held, rifle, ice, ring, tag, faceTex, walk: 0, throwT: 0, t: Math.random() * 10, fallK: 0, prevY: 0, vy: 0 };
+  const av = { root, fall, bob, rig, torso, legs, arms, neck, head, held, rifle, ice, ring, tag, faceTex, faceSnow, chestSnow, walk: 0, throwT: 0, hitT: 0, hitHead: false, splats: [], t: Math.random() * 10, fallK: 0, prevY: 0, vy: 0 };
   setFace(av, faceImg);
   return av;
 }
@@ -143,6 +163,7 @@ const lerp = (a, b, k) => a + (b - a) * k;
 export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false }) {
   const k = Math.min(1, dt * 14);
   av.t += dt;
+  updateSplats(av, dt);
   av.vy = lerp(av.vy, (y - av.prevY) / Math.max(dt, 1e-3), Math.min(1, dt * 10)); av.prevY = y;
   av.ring.visible = protect && !frozen;
   if (protect) av.ring.rotation.z += dt * 2;
@@ -199,6 +220,47 @@ export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = f
   av.torso.rotation.y = lerp(av.torso.rotation.y, twist, kr);
   av.neck.rotation.x = lerp(av.neck.rotation.x, -pitch * 0.5, k);
   av.neck.rotation.y = -av.torso.rotation.y * 0.8; // keep looking forward while twisting
+  if (av.hitT > 0) {
+    av.hitT -= dt;
+    const j = Math.sin((Math.max(0, av.hitT) / 0.35) * Math.PI);
+    av.torso.rotation.x = -0.38 * j;
+    av.bob.position.z = -0.12 * j;
+    if (av.hitHead) av.neck.rotation.x = -pitch * 0.5 - 0.7 * j;
+    L.sh.rotation.x += 0.5 * j; L.sh.rotation.z -= 0.4 * j;
+    if (av.throwT <= 0) { R.sh.rotation.x += 0.5 * j; R.sh.rotation.z += 0.4 * j; }
+  } else { av.torso.rotation.x = lerp(av.torso.rotation.x, 0, k); av.bob.position.z = lerp(av.bob.position.z, 0, k); }
   av.rifle.visible = snipe;
   av.held.visible = !snipe && av.throwT <= 0.05;
+}
+
+// Got hit: flinch, and a splat of snow sticks to the face (headshot) or chest, then slides off.
+export function hitAvatar(av, head) {
+  av.hitT = 0.35; av.hitHead = !!head;
+  const holder = head ? av.faceSnow : av.chestSnow;
+  const g = new THREE.Group(); holder.add(g);
+  const n = head ? 5 : 4;
+  for (let i = 0; i < n; i++) {
+    const b = new THREE.Mesh(geo.blob, mats.splat);
+    const r = (head ? 0.07 : 0.08) + Math.random() * 0.04;
+    b.scale.set(r, r, r * 0.55);
+    b.position.set((Math.random() - 0.5) * (head ? 0.26 : 0.34), (Math.random() - 0.5) * (head ? 0.2 : 0.26), 0);
+    b.rotation.set(Math.random(), Math.random(), Math.random());
+    b.userData.v = 0; b.userData.delay = 0.9 + Math.random() * 0.9;
+    g.add(b);
+  }
+  av.splats.push({ g, t: 0 });
+  while (av.splats.length > 4) { const o = av.splats.shift(); o.g.parent?.remove(o.g); }
+}
+function updateSplats(av, dt) {
+  for (let i = av.splats.length - 1; i >= 0; i--) {
+    const S = av.splats[i]; S.t += dt;
+    for (const b of S.g.children) {
+      if (S.t < b.userData.delay) continue;
+      b.userData.v += dt * 0.35;               // slides slowly, then faster
+      b.position.y -= b.userData.v * dt * 1.2;
+      b.position.z += dt * 0.02;
+      if (S.t > b.userData.delay + 1.2) b.scale.multiplyScalar(1 - dt * 2.5);
+    }
+    if (S.t > 3.6) { S.g.parent?.remove(S.g); av.splats.splice(i, 1); }
+  }
 }

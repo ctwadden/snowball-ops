@@ -91,10 +91,16 @@ export function makeBlasterModel() {
   return g;
 }
 export function makeBombModel() {
+  // A faceted ice grenade: crystal body, metal band, fuse cap with a pull ring and a blinking light.
   const g = new THREE.Group();
-  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), std(0xdff2ff, { roughness: 0.4, emissive: 0x335577, emissiveIntensity: 0.2 })); g.add(ball);
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20), std(0x2f3a4a)); band.rotation.x = Math.PI / 2; g.add(band);
-  const light = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 })); light.position.y = 0.16; g.add(light);
+  const iceM = std(0xc9f1ff, { roughness: 0.15, metalness: 0.1, emissive: 0x2a8fd0, emissiveIntensity: 0.35, flatShading: true });
+  const metal = std(0x3a4654, { roughness: 0.4, metalness: 0.6, flatShading: true });
+  const body = new THREE.Mesh(new THREE.IcosahedronGeometry(0.13, 0), iceM); body.scale.set(1, 1.2, 1); g.add(body);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.045, 8), metal); g.add(band);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.07, 8), metal); cap.position.y = 0.17; g.add(cap);
+  const lever = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.02), metal); lever.position.set(0.075, 0.1, 0); lever.rotation.z = -0.25; g.add(lever);
+  const pin = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.008, 6, 12), std(0xd6dde5, { metalness: 0.8, roughness: 0.3 })); pin.position.set(-0.06, 0.19, 0); pin.rotation.y = Math.PI / 2; g.add(pin);
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), new THREE.MeshBasicMaterial({ color: 0xff3b30 })); light.position.y = 0.215; g.add(light);
   g.userData.light = light; return g;
 }
 export function makeCocoaModel() {
@@ -112,7 +118,7 @@ export function makePickup(kind, rifleModel) {
   let model;
   if (kind === 'snipe') { model = rifleModel.clone(); model.visible = true; model.scale.setScalar(2.6); }
   else if (kind === 'blaster') { model = makeBlasterModel(); model.scale.setScalar(2.4); }
-  else if (kind === 'bombs') { model = new THREE.Group(); const a = makeBombModel(), b = makeBombModel(); a.position.x = -0.2; b.position.x = 0.2; model.add(a, b); model.scale.setScalar(1.6); }
+  else if (kind === 'bombs') { model = makeBombModel(); model.scale.setScalar(2.6); }
   else { model = makeCocoaModel(); model.scale.setScalar(1.3); }
   g.add(model);
   const col = BEAM[kind];
@@ -204,3 +210,41 @@ export function makeTank() {
   g.userData = { tur, pitch, tag };
   return g;
 }
+
+// ---------------- snow helicopter ----------------
+export function makeHeli() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const F = { flatShading: true };
+  const white = std(0xeef4fa, { roughness: 0.5, ...F }), blue = std(0x2a6fb8, { roughness: 0.45, metalness: 0.2, ...F }), dark = std(0x20262d, { roughness: 0.6, metalness: 0.4, ...F });
+  const glass = std(0x9fd8ff, { roughness: 0.05, metalness: 0.3, transparent: true, opacity: 0.6, emissive: 0x1b4f7a, emissiveIntensity: 0.4 });
+  const hull = new THREE.Mesh(new THREE.SphereGeometry(1.15, 10, 7), white); hull.scale.set(1, 0.85, 1.55); hull.position.y = 1.25; hull.castShadow = true; body.add(hull);
+  const stripe = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.16, 0.22, 10), blue); stripe.scale.set(1, 1, 1.55); stripe.position.y = 1.15; body.add(stripe);
+  const canopy = new THREE.Mesh(new THREE.SphereGeometry(0.85, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), glass); canopy.scale.set(1, 0.8, 1.1); canopy.position.set(0, 1.45, -0.75); canopy.rotation.x = -0.5; body.add(canopy);
+  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.32, 3.2, 8), white); boom.rotation.x = Math.PI / 2; boom.position.set(0, 1.45, 2.8); boom.castShadow = true; body.add(boom);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.6), blue); fin.position.set(0, 1.85, 4.3); body.add(fin);
+  const tail = new THREE.Group(); tail.position.set(0.14, 1.9, 4.35); body.add(tail);
+  for (let i = 0; i < 2; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.9, 0.1), dark); b.rotation.x = i * Math.PI / 2; tail.add(b); }
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.14, 0.45, 8), dark); mast.position.y = 2.3; body.add(mast);
+  const rotor = new THREE.Group(); rotor.position.y = 2.55; body.add(rotor);
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 4.6), dark); b.position.z = 2.3; const arm = new THREE.Group(); arm.rotation.y = (i * Math.PI * 2) / 3; arm.add(b); rotor.add(arm); }
+  const blur = new THREE.Mesh(new THREE.CircleGeometry(4.6, 24), new THREE.MeshBasicMaterial({ color: 0x9aa8b8, transparent: true, opacity: 0, side: THREE.DoubleSide, depthWrite: false })); blur.rotation.x = -Math.PI / 2; rotor.add(blur);
+  for (const sx of [-0.85, 0.85]) {
+    const skid = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.9, 6), dark); skid.rotation.x = Math.PI / 2; skid.position.set(sx, 0.08, 0); body.add(skid);
+    for (const sz of [-0.7, 0.7]) { const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.55, 6), dark); leg.position.set(sx * 0.85, 0.35, sz); leg.rotation.z = sx * 0.3; body.add(leg); }
+  }
+  // Nose snow gun.
+  const gun = new THREE.Group(); gun.position.set(0, 0.62, -1.55); body.add(gun);
+  const gunBody = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.4), dark); gun.add(gunBody);
+  const barrels = new THREE.Group(); barrels.position.z = -0.2; gun.add(barrels);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; const b = cyl(0.025, 0.025, 0.65, dark, 6); b.position.set(Math.cos(a) * 0.055, Math.sin(a) * 0.055, 0); barrels.add(b); }
+  const tagC = document.createElement('canvas'); tagC.width = 256; tagC.height = 48; const tg = tagC.getContext('2d');
+  tg.fillStyle = 'rgba(20,60,110,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 24px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('🚁 SNOW CHOPPER', 128, 25);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(2.0, 0.38, 1); tag.position.y = 3.4; g.add(tag);
+  g.userData = { body, rotor, blur, tail, gun, barrels, tag };
+  return g;
+}
+
+// Low-poly chunks of snow (for snowmen blowing apart and hit splashes).
+const chunkGeo = new THREE.IcosahedronGeometry(1, 0);
+const chunkMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.8, flatShading: true });
+export function snowChunk(size) { const m = new THREE.Mesh(chunkGeo, chunkMat); m.scale.setScalar(size); m.castShadow = true; return m; }
