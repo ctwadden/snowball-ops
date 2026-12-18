@@ -1,0 +1,206 @@
+// Client-side models and poses: first-person arms, pickups, Frosty Patrol, mounted snow guns, snow tank.
+import * as THREE from '../vendor/three.module.js';
+
+const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
+const glowTex = (() => {
+  let t = null;
+  return () => {
+    if (t) return t;
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64); t = new THREE.CanvasTexture(c); return t;
+  };
+})();
+// Soft additive halo: a cheap "bloom" that works on Chromebooks too.
+export function glow(color, size) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(size); return s;
+}
+function cyl(rt, rb, len, mat, seg = 10) {
+  const g = new THREE.CylinderGeometry(rt, rb, len, seg); g.rotateX(-Math.PI / 2); g.translate(0, 0, -len / 2);
+  return new THREE.Mesh(g, mat);
+}
+
+// ---------------- first-person arms ----------------
+function makeArm(side, sleeveMat, mittMat, cuffMat) {
+  const sh = new THREE.Group(); sh.position.set(0.26 * side, -0.36, 0.06);
+  sh.add(cyl(0.062, 0.056, 0.3, sleeveMat, 12));
+  const el = new THREE.Group(); el.position.z = -0.3; sh.add(el);
+  el.add(new THREE.Mesh(new THREE.SphereGeometry(0.058, 12, 10), sleeveMat));
+  el.add(cyl(0.056, 0.05, 0.27, sleeveMat, 12));
+  const cuff = new THREE.Mesh(new THREE.TorusGeometry(0.052, 0.02, 8, 16), cuffMat); cuff.position.z = -0.26; el.add(cuff);
+  const hand = new THREE.Group(); hand.position.z = -0.31; el.add(hand);
+  const mitt = new THREE.Mesh(new THREE.SphereGeometry(0.058, 14, 12), mittMat); mitt.scale.set(1.05, 0.78, 1.3); hand.add(mitt);
+  const thumb = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), mittMat); thumb.scale.set(1, 1, 1.6); thumb.position.set(-0.05 * side, 0.012, -0.02); hand.add(thumb);
+  return { sh, el, hand };
+}
+export function makeFpArms(color) {
+  const group = new THREE.Group();
+  const sleeveMat = std(color, { roughness: 0.85 }), mittMat = std(0x26344a, { roughness: 0.95 }), cuffMat = std(0xf4f7fb, { roughness: 1 });
+  const R = makeArm(1, sleeveMat, mittMat, cuffMat), L = makeArm(-1, sleeveMat, mittMat, cuffMat);
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), std(0xffffff, { roughness: 0.55, emissive: 0x335577, emissiveIntensity: 0.15 }));
+  ball.position.set(0, 0.04, -0.05); R.hand.add(ball);
+  group.add(R.sh, L.sh);
+  const P = { rsx: 0.3, rsy: 0.3, rsz: 0, rel: 0.5, lsx: -0.9, lsy: -0.2, lel: 0.3, px: 0, py: 0, pz: 0 };
+  return { group, R, L, ball, sleeveMat, P };
+}
+const lerp = (a, b, t) => a + (b - a) * t;
+// st: { dt, now, charging, charge, throwT (0.3 → 0), scoop, lunge (0.3 → 0), moveK, bob, swayX, swayY }
+export function poseFpArms(A, st) {
+  const P = A.P, k = Math.min(1, st.dt * 16);
+  // Idle: ball held low and to the right, forearm up.
+  let t = { rsx: 0.0, rsy: 0.18, rsz: -0.1, rel: 0.5, lsx: -1.1, lsy: -0.3, lel: 0.2, px: -st.swayX * 0.012, py: st.bob * 0.6 + st.swayY * 0.01, pz: 0 };
+  if (st.charging) {
+    const c = st.charge;
+    // Wind-up: throwing arm cocked back over the shoulder, other arm points at the target.
+    t = { rsx: 0.22 + c * 0.08, rsy: -0.06 - c * 0.08, rsz: -0.25, rel: 1.25 + c * 0.3, lsx: 0.45, lsy: -0.25, lel: 0.15, px: 0.01, py: 0.0, pz: 0.03 * c };
+  }
+  if (st.throwT > 0) {
+    const u = 1 - st.throwT / 0.3;
+    if (u < 0.35) { const v = u / 0.35; t = { rsx: lerp(0.3, 0.35, v), rsy: lerp(-0.14, 0.35, v), rsz: -0.2, rel: lerp(1.55, 0.1, v), lsx: lerp(0.6, -0.2, v), lsy: -0.4, lel: 0.3, px: 0, py: 0.02, pz: -0.05 * v }; }
+    else { const v = (u - 0.35) / 0.65; t = { rsx: lerp(0.35, -0.45, v), rsy: lerp(0.35, 0.7, v), rsz: lerp(-0.2, 0.1, v), rel: lerp(0.12, 0.35, v), lsx: lerp(-0.2, -1.1, v), lsy: -0.45, lel: 0.3, px: 0, py: -0.02 * v, pz: -0.05 }; }
+    Object.assign(P, t);   // snap: a throw is fast
+  } else if (st.scoop) {
+    const w = Math.sin(st.now * 10);
+    t = { rsx: -0.45 + w * 0.12, rsy: 0.25, rsz: 0, rel: 0.3, lsx: -0.45 - w * 0.12, lsy: -0.25, lel: 0.3, px: 0, py: -0.06, pz: 0 };
+  } else if (st.lunge > 0) {
+    const q = Math.sin((st.lunge / 0.3) * Math.PI);
+    t = { rsx: 0.5, rsy: 0.6 * q + 0.2, rsz: 0, rel: 0.1, lsx: 0.4 * q - 0.6, lsy: -0.5, lel: 0.2, px: -0.05 * q, py: 0.02, pz: -0.18 * q };
+    Object.assign(P, t);
+  }
+  for (const key in t) P[key] = lerp(P[key], t[key], k);
+  // Walk sway: arms bob opposite each other.
+  const sw = Math.sin(st.now * 5.5) * st.moveK;
+  A.R.sh.rotation.set(P.rsx + sw * 0.04, P.rsy, P.rsz, 'YXZ');
+  A.R.el.rotation.x = P.rel;
+  A.L.sh.rotation.set(P.lsx - sw * 0.04, P.lsy, 0, 'YXZ');
+  A.L.el.rotation.x = P.lel;
+  A.group.position.set(P.px, P.py, P.pz);
+}
+
+// ---------------- pickups ----------------
+const BEAM = { snipe: 0x7fd0ff, blaster: 0x8ff7ff, bombs: 0xff6a5a, cocoa: 0xffb347 };
+export function makeBlasterModel() {
+  const g = new THREE.Group();
+  const body = std(0x2c7be5, { roughness: 0.35, metalness: 0.3 }), white = std(0xf2f6fb, { roughness: 0.5 }), ice = std(0xbff4ff, { emissive: 0x39c6ff, emissiveIntensity: 1.2, roughness: 0.1 });
+  const tank = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 14), white); tank.rotation.z = Math.PI / 2; tank.position.set(0, 0.07, 0.06); g.add(tank);
+  const box = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.11, 0.3), body); g.add(box);
+  const nozzle = cyl(0.03, 0.065, 0.22, body, 14); nozzle.position.z = -0.15; g.add(nozzle);
+  const tip = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 8, 16), ice); tip.position.z = -0.37; g.add(tip);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.13, 0.06), std(0x1d2128)); grip.position.set(0, -0.1, 0.08); grip.rotation.x = 0.3; g.add(grip);
+  return g;
+}
+export function makeBombModel() {
+  const g = new THREE.Group();
+  const ball = new THREE.Mesh(new THREE.SphereGeometry(0.16, 16, 12), std(0xdff2ff, { roughness: 0.4, emissive: 0x335577, emissiveIntensity: 0.2 })); g.add(ball);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 8, 20), std(0x2f3a4a)); band.rotation.x = Math.PI / 2; g.add(band);
+  const light = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff3b30 })); light.position.y = 0.16; g.add(light);
+  g.userData.light = light; return g;
+}
+export function makeCocoaModel() {
+  const g = new THREE.Group();
+  const mug = std(0xd8432f, { roughness: 0.4 });
+  const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.15, 0.32, 20, 1, true), mug); cup.material.side = THREE.DoubleSide; g.add(cup);
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.02, 20), mug); base.position.y = -0.15; g.add(base);
+  const choc = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.02, 20), std(0x5a2e17, { roughness: 0.3 })); choc.position.y = 0.12; g.add(choc);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 16, Math.PI * 1.3), mug); handle.position.set(0.18, 0, 0); handle.rotation.z = -Math.PI * 0.65; g.add(handle);
+  for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), std(0xfff6ea, { roughness: 1 })); m.position.set(Math.cos(i * 1.7) * 0.07, 0.14, Math.sin(i * 1.7) * 0.07); m.rotation.y = i; g.add(m); }
+  return g;
+}
+export function makePickup(kind, rifleModel) {
+  const g = new THREE.Group();
+  let model;
+  if (kind === 'snipe') { model = rifleModel.clone(); model.visible = true; model.scale.setScalar(2.6); }
+  else if (kind === 'blaster') { model = makeBlasterModel(); model.scale.setScalar(2.4); }
+  else if (kind === 'bombs') { model = new THREE.Group(); const a = makeBombModel(), b = makeBombModel(); a.position.x = -0.2; b.position.x = 0.2; model.add(a, b); model.scale.setScalar(1.6); }
+  else { model = makeCocoaModel(); model.scale.setScalar(1.3); }
+  g.add(model);
+  const col = BEAM[kind];
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 30, 16, 1, true), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: kind === 'cocoa' ? 0.07 : 0.12, side: THREE.DoubleSide, depthWrite: false }));
+  beam.position.y = 14; g.add(beam);
+  g.add(glow(col, 2.4));
+  g.userData.kind = kind;
+  return g;
+}
+
+// ---------------- Frosty Patrol ----------------
+export function makePatrol() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const snow = std(0xf3f8ff, { roughness: 0.75 }), coal = std(0x111318, { roughness: 0.5 }), hat = std(0x141416, { roughness: 0.4 });
+  for (const [r, h] of [[0.68, 0.62], [0.5, 1.45], [0.36, 2.07]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 16), snow); b.position.y = h; b.castShadow = true; body.add(b); }
+  const eyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a1a });
+  for (const sx of [-0.12, 0.12]) {
+    const e = new THREE.Mesh(new THREE.SphereGeometry(0.055, 10, 8), eyeMat); e.position.set(sx, 2.16, -0.31); body.add(e);
+    const brow = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.03), coal); brow.position.set(sx, 2.26, -0.31); brow.rotation.z = sx > 0 ? 0.45 : -0.45; body.add(brow);
+    const gl = glow(0xff3a1a, 0.35); gl.position.set(sx, 2.16, -0.36); body.add(gl);
+  }
+  for (let i = 0; i < 5; i++) { const m = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), coal); const a = (i - 2) * 0.22; m.position.set(Math.sin(a) * 0.2, 1.93 + Math.abs(a) * 0.25, -0.31 + Math.abs(a) * 0.05); body.add(m); }
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.34, 8), std(0xff7a1a)); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 2.07, -0.5); body.add(nose);
+  const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.04, 20), hat); brim.position.y = 2.36; body.add(brim);
+  const top = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.29, 0.5, 20), hat); top.position.y = 2.62; body.add(top);
+  const bandM = new THREE.Mesh(new THREE.CylinderGeometry(0.295, 0.295, 0.08, 20), std(0xb01818)); bandM.position.y = 2.42; body.add(bandM);
+  const stick = std(0x4a2f1c, { roughness: 1 });
+  const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.0, 6), stick); armL.position.set(-0.75, 1.6, 0); armL.rotation.z = 1.1; body.add(armL);
+  const armR = new THREE.Group(); armR.position.set(0.45, 1.6, 0); body.add(armR);
+  const ra = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.035, 1.0, 6), stick); ra.position.y = 0.45; armR.add(ra);
+  const held = new THREE.Mesh(new THREE.SphereGeometry(0.14, 10, 8), snow); held.position.y = 0.95; armR.add(held);
+  armR.rotation.z = -0.9;
+  for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), coal); b.position.set(0, 1.3 + i * 0.2, -0.49 + Math.abs(i - 1) * 0.02); body.add(b); }
+  const tagC = document.createElement('canvas'); tagC.width = 256; tagC.height = 48; const tg = tagC.getContext('2d');
+  tg.fillStyle = 'rgba(120,10,10,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 26px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('☃ FROSTY PATROL', 128, 25);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(1.6, 0.3, 1); tag.position.y = 3.15; g.add(tag);
+  g.userData = { body, armR, held };
+  return g;
+}
+
+// ---------------- mounted snow machine gun ----------------
+export function makeTurret() {
+  const g = new THREE.Group();
+  const metal = std(0x5d6b7a, { roughness: 0.35, metalness: 0.6 }), dark = std(0x23292f, { roughness: 0.5, metalness: 0.4 }), snow = std(0xf4f8fc, { roughness: 0.8 }), blue = std(0x2f8cff, { roughness: 0.4 });
+  // Snow-block base + tripod.
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 0.5, 14), snow); base.position.y = 0.25; base.castShadow = true; g.add(base);
+  const post = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.7, 10), dark); post.position.y = 0.85; g.add(post);
+  const yaw = new THREE.Group(); yaw.position.y = 1.22; g.add(yaw);
+  const pitch = new THREE.Group(); yaw.add(pitch);
+  const body = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.62), metal); body.castShadow = true; pitch.add(body);
+  const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.16, 18), snow); drum.rotation.z = Math.PI / 2; drum.position.set(0.24, -0.1, -0.05); pitch.add(drum);
+  const drumCap = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.03, 18), blue); drumCap.rotation.z = Math.PI / 2; drumCap.position.set(0.33, -0.1, -0.05); pitch.add(drumCap);
+  const barrels = new THREE.Group(); barrels.position.z = -0.3; pitch.add(barrels);
+  for (let i = 0; i < 4; i++) { const a = (i / 4) * Math.PI * 2; const b = cyl(0.028, 0.028, 0.75, dark, 8); b.position.set(Math.cos(a) * 0.06, Math.sin(a) * 0.06, 0); barrels.add(b); }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 8, 16), metal); ring.position.z = -0.6; barrels.add(ring);
+  for (const sx of [-1, 1]) { const h = cyl(0.02, 0.02, 0.22, dark, 6); h.position.set(sx * 0.12, -0.02, 0.5); h.rotation.y = Math.PI; pitch.add(h); }
+  const shield = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.05), std(0xbfe6ff, { roughness: 0.1, transparent: true, opacity: 0.55 })); shield.position.set(0, 0.12, -0.12); pitch.add(shield);
+  g.userData = { yaw, pitch, barrels };
+  return g;
+}
+
+// ---------------- snow tank ----------------
+export function makeTank() {
+  const g = new THREE.Group();
+  const hullMat = std(0xe9f1f8, { roughness: 0.55 }), blue = std(0x2a6fb8, { roughness: 0.45, metalness: 0.2 }), dark = std(0x1f252c, { roughness: 0.8 }), ice = std(0xbff4ff, { emissive: 0x39c6ff, emissiveIntensity: 0.9, roughness: 0.1 });
+  const hull = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.75, 3.2), hullMat); hull.position.y = 0.75; hull.castShadow = hull.receiveShadow = true; g.add(hull);
+  const front = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.5, 0.6), hullMat); front.position.set(0, 0.6, -1.75); front.rotation.x = 0.6; g.add(front);
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.32, 0.14, 3.22), blue); stripe.position.y = 0.95; g.add(stripe);
+  for (const sx of [-1.25, 1.25]) {
+    const tread = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.62, 3.5), dark); tread.position.set(sx, 0.36, 0); tread.castShadow = true; g.add(tread);
+    for (let i = 0; i < 5; i++) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.52, 14), std(0x48515c, { metalness: 0.4 })); w.rotation.z = Math.PI / 2; w.position.set(sx, 0.32, -1.3 + i * 0.65); g.add(w); }
+    const snowT = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.06, 3.5), std(0xffffff, { roughness: 1 })); snowT.position.set(sx, 0.68, 0); g.add(snowT);
+  }
+  const tur = new THREE.Group(); tur.position.y = 1.12; g.add(tur);
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.85, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2), hullMat); dome.scale.set(1, 0.75, 1.1); dome.castShadow = true; tur.add(dome);
+  const hatch = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.08, 16), blue); hatch.position.set(0.15, 0.64, 0.2); tur.add(hatch);
+  const pitch = new THREE.Group(); pitch.position.set(0, 0.32, -0.6); tur.add(pitch);
+  const barrel = cyl(0.12, 0.15, 1.9, blue, 14); pitch.add(barrel);
+  const muzzle = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.05, 8, 18), ice); muzzle.position.z = -1.9; pitch.add(muzzle);
+  // Snowflake emblem on the sides.
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  x.strokeStyle = '#2a6fb8'; x.lineWidth = 10; x.lineCap = 'round'; x.translate(64, 64);
+  for (let i = 0; i < 6; i++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, 50); x.moveTo(0, 32); x.lineTo(14, 44); x.moveTo(0, 32); x.lineTo(-14, 44); x.stroke(); }
+  const em = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true });
+  for (const sx of [-1, 1]) { const p = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.62), em); p.position.set(sx * 1.161, 0.78, 0.3); p.rotation.y = sx * Math.PI / 2; g.add(p); }
+  const tagC = document.createElement('canvas'); tagC.width = 256; tagC.height = 48; const tg = tagC.getContext('2d');
+  tg.fillStyle = 'rgba(20,60,110,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 26px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('❄ SNOW TANK', 128, 25);
+  const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(1.8, 0.34, 1); tag.position.y = 2.9; g.add(tag);
+  g.userData = { tur, pitch, tag };
+  return g;
+}

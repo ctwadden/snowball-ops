@@ -136,3 +136,9 @@ body.locked #menu { display: none; }
 #toast { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); padding: 10px 18px; border-radius: 12px; background: var(--glass); font-weight: 700; opacity: 0; max-width: 90vw; text-align: center; }
 #toast.on { animation: toast 3.2s ease; }
 @keyframes toast { 0% { opacity: 0; } 8%, 80% { opacity: 1; } 100% { opacity: 0; } }
+
+#power-hud div + div { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(127,208,255,.3); }
+#use-hint { position: absolute; top: 58%; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 12px; background: rgba(20,40,70,.85); border: 1px solid #ffd36b; font-weight: 700; }
+#charge.hot { filter: hue-rotate(160deg) saturate(2); }
+body.toasty #warmth { box-shadow: 0 0 22px rgba(255,150,60,.85); }
+body.toasty::after { content: ""; position: fixed; inset: 0; pointer-events: none; box-shadow: inset 0 0 120px rgba(255,140,50,.35); }

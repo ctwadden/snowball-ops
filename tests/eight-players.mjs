@@ -72,7 +72,26 @@ async function scripted(page, targetId, kind) {
 }
 const ids = {};
 for (const { page, label } of pages) ids[label] = await page.evaluate(() => window.__snow.game.myId);
+// The Frosty Patrol throws at everyone; pause it so the scripted checks below are deterministic.
+await host.evaluate(() => window.__snow.host.patrol.forEach((m) => { m.nextThrow = 1e12; }));
+const patrolSeen = (await Promise.all(pages.map(({ page }) => page.evaluate(() => window.__snow.game.patrolMeshes.filter((m) => m.alive).length)))).every((n) => n === 2);
 await Promise.all([scripted(pages[1].page, ids.host, 'mel'), scripted(pages[3].page, ids.t4, 'th')]);
+// Snow bomb: Teacher 7 (blue) lobs one at Teacher 2 (red).
+await host.evaluate((id) => { window.__snow.host.players.get(id).bombs = 2; }, ids.t7);
+const bombHits0 = await host.evaluate((id) => window.__snow.host.players.get(id).hits, ids.t7);
+await pages[2].page.evaluate(() => { const g = window.__snow.game; window.__noAuto = true; window.__pin = setInterval(() => { g.pos.set(-20, 0, -2); g.vel.set(0, 0, 0); }, 30); });
+await new Promise((r) => setTimeout(r, 600));
+await pages[7].page.evaluate(async (targetId) => {
+  const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  for (let i = 0; i < 2; i++) {
+    const tp = g.players.get(targetId); if (!tp || !g.alive) { await sleep(1500); continue; }
+    g.pos.set(tp.cur.x + 7, tp.cur.y, tp.cur.z); g.vel.set(0, 0, 0); g.yaw = Math.PI / 2; g.pitch = -0.5; g.bombs = 2;
+    await sleep(250); g.throwBomb(); await sleep(2600);
+  }
+}, ids.t2);
+await pages[2].page.evaluate(() => clearInterval(window.__pin));
+const bombHits = (await host.evaluate((id) => window.__snow.host.players.get(id).hits, ids.t7)) - bombHits0;
+console.log('patrol on all 8:', patrolSeen, '| bomb hits:', bombHits);
 // Sniper: give Teacher 5 (blue) the Frost Scope and shoot Teacher 6 (red) from 15 m.
 await host.evaluate((id) => { window.__snow.host.players.get(id).snipe = 3; }, ids.t5);
 const snipeShots = await pages[5].page.evaluate(async (targetId) => {
@@ -88,7 +107,7 @@ const snipeShots = await pages[5].page.evaluate(async (targetId) => {
 // Snowman: Teacher 2 (red) builds one, Teacher 7 (blue) throws into it.
 const smBuilt = await pages[2].page.evaluate(async () => {
   const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-  g.pos.set(0, 0, 18); g.vel.set(0, 0, 0); g.yaw = -Math.PI / 2; // face +x
+  g.pos.set(-12, 0, 20); g.vel.set(0, 0, 0); g.yaw = -Math.PI / 2; // face +x
   await sleep(300); g.ammo = 6; g.buildSnowman(); await sleep(800); return g.snowmen.size;
 });
 const smBefore = await host.evaluate(() => [...window.__snow.host.snowmen.values()].map((m) => [m.id, m.x, m.z, m.hp]));
@@ -96,7 +115,7 @@ await pages[7].page.evaluate(async (sm) => {
   const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const [, x, z] = sm;
   for (let i = 0; i < 2; i++) { g.pos.set(x + 4, 0, z); g.vel.set(0, 0, 0); g.yaw = Math.PI / 2; g.pitch = 0; await sleep(250); g.ammo = 6; g.lastThrow = 0; g.throwBall(g.yaw, -0.12, 0.25); await sleep(900); }
-}, smBefore[0] || [0, 2, 18]);
+}, smBefore[0] || [0, -10, 20]);
 const smAfter = await host.evaluate(() => [...window.__snow.host.snowmen.values()].map((m) => [m.id, m.hp]));
 const smSeenEverywhere = (await Promise.all(pages.map(({ page }) => page.evaluate(() => window.__snow.game.snowmen.size)))).every((n) => n === 1);
 console.log('sniper shots fired:', snipeShots, '| snowman built:', smBuilt, 'before:', JSON.stringify(smBefore), 'after:', JSON.stringify(smAfter), '| snowman visible on all 8:', smSeenEverywhere);
@@ -114,10 +133,10 @@ for (const { page, label } of pages) {
 console.log('host:', JSON.stringify(hostState, null, 0));
 console.table(clients.map((c) => ({ ...c, snapsPerSec: +(c.snaps / elapsed).toFixed(1) })));
 const realErrors = errors.filter((e) => !/ERR_CONNECTION_RESET/.test(e));
-const ok = realErrors.length === 0 && hostState.players.find((p) => p.name === 'Teacher 1').freezes > 0 && hostState.players.find((p) => p.name === 'Teacher 3').hits > 0 && hostState.players.find((p) => p.name === 'Teacher 5').freezes > 0 && smBefore.length === 1 && (smAfter.length === 0 || smAfter[0][1] < smBefore[0][3]) && smSeenEverywhere && hostState.players.length === N && clients.every((c) => c.others === N - 1 && c.snaps / elapsed > 10);
+const ok = realErrors.length === 0 && hostState.players.find((p) => p.name === 'Teacher 1').freezes > 0 && hostState.players.find((p) => p.name === 'Teacher 3').hits > 0 && hostState.players.find((p) => p.name === 'Teacher 5').freezes > 0 && smBefore.length === 1 && (smAfter.length === 0 || smAfter[0][1] < smBefore[0][3]) && smSeenEverywhere && patrolSeen && bombHits > 0 && hostState.players.length === N && clients.every((c) => c.others === N - 1 && c.snaps / elapsed > 10);
 const totalHits = hostState.players.reduce((s, p) => s + p.hits, 0);
 console.log(`players on host: ${hostState.players.length}, total hits: ${totalHits}, errors: ${realErrors.length} (+${errors.length - realErrors.length} local-server resets ignored)`);
 if (realErrors.length) console.log(realErrors.slice(0, 15).join('\n'));
-console.log(ok ? 'PASS: 8 players, >10 updates/sec each; snowball hit, jacket freeze, sniper freeze and snowman block all registered over the network' : 'FAIL');
+console.log(ok ? 'PASS: 8 players, >10 updates/sec each; snowball hit, jacket freeze, sniper freeze, snow bomb and snowman block all registered; patrol seen by all over the network' : 'FAIL');
 await browser.close(); server.close();
 process.exit(ok ? 0 : 1);

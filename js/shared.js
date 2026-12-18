@@ -20,7 +20,35 @@ export const C = {
   SNOWMAN_COST: 3, SNOWMAN_HP: 4, SNOWMAN_MAX: 2, SNOWMAN_BUILD: 0.6,
   // Frost Scope sniper power-up.
   SNIPE_SHOTS: 3, SNIPE_SPEED: 95, SNIPE_G: 1.5, SNIPE_FOV: 18, POWER_RESPAWN: 45, POWER_GRAB: 1.6,
+  RESPAWN_BY_KIND: { snipe: 45, blaster: 40, bombs: 30, cocoa: 25 },
+  // Blizzard Blaster: short-range frost spray (seconds of fuel).
+  BLAST_FUEL: 6, BLAST_RANGE: 7.5, BLAST_CONE: 0.42, BLAST_DPS: 75,
+  // Snow bombs (G): bounce, then burst.
+  BOMBS: 2, BOMB_FUSE: 1.7, BOMB_SPEED: 19, BOMB_FREEZE_R: 2.6, BOMB_R: 5, BOMB_CHILL: 55,
+  // Hot chocolate: back to full heat and Toasty (half damage).
+  TOASTY: 10,
+  // Frosty Patrol (evil snowmen that throw at everyone).
+  PATROL_HP: 6, PATROL_RESPAWN: 40, PATROL_SPEED: 2.2, PATROL_SIGHT: 24, PATROL_EVERY: 2.2,
+  // Mounted snow machine gun (E to man it).
+  MG_EVERY: 0.09, MG_SPEED: 46, MG_DMG: 14, MG_HEAT: 3.2, MG_ARC: 1.25, USE_RANGE: 2.2,
+  // Snow tank (E to drive).
+  TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
 };
+
+// A bomb or shell bounces off whatever it hit instead of stopping.
+export function bounceBall(b, prev) {
+  const [vx, vy, vz] = b.v;
+  const floorHit = prev[1] > 0.05 ? !solidAt(prev[0], prev[1] + 0.05, prev[2]) && solidAt(prev[0], prev[1] + vy * 0.03, prev[2]) : true;
+  b.p = prev.slice();
+  if (floorHit || b.p[1] <= 0.06) { b.v = [vx * 0.4, Math.abs(vy) * 0.3, vz * 0.4]; b.p[1] = Math.max(b.p[1], 0.06); }
+  else if (solidAt(prev[0] + vx * 0.03, prev[1], prev[2])) b.v = [-vx * 0.45, vy, vz * 0.6];
+  else b.v = [vx * 0.6, vy, -vz * 0.45];
+}
+
+export function aimVelocity(yaw, pitch, speed, lift = 0) {
+  const cp = Math.cos(pitch);
+  return [-Math.sin(yaw) * cp * speed, Math.sin(pitch) * speed + lift, -Math.cos(yaw) * cp * speed];
+}
 
 export const MODES = {
   ffa: { name: 'Free-for-all', teams: false },

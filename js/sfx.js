@@ -66,6 +66,24 @@ export function play(kind, vol = 1) {
     const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine';
     o.frequency.setValueAtTime(3200, t); o.frequency.exponentialRampToValueAtTime(900, t + 0.35);
     env(og, t, 0.005, 0.2, 0.35); o.connect(og).connect(out); o.start(t); o.stop(t + 0.4);
+  } else if (kind === 'mg') { // quick snowy pop
+    const n = noise(0.06), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'bandpass'; f.frequency.value = 1400; f.Q.value = 0.8; env(g, t, 0.002, 0.5, 0.05); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.08);
+  } else if (kind === 'cannon' || kind === 'boom') { // deep whump
+    const big = kind === 'boom', n = noise(big ? 0.9 : 0.5), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'lowpass'; f.frequency.setValueAtTime(big ? 1400 : 900, t); f.frequency.exponentialRampToValueAtTime(120, t + (big ? 0.8 : 0.4));
+    env(g, t, 0.005, big ? 1.4 : 0.9, big ? 0.8 : 0.4); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 1);
+    const o = ctx.createOscillator(), og = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(big ? 90 : 120, t); o.frequency.exponentialRampToValueAtTime(35, t + 0.5);
+    env(og, t, 0.005, 0.9, 0.5); o.connect(og).connect(out); o.start(t); o.stop(t + 0.6);
+  } else if (kind === 'blast') { // frosty hiss
+    const n = noise(0.2), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    f.type = 'highpass'; f.frequency.value = 3000; env(g, t, 0.02, 0.25, 0.16); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.22);
+  } else if (kind === 'beep') {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
+    env(g, t, 0.003, 0.12, 0.06); o.connect(g).connect(out); o.start(t); o.stop(t + 0.08);
+  } else if (kind === 'slurp') {
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.35);
+    env(g, t, 0.03, 0.35, 0.35); o.connect(g).connect(out); o.start(t); o.stop(t + 0.42);
   } else if (kind === 'jingle') { // sleigh-bell-ish
     for (let i = 0; i < 6; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 2600 + Math.random() * 1400;
