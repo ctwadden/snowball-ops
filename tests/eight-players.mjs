@@ -137,6 +137,7 @@ const ok = realErrors.length === 0 && hostState.players.find((p) => p.name === '
 const totalHits = hostState.players.reduce((s, p) => s + p.hits, 0);
 console.log(`players on host: ${hostState.players.length}, total hits: ${totalHits}, errors: ${realErrors.length} (+${errors.length - realErrors.length} local-server resets ignored)`);
 if (realErrors.length) console.log(realErrors.slice(0, 15).join('\n'));
+console.log(JSON.stringify({t1f: hostState.players.find((p) => p.name === "Teacher 1").freezes, t3h: hostState.players.find((p) => p.name === "Teacher 3").hits, t5f: hostState.players.find((p) => p.name === "Teacher 5").freezes, smBefore: smBefore.length, smAfter, smSeenEverywhere, patrolSeen, bombHits}));
 console.log(ok ? 'PASS: 8 players, >10 updates/sec each; snowball hit, jacket freeze, sniper freeze, snow bomb and snowman block all registered; patrol seen by all over the network' : 'FAIL');
 await browser.close(); server.close();
 process.exit(ok ? 0 : 1);

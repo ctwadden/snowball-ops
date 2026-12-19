@@ -1,7 +1,7 @@
 // Runs only in the host's browser: the authoritative game (body heat, snowballs, hits, flags, bots, round timer).
 import * as THREE from '../vendor/three.module.js';
-import { C, TEAMS, MODES, FFA_COLORS, stepBall, sweptHit, throwVelocity, bounceBall, cleanName } from './shared.js';
-import { SPAWNS, PILES, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, PATROL_ROUTE, setVehicleBox, collide, groundAt, clearLine, nearPile, solidAt, addSnowman, removeSnowman } from './world.js';
+import { C, TEAMS, MODES, FFA_COLORS, stepBall, sweptHit, throwVelocity, aimVelocity, bounceBall, cleanName } from './shared.js';
+import { SPAWNS, PILES, FLAG_HOMES, HILLS, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, PATROL_ROUTE, setVehicleBox, collide, groundAt, clearLine, nearPile, solidAt, addSnowman, removeSnowman } from './world.js';
 import { defaultFace, safeFaceData } from './face.js';
 
 const BOT_NAMES = ['Snowbot Sanderson', 'Robo-Sub Reilly', 'Frosty McGrader', 'Bot Ms. Blizzard', 'Mr. Flurry-Bot', 'Coach Icicle', 'Librarian 3000', 'Auto-Vice-Principal', 'Sleetbot Singh', 'Unit Plan Unit'];
@@ -27,6 +27,7 @@ export class HostGame {
     this.resetTank(); this.resetHeli();
     this.patrol = PATROL_ROUTE.slice(0, 2).map((_, i) => this.newPatrol(i));
     this.blastSeen = new Map();
+    this.strikes = []; this.drones = []; this.firstFreeze = false; this.hill = null;
     net.onJoin = () => {};
     net.onMessage = (id, msg) => this.handle(id, msg);
     net.onLeave = (id) => this.removePlayer(id);
@@ -62,6 +63,7 @@ export class HostGame {
       x: 0, y: 0, z: 0, ry: 0, rx: 0, vy: 0, crouch: false, charge: 0,
       alive: true, warmth: C.WARM_MAX, lastHit: 0, frozenAt: 0, protectUntil: 0,
       hits: 0, freezes: 0, outs: 0, caps: 0, ammo: C.AMMO_MAX, lastThrow: 0, lastMelee: 0, snipe: 0, scoop: false, zoom: false, lastBuild: 0, blast: 0, blasting: false, bombs: 0, toastyUntil: 0, mount: -1, inTank: false, inHeli: false, lastMg: 0,
+      streak: 0, best: 0, heads: 0, longShot: 0, rides: 0, multi: 0, lastFrz: 0, nemesis: null, drone: 0, strike: 0, hillT: 0,
     };
     this.players.set(id, p);
     this.spawn(p, false);
@@ -150,6 +152,7 @@ export class HostGame {
       case 'bl': if (p) { p.blasting = !!msg.on && p.blast > 0 && p.alive; } break;
       case 'mel': if (p) this.melee(p); break;
       case 'start': if (id === this.hostId) this.startRound(); break;
+      case 'call': if (p) this.callIn(p, msg.k, msg.at); break;
       case 'bot+': if (id === this.hostId) this.addBot(); break;
       case 'bot-': if (id === this.hostId) this.removeBot(); break;
       case 'mode': if (id === this.hostId && MODES[msg.mode]) { this.mode = msg.mode; this.reteam(); } break;
@@ -186,14 +189,15 @@ export class HostGame {
     for (const p of this.players.values()) this.leaveVehicle(p);
     this.resetTank(); this.broadcast({ t: 'tankback' }); this.resetHeli(); this.broadcast({ t: 'heliback' });
     this.patrol = this.patrol.map((m) => this.newPatrol(m.i));
-    for (const p of this.players.values()) { p.snipe = 0; p.blast = 0; p.blasting = false; p.bombs = 0; p.toastyUntil = 0; p.hits = p.freezes = p.outs = p.caps = 0; p.ammo = C.AMMO_MAX; this.spawn(p, true); }
+    this.strikes = []; this.drones = []; this.firstFreeze = false; this.hill = this.mode === 'koth' ? { i: 0, x: HILLS[0][0], z: HILLS[0][1], moveAt: this.now() + C.HILL_MOVE, owner: 0 } : null;
+    for (const p of this.players.values()) { Object.assign(p, { streak: 0, best: 0, heads: 0, longShot: 0, rides: 0, multi: 0, nemesis: null, drone: 0, strike: 0, hillT: 0 }); p.snipe = 0; p.blast = 0; p.blasting = false; p.bombs = 0; p.toastyUntil = 0; p.hits = p.freezes = p.outs = p.caps = 0; p.ammo = C.AMMO_MAX; this.spawn(p, true); }
     this.broadcast({ t: 'phase', phase: 'play', tl: this.roundSec, mode: this.mode, roster: this.rosterMsg(), caps: this.caps });
   }
 
   endRound() {
     this.phase = 'end';
-    this.balls = [];
-    this.broadcast({ t: 'phase', phase: 'end', tl: 0, mode: this.mode, roster: this.rosterMsg(), caps: this.caps });
+    this.balls = []; this.strikes = [];
+    this.broadcast({ t: 'phase', phase: 'end', tl: 0, mode: this.mode, roster: this.rosterMsg(), caps: this.caps, awards: this.awards(), stats: [...this.players.values()].map((p) => [p.id, p.best, p.heads, Math.round(p.longShot), Math.round(p.hillT)]) });
   }
 
   spawn(p, announce = true) {
@@ -219,6 +223,7 @@ export class HostGame {
     if (k === 'shell') b.g = 9;
     if (k === 'bomb') b.fuse = this.now() + C.BOMB_FUSE;
     this.balls.push(b);
+    const sh = this.players.get(by); if (sh) sh.lastShot = this.now();
     this.broadcast({ t: 'th', id: b.id, by, o, v, k }, exceptEcho);
   }
 
@@ -248,7 +253,7 @@ export class HostGame {
     for (const w of this.powers) {
       if (!w.on) { if (t >= w.back) { w.on = true; this.broadcast({ t: 'pw', i: w.i, on: 1 }); } continue; }
       for (const p of this.players.values()) {
-        if (!p.alive || p.isBot || p.inTank || p.inHeli || p.mount >= 0) continue;
+        if (!p.alive || (p.isBot && w.kind !== 'bombs' && w.kind !== 'cocoa') || p.inTank || p.inHeli || p.mount >= 0) continue;
         if ((p.x - w.x) ** 2 + (p.z - w.z) ** 2 >= C.POWER_GRAB ** 2 || Math.abs(p.y - w.y) > 1.6) continue;
         const k = w.kind; let msg;
         if (k === 'snipe' && p.snipe < 1) { p.snipe = C.SNIPE_SHOTS; msg = { shots: p.snipe }; }
@@ -268,10 +273,114 @@ export class HostGame {
 
   // ---------- body heat ----------
   freeze(victim, by, how) {
-    victim.alive = false; victim.warmth = 0; victim.frozenAt = this.now(); victim.outs++; victim.blasting = false;
+    const t = this.now();
+    const ended = victim.streak;
+    const carrier = this.mode === 'ctf' && Object.values(this.flags).some((f) => f.carrier === victim.id);
+    const riding = by && (by.inTank || by.inHeli || by.mount >= 0);
+    victim.alive = false; victim.warmth = 0; victim.frozenAt = t; victim.outs++; victim.blasting = false; victim.streak = 0;
     if (victim.mount >= 0 || victim.inTank || victim.inHeli) this.leaveVehicle(victim);
-    if (by) by.freezes++;
     this.dropFlagOf(victim);
+    if (!by || by === victim) return;
+    by.freezes++; by.streak++; by.best = Math.max(by.best, by.streak);
+    if (riding) by.rides++;
+    const d = Math.hypot(by.x - victim.x, by.z - victim.z); by.longShot = Math.max(by.longShot, d);
+    by.multi = t - by.lastFrz < 4 ? by.multi + 1 : 1; by.lastFrz = t;
+    const m = [];
+    if (!this.firstFreeze) { this.firstFreeze = true; m.push('first'); }
+    if (by.multi === 2) m.push('double'); else if (by.multi === 3) m.push('triple'); else if (by.multi >= 4) m.push('frenzy');
+    if (by.nemesis === victim.id) { m.push('payback'); by.nemesis = null; }
+    if (ended >= 3) m.push('shutdown');
+    if (carrier) m.push('flagstop');
+    if (how === 'jacket') m.push('jacket');
+    if (d > 32) m.push('longshot');
+    victim.nemesis = by.id;
+    if (by.streak === C.STREAK_DRONE) { by.drone++; m.push('drone'); }
+    if (by.streak === C.STREAK_STRIKE) { by.strike++; m.push('strike'); }
+    if (by.streak === 8) m.push('unstoppable');
+    if (m.length) this.broadcast({ t: 'medal', id: by.id, m, n: by.streak, v: victim.id });
+    if (by.isBot) this.botCallIn(by);
+  }
+
+  // ---------- freeze-streak rewards ----------
+  callIn(p, k, at) {
+    const t = this.now();
+    if (this.phase !== 'play') return;
+    if (k === 'drone' && p.drone > 0) {
+      p.drone--;
+      this.drones.push({ by: p.id, team: p.team, until: t + C.DRONE_TIME });
+      this.broadcast({ t: 'drone', by: p.id, team: p.team, s: C.DRONE_TIME });
+    } else if (k === 'strike' && p.strike > 0 && Array.isArray(at)) {
+      p.strike--;
+      const x = Math.max(-44, Math.min(44, +at[0] || 0)), z = Math.max(-32, Math.min(34, +at[1] || 0));
+      const dir = Math.atan2(x - p.x, z - p.z);
+      this.strikes.push({ by: p.id, x, z, dir, n: 0, next: t + C.STRIKE_DELAY });
+      this.broadcast({ t: 'strike', by: p.id, at: [x, z], dir, d: C.STRIKE_DELAY });
+    }
+  }
+  strikeTick(t) {
+    for (let i = this.strikes.length - 1; i >= 0; i--) {
+      const S = this.strikes[i];
+      if (t < S.next) continue;
+      const off = (S.n - (C.STRIKE_N - 1) / 2) * 2.6;
+      const x = S.x + Math.sin(S.dir) * off + (Math.random() - 0.5) * 1.5, z = S.z + Math.cos(S.dir) * off + (Math.random() - 0.5) * 1.5;
+      const thrower = this.players.get(S.by);
+      this.explode([x, groundAt(x, z, 12) + 0.3, z], thrower, S.by, C.STRIKE_R, 2.2, 60, 'strike');
+      S.n++; S.next = t + C.STRIKE_GAP;
+      if (S.n >= C.STRIKE_N) this.strikes.splice(i, 1);
+    }
+    this.drones = this.drones.filter((D) => D.until > t);
+  }
+  botCallIn(p) {
+    if (p.drone > 0) setTimeout(() => this.callIn(p, 'drone'), 800);
+    if (p.strike > 0) setTimeout(() => {
+      let best = null, bn = 0;
+      for (const q of this.players.values()) {
+        if (!this.enemies(p, q) || !q.alive) continue;
+        let n = 0; for (const r of this.players.values()) if (this.enemies(p, r) && Math.hypot(r.x - q.x, r.z - q.z) < 8) n++;
+        if (n > bn) { bn = n; best = q; }
+      }
+      if (best) this.callIn(p, 'strike', [best.x, best.z]);
+    }, 1500);
+  }
+
+  // ---------- King of the Hill ----------
+  hillTick(t, dt) {
+    const H = this.hill; if (!H || this.phase !== 'play') return;
+    if (t >= H.moveAt) {
+      H.i = (H.i + 1) % HILLS.length; [H.x, H.z] = HILLS[H.i]; H.moveAt = t + C.HILL_MOVE;
+      this.broadcast({ t: 'hill', ev: 'move', at: [H.x, H.z] });
+    }
+    let r = 0, b = 0;
+    for (const p of this.players.values()) {
+      if (!p.alive || !p.team || p.inHeli) continue;
+      if ((p.x - H.x) ** 2 + (p.z - H.z) ** 2 < C.HILL_R ** 2) { if (p.team === 'red') r++; else b++; p.hillT += dt; }
+    }
+    const owner = r && b ? 3 : r ? 1 : b ? 2 : 0;
+    if (owner !== H.owner) { H.owner = owner; if (owner === 1 || owner === 2) this.broadcast({ t: 'hill', ev: 'take', team: owner === 1 ? 'red' : 'blue' }); }
+    if (owner === 1 || owner === 2) {
+      const tm = owner === 1 ? 'red' : 'blue';
+      H.acc = (H.acc || 0) + dt;
+      if (H.acc >= 1) { H.acc -= 1; this.caps[tm]++; if (this.caps[tm] >= C.HILL_WIN) this.endRound(); }
+    } else H.acc = 0;
+  }
+
+  // ---------- end-of-round awards ----------
+  awards() {
+    const ps = [...this.players.values()];
+    const top = (f, min = 1) => { let b = null; for (const p of ps) if (f(p) >= min && (!b || f(p) > f(b))) b = p; return b; };
+    const out = [];
+    const add = (key, p, v) => { if (p) out.push([key, p.id, v]); };
+    const mvp = top((p) => p.freezes * 3 + p.hits + p.caps * 8 + p.hillT / 6 - p.outs, -999);
+    add('mvp', mvp, mvp ? mvp.freezes : 0);
+    { const p = top((p) => p.best, 2); add('streak', p, p?.best); }
+    { const p = top((p) => p.heads, 2); add('heads', p, p?.heads); }
+    { const p = top((p) => p.longShot, 20); add('long', p, Math.round(p?.longShot || 0)); }
+    { const p = top((p) => p.rides, 1); add('rides', p, p?.rides); }
+    { const p = top((p) => p.hits, 5); add('hits', p, p?.hits); }
+    if (this.mode === 'koth') { const p = top((p) => p.hillT, 10); add('hill', p, Math.round(p?.hillT || 0)); }
+    if (this.mode === 'ctf') { const p = top((p) => p.caps, 1); add('caps', p, p?.caps); }
+    { const p = top((p) => p.outs, 3); add('frozen', p, p?.outs); }
+    return out;
   }
 
   // Apply a cooling hit. Returns true if this hit froze them.
@@ -370,7 +479,7 @@ export class HostGame {
       if (p.isBot) this.botThink(p, dt, t);
     }
     this.ctfTick(t);
-    if (this.phase !== 'end') { this.powerTick(t); this.blastTick(dt, t); this.patrolTick(dt, t); this.tankTick(t); }
+    if (this.phase !== 'end') { this.powerTick(t); this.blastTick(dt, t); this.patrolTick(dt, t); this.tankTick(t); this.strikeTick(t); this.hillTick(t, dt); }
 
     for (let i = this.balls.length - 1; i >= 0; i--) {
       const b = this.balls[i];
@@ -409,7 +518,7 @@ export class HostGame {
         const wasFrozen = !victim.alive;
         const dmg = b.k === 'snipe' ? C.WARM_MAX : b.k === 'mg' ? C.MG_DMG : where === 'head' ? C.HIT_HEAD : C.HIT_BODY;
         const froze = this.chill(victim, thrower, dmg);
-        if (thrower) thrower.hits++;
+        if (thrower) { thrower.hits++; if (where === 'head') thrower.heads++; }
         this.broadcast({ t: 'hit', v: victim.id, by: b.by, at: b.p, head: where === 'head', fz: froze, pile: wasFrozen, snipe: b.k === 'snipe', k: b.k, s: this.scoreList() });
       } else if (res) {
         this.balls.splice(i, 1);
@@ -421,7 +530,7 @@ export class HostGame {
       this.snapAcc = 0;
       const ps = [];
       for (const p of this.players.values()) {
-        const fl = (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (t < p.protectUntil ? 4 : 0) | (p.scoop ? 8 : 0) | (p.zoom ? 16 : 0) | (p.snipe > 0 ? 32 : 0) | (p.blasting ? 64 : 0) | (p.inTank || p.inHeli ? 128 : 0) | (p.mount >= 0 ? 256 : 0) | (t < p.toastyUntil ? 512 : 0);
+        const fl = (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (t < p.protectUntil ? 4 : 0) | (p.scoop ? 8 : 0) | (p.zoom ? 16 : 0) | (p.snipe > 0 ? 32 : 0) | (p.blasting ? 64 : 0) | (p.inTank || p.inHeli ? 128 : 0) | (p.mount >= 0 ? 256 : 0) | (t < p.toastyUntil ? 512 : 0) | (t - (p.lastShot || 0) < 2 ? 1024 : 0);
         ps.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.ry.toFixed(3), +p.rx.toFixed(3), fl, Math.round(p.charge * 9), Math.round(p.warmth)]);
       }
       const msg = { t: 'snap', ps, tl: Math.round(this.timeLeft()), ph: this.phase };
@@ -430,6 +539,8 @@ export class HostGame {
       msg.tk = [+T.x.toFixed(2), +T.z.toFixed(2), +T.ry.toFixed(3), dr ? +dr.ry.toFixed(3) : T.ry, dr ? +dr.rx.toFixed(3) : 0, Math.ceil(T.hp), T.driver || 0, T.alive ? 1 : 0];
       const H = this.heli, hd = H.driver && this.players.get(H.driver);
       msg.hl = [+H.x.toFixed(2), +H.y.toFixed(2), +H.z.toFixed(2), +H.ry.toFixed(3), hd ? +hd.rx.toFixed(3) : 0, Math.ceil(H.hp), H.driver || 0, H.alive ? 1 : 0];
+      if (this.hill) msg.cp = this.caps;
+      if (this.hill) msg.hz = [this.hill.x, this.hill.z, this.hill.owner, Math.max(0, Math.round(this.hill.moveAt - t))];
       if (this.mode === 'ctf') msg.fl = Object.values(this.flags).map((f) => [f.team, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), f.carrier, f.home ? 1 : 0]);
       this.broadcast(msg);
     }
@@ -633,10 +744,17 @@ export class HostGame {
         else if (own.carrier) { B.target = own.carrier; }                                   // chase the thief
         else if (B.role === 'attack' && !ef.carrier) { B.wander = [ef.x, ef.z]; if (bd > 36) B.target = null; }
         else if (!best) { const h = FLAG_HOMES[p.team]; B.wander = [h[0] + (Math.random() - 0.5) * 10, h[1] + (Math.random() - 0.5) * 10]; }
+      } else if (this.hill && p.team) {
+        const H = this.hill; B.wander = [H.x + (Math.random() - 0.5) * 4, H.z + (Math.random() - 0.5) * 4];
       } else if (!best && (!B.wander || Math.random() < 0.15)) {
+        const want = p.warmth < 50 ? 'cocoa' : p.bombs < 1 && Math.random() < 0.5 ? 'bombs' : null;
+        let pw = null, pd = Infinity;
+        if (want) for (const w of this.powers) if (w.on && w.kind === want && w.y < 1 && (w.x - p.x) ** 2 + (w.z - p.z) ** 2 < pd) { pd = (w.x - p.x) ** 2 + (w.z - p.z) ** 2; pw = w; }
         const pile = p.ammo < 2 ? PILES[Math.floor(Math.random() * PILES.length)] : null;
-        B.wander = pile ? [pile[0], pile[1]] : [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56];
+        B.wander = pw ? [pw.x, pw.z] : pile ? [pile[0], pile[1]] : [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56];
       }
+      // Just got hit: juke.
+      if (t - p.lastHit < 0.8 && Math.random() < 0.7) { B.strafe *= -1; if (p.y <= groundAt(p.x, p.z, p.y) + 0.01 && Math.random() < 0.5) p.vy = C.JUMP; }
     }
     const target = B.target && this.players.get(B.target);
     let mx = 0, mz = 0;
@@ -650,6 +768,16 @@ export class HostGame {
       const fwd = d > want + 4 ? 1 : d < want - 6 ? -1 : 0;
       mx = (dx / d) * fwd + (-dz / d) * B.strafe * 0.8;
       mz = (dz / d) * fwd + (dx / d) * B.strafe * 0.8;
+      if (this.hill && p.team) {
+        const hx = this.hill.x - p.x, hz = this.hill.z - p.z, hd = Math.hypot(hx, hz) || 1;
+        if (hd > C.HILL_R - 1.5) { mx = hx / hd + (-dz / d) * B.strafe * 0.4; mz = hz / hd + (dx / d) * B.strafe * 0.4; }
+      }
+      if (p.bombs > 0 && d > 7 && d < 24 && t >= (B.nextBomb || 0) && Math.random() < 0.08) {
+        B.nextBomb = t + 5;
+        const yaw = Math.atan2(-dx, -dz), pitch = this.solveBomb(d * 0.72, target.y - (p.y + 1.5));
+        this.spawnBall(p.id, [p.x - Math.sin(yaw) * 0.5, p.y + 1.5, p.z - Math.cos(yaw) * 0.5], aimVelocity(yaw, pitch, C.BOMB_SPEED, 1), undefined, 'bomb');
+        p.bombs--; p.rx = pitch;
+      }
       if (p.ammo >= 1 && t >= B.nextThrow) {
         p.charge = Math.min(1, p.charge + dt / C.CHARGE_TIME);
         if (p.charge >= Math.min(1, d / 30)) {
@@ -684,6 +812,17 @@ export class HostGame {
     p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt;
   }
 
+  solveBomb(dist, dy) {
+    let best = 0.3, err = Infinity;
+    for (let a = -0.2; a <= 1.2; a += 0.02) {
+      const v = aimVelocity(0, a, C.BOMB_SPEED, 1), vh = Math.hypot(v[0], v[2]);
+      // time to come down to dy: dy = vy t - g t^2 / 2
+      const disc = v[1] * v[1] - 2 * C.BALL_G * dy; if (disc < 0) continue;
+      const tt = (v[1] + Math.sqrt(disc)) / C.BALL_G, e = Math.abs(vh * tt - dist);
+      if (e < err) { err = e; best = a; }
+    }
+    return best;
+  }
   solvePitch(dist, dy, charge) {
     let best = 0, err = Infinity;
     for (let a = -0.3; a <= 0.9; a += 0.02) {

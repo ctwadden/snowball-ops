@@ -194,23 +194,52 @@ function onEvent(kind, data) {
     if (data.phase === 'end') {
       const rows = game.rows();
       let title;
-      if (game.mode === 'ctf' || game.mode === 'teams') {
-        const tt = game.mode === 'ctf' ? game.caps : game.teamTotals(rows);
+      if (game.mode === 'ctf' || game.mode === 'teams' || game.mode === 'koth') {
+        const tt = game.mode === 'teams' ? game.teamTotals(rows) : game.caps;
         const r = tt.red, b = tt.blue;
         title = r === b ? 'It’s a tie!' : `${r > b ? TEAMS.red.name : TEAMS.blue.name} wins! ${Math.max(r, b)}–${Math.min(r, b)}`;
       } else title = rows[0] ? `${esc(rows[0].name)} wins with ${rows[0].freezes} freezes!` : 'Round over';
-      $('sb-title').innerHTML = `<div class="winner">❄ ${title} ❄</div>`;
+      $('sb-title').innerHTML = `<div class="winner">❄ ${title} ❄</div>` + awardsHtml(rows) + xpHtml(rows);
       $('sb-actions').innerHTML = host ? '<button class="btn" id="btn-again">Play again</button>' : '<p class="small">Waiting for the host to start another round…</p>';
       const again = $('btn-again'); if (again) again.onclick = () => host.handle('HOST', { t: 'start' });
       game.renderScoreboard(); $('scoreboard').classList.add('show');
       if (document.pointerLockElement) document.exitPointerLock();
     } else if (data.phase === 'play') {
+      game._xpSaved = false;
       $('scoreboard').classList.remove('show'); $('sb-title').textContent = 'Scoreboard'; $('sb-actions').innerHTML = '';
       $('frozen').classList.add('hidden');
     }
   } else if (kind === 'error') leave(data);
 }
 setInterval(() => { if (game && !document.body.classList.contains('locked')) renderMenu(); }, 1000);
+
+// ---------- end-of-round awards + teacher ranks (saved on this device) ----------
+const AWARDS = {
+  mvp: ['🏆', 'MVP', (v) => `${v} freezes`], streak: ['🔥', 'Ice Cold', (v) => `${v} freezes in a row`], heads: ['🎯', 'Sharpshooter', (v) => `${v} headshots`],
+  long: ['📏', 'Long Shot', (v) => `${v} m freeze`], rides: ['🚁', 'Snow Pilot', (v) => `${v} freezes from a vehicle`], hits: ['❄', 'Snow Machine', (v) => `${v} hits`],
+  hill: ['☕', 'Hill Keeper', (v) => `${v}s on the hill`], caps: ['🚩', 'Flag Runner', (v) => `${v} captures`], frozen: ['🧊', 'Human Popsicle', (v) => `frozen ${v} times`],
+};
+const RANKS = [[0, 'Student Teacher'], [600, 'Substitute'], [1600, 'Teacher'], [3200, 'Lead Teacher'], [5600, 'Department Head'], [9000, 'Vice-Principal'], [14000, 'Principal'], [21000, 'Superintendent'], [30000, 'Minister of Snow']];
+function rankOf(xp) { let i = 0; while (i + 1 < RANKS.length && xp >= RANKS[i + 1][0]) i++; return i; }
+function awardsHtml(rows) {
+  const name = (id) => rows.find((r) => r.id === id)?.name || '?';
+  const list = (game.awards || []).filter(([k]) => AWARDS[k]);
+  if (!list.length) return '';
+  return '<div class="awards">' + list.map(([k, id, v], i) => { const A = AWARDS[k]; return `<div class="award${id === game.myId ? ' me' : ''}" style="animation-delay:${i * 0.12}s"><i>${A[0]}</i><b>${A[1]}</b><span>${esc(name(id))}</span><small>${A[2](v)}</small></div>`; }).join('') + '</div>';
+}
+function xpHtml(rows) {
+  const me = rows.find((r) => r.me); if (!me) return '';
+  let won = false;
+  if (game.mode === 'ffa') won = rows[0]?.me;
+  else { const tt = game.mode === 'teams' ? game.teamTotals(rows) : game.caps || {}; const tm = me.team, other = tm === 'red' ? 'blue' : 'red'; won = tm && tt[tm] > tt[other]; }
+  const st = (game.endStats || []).find((x) => x[0] === game.myId) || [];
+  const gained = Math.max(0, Math.round((game.roundXp || 0) + me.caps * 300 + (st[4] || 0) * 3 + (won ? 400 : 100)));
+  const before = Number(localStorage.getItem('snowops.xp') || 0), after = before + gained;
+  if (!game._xpSaved) { localStorage.setItem('snowops.xp', after); game._xpSaved = true; }
+  const r0 = rankOf(before), r1 = rankOf(after), next = RANKS[r1 + 1];
+  const pct = next ? ((after - RANKS[r1][0]) / (next[0] - RANKS[r1][0])) * 100 : 100;
+  return `<div class="xp">+${gained.toLocaleString()} XP${won ? ' · win bonus' : ''} · ${game.medals || 0} medals<br>${r1 > r0 ? `<span class="up">RANK UP! ${RANKS[r0][1]} → ${RANKS[r1][1]}</span>` : `<span class="rank-badge">${RANKS[r1][1]}</span>`} ${next ? `<small>${(next[0] - after).toLocaleString()} XP to ${next[1]}</small>` : ''}<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+}
 
 // ---------- automation hooks for testing (no effect unless ?auto= is in the URL) ----------
 if (Q.get('auto')) {

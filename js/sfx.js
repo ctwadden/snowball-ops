@@ -87,6 +87,17 @@ export function play(kind, vol = 1) {
   } else if (kind === 'slurp') {
     const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(300, t); o.frequency.exponentialRampToValueAtTime(700, t + 0.35);
     env(g, t, 0.03, 0.35, 0.35); o.connect(g).connect(out); o.start(t); o.stop(t + 0.42);
+  } else if (kind === 'medal') { // bright rising arpeggio
+    [660, 880, 1320].forEach((fq, i) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = fq; const tt = t + i * 0.07; env(g, tt, 0.005, 0.12, 0.18); o.connect(g).connect(out); o.start(tt); o.stop(tt + 0.25); });
+  } else if (kind === 'siren') { // incoming air strike
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth';
+    o.frequency.setValueAtTime(420, t); o.frequency.linearRampToValueAtTime(820, t + 0.6); o.frequency.linearRampToValueAtTime(420, t + 1.2); o.frequency.linearRampToValueAtTime(820, t + 1.8);
+    const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1800;
+    env(g, t, 0.05, 0.18, 1.9); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 2.0);
+  } else if (kind === 'jet') { // jet roar
+    const n = noise(2.2), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 0.7;
+    f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1400, t + 1.0); f.frequency.exponentialRampToValueAtTime(250, t + 2.1);
+    env(g, t, 0.6, 0.7, 1.5); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 2.2);
   } else if (kind === 'jingle') { // sleigh-bell-ish
     for (let i = 0; i < 6; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 2600 + Math.random() * 1400;

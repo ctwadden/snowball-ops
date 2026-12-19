@@ -248,3 +248,52 @@ export function makeHeli() {
 const chunkGeo = new THREE.IcosahedronGeometry(1, 0);
 const chunkMat = new THREE.MeshStandardMaterial({ color: 0xf4f8fc, roughness: 0.8, flatShading: true });
 export function snowChunk(size) { const m = new THREE.Mesh(chunkGeo, chunkMat); m.scale.setScalar(size); m.castShadow = true; return m; }
+
+// ---------- streak rewards + King of the Hill ----------
+const flat = (color, o = {}) => new THREE.MeshStandardMaterial({ color, flatShading: true, roughness: 0.6, ...o });
+
+// Low-poly snow jet that flies over for the Blizzard Strike. Nose points -z.
+export function makeJet() {
+  const g = new THREE.Group(), white = flat(0xeef6ff), blue = flat(0x2f6fd6), dark = flat(0x1b2533);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.8, 7, 6), white); body.rotation.x = Math.PI / 2; g.add(body);
+  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.8, 6), white); nose.rotation.x = -Math.PI / 2; nose.position.z = -4.4; g.add(nose);
+  const can = new THREE.Mesh(new THREE.SphereGeometry(0.5, 6, 4, 0, Math.PI * 2, 0, Math.PI / 2), flat(0x8fd8ff, { metalness: 0.3 })); can.scale.set(0.8, 0.8, 1.8); can.position.set(0, 0.45, -2.2); g.add(can);
+  const wing = new THREE.Mesh(new THREE.BoxGeometry(9, 0.18, 2.4), blue); wing.position.z = 0.4; g.add(wing);
+  const tail = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.14, 1.2), blue); tail.position.z = 3.2; g.add(tail);
+  const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.8, 1.4), blue); fin.position.set(0, 0.95, 3.1); g.add(fin);
+  for (const x of [-2.4, 2.4]) { const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 1.6, 6), dark); pod.rotation.x = Math.PI / 2; pod.position.set(x, -0.35, 0.2); g.add(pod); }
+  const flame = glow(0x9fe8ff, 3); flame.position.z = 4; g.add(flame);
+  return g;
+}
+
+// Little quad-rotor spy drone for the Snow Drone reward.
+export function makeDrone() {
+  const g = new THREE.Group(), body = flat(0x2a3442), arm = flat(0x55606e), red = flat(0xff3b30, { emissive: 0xff3b30, emissiveIntensity: 1.5 });
+  g.add(new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.35, 1.1), body));
+  const rotors = [];
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+    const a = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.1, 1.5), arm); a.position.set(x * 0.5, 0.1, z * 0.5); a.rotation.y = Math.atan2(x, z); g.add(a);
+    const r = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.03, 0.12), arm); r.position.set(x * 0.9, 0.25, z * 0.9); g.add(r); rotors.push(r);
+  }
+  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 4), red); eye.position.set(0, -0.22, -0.4); g.add(eye);
+  const l = glow(0xff3b30, 1.6); l.position.copy(eye.position); g.add(l);
+  g.userData.rotors = rotors;
+  return g;
+}
+
+// King of the Hill zone: ground ring, see-through wall, beacon beam.
+export function makeHill(r) {
+  const g = new THREE.Group();
+  const wallMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+  const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 2.6, 40, 1, true), wallMat); wall.position.y = 1.3; g.add(wall);
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false });
+  const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.35, r, 48), ringMat); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.05; g.add(ring);
+  const fill = new THREE.Mesh(new THREE.CircleGeometry(r - 0.35, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.12, depthWrite: false })); fill.rotation.x = -Math.PI / 2; fill.position.y = 0.04; g.add(fill);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.6, 60, 10, 1, true), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); beam.position.y = 30; g.add(beam);
+  // A big steaming mug in the middle, so it reads as the "Hot Cocoa Hill".
+  const mug = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.48, 1.0, 10), flat(0xd8463a)); mug.position.y = 0.5; g.add(mug);
+  const cocoa = new THREE.Mesh(new THREE.CircleGeometry(0.5, 10), flat(0x5a321c)); cocoa.rotation.x = -Math.PI / 2; cocoa.position.y = 0.96; g.add(cocoa);
+  const handle = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.08, 6, 10, Math.PI), flat(0xd8463a)); handle.rotation.z = -Math.PI / 2; handle.position.set(0.55, 0.5, 0); g.add(handle);
+  g.userData = { mats: [wallMat, ringMat, fill.material, beam.material], wall };
+  return g;
+}

@@ -1,12 +1,26 @@
 // Client side: renders the world, runs the local player, shows other players from host snapshots.
 import * as THREE from '../vendor/three.module.js';
 import { C, TEAMS, MODES, stepBall, throwVelocity, snipeVelocity, aimVelocity, bounceBall, esc } from './shared.js';
-import { BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
-import { makeFpArms, poseFpArms, makePickup, makePatrol, makeTurret, makeTank, makeBlasterModel, makeBombModel, makeHeli, snowChunk, glow } from './extras.js';
+import { BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, HILLS, solidAt, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
+import { makeFpArms, poseFpArms, makePickup, makePatrol, makeTurret, makeTank, makeBlasterModel, makeBombModel, makeHeli, snowChunk, glow, makeJet, makeDrone, makeHill } from './extras.js';
 import { makeAvatar, animateAvatar, setFace, hitAvatar } from './avatar.js';
 import { loadImage, safeFaceData, defaultFace } from './face.js';
 import { play, initAudio } from './sfx.js';
 
+const MEDALS = {
+  first: ['FIRST FREEZE', 'First freeze of the round', 'First freeze!'],
+  double: ['DOUBLE FREEZE', '2 in 4 seconds', 'Double freeze!'],
+  triple: ['TRIPLE FREEZE', '3 in a row, fast', 'Triple freeze!'],
+  frenzy: ['SNOW FRENZY', 'Unreal', 'Snow frenzy!'],
+  payback: ['PAYBACK', 'Froze the one who froze you', 'Payback!'],
+  shutdown: ['SHUTDOWN', 'Ended their streak', 'Shutdown!'],
+  flagstop: ['FLAG STOP', 'Froze the flag carrier', 'Flag stop!'],
+  jacket: ['COLD SHOULDER', 'Snow down the jacket', ''],
+  longshot: ['LONG SHOT', 'Over 32 m', 'Long shot!'],
+  drone: ['SNOW DRONE READY', 'Press 4 to launch', 'Snow drone ready.'],
+  strike: ['BLIZZARD STRIKE READY', 'Aim, then press 5', 'Blizzard strike ready.'],
+  unstoppable: ['UNSTOPPABLE', '8 freezes without getting frozen', 'Unstoppable!'],
+};
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 
@@ -36,7 +50,7 @@ export class Game {
     this.ammo = C.AMMO_MAX; this.charge = 0; this.charging = false; this.lastThrow = 0; this.refillAcc = 0;
     this.keys = {}; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
     this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.snipe = 0; this.zoomHeld = false; this.snowmen = new Map(); this.jacketT = 0;
-    this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.hl = null; this.debris = []; this.aimingBomb = false; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
+    this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.hl = null; this.debris = []; this.aimingBomb = false; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = 0; this.enemyDroneUntil = 0; this.strikeFx = []; this.hz = null; this.medals = 0; this.roundXp = 0; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
     this.noRender = Q.has('norender');
     this.stats = { snaps: 0, throwsSeen: 0, hitsSeen: 0, jacketsSeen: 0 };
     this._initRenderer();
@@ -182,6 +196,9 @@ export class Game {
     { const pad = new THREE.Mesh(new THREE.CircleGeometry(3.2, 24), new THREE.MeshStandardMaterial({ color: 0x5b6470, roughness: 0.9 })); pad.rotation.x = -Math.PI / 2; pad.position.set(HELI_HOME.x, 0.02, HELI_HOME.z); this.scene.add(pad);
       const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'); x.strokeStyle = '#fff'; x.lineWidth = 12; x.beginPath(); x.arc(64, 64, 54, 0, 7); x.stroke(); x.fillStyle = '#fff'; x.font = '900 72px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('H', 64, 68);
       const h = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 4.6), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); h.rotation.x = -Math.PI / 2; h.rotation.z = Math.PI / 2; h.position.set(HELI_HOME.x, 0.03, HELI_HOME.z); this.scene.add(h); }
+    this.hillMesh = makeHill(C.HILL_R); this.hillMesh.visible = false; this.scene.add(this.hillMesh);
+    this.droneMesh = makeDrone(); this.droneMesh.visible = false; this.scene.add(this.droneMesh);
+    this._radarMap();
     this.arc = new THREE.Group(); this.arc.visible = false; this.scene.add(this.arc);
     { const dg = new THREE.SphereGeometry(0.06, 8, 6), dm = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.95, depthTest: false });
       for (let i = 0; i < 40; i++) { const d = new THREE.Mesh(dg, dm); d.renderOrder = 6; d.frustumCulled = false; this.arc.add(d); } }
@@ -398,6 +415,8 @@ export class Game {
       if (e.code === 'Space') e.preventDefault();
       if (e.code === 'KeyF' && !e.repeat) this.meleeAttack();
       if (e.code === 'KeyQ' && !e.repeat) this.buildSnowman();
+      if (e.code === 'Digit4' && !e.repeat) this.callIn('drone');
+      if (e.code === 'Digit5' && !e.repeat) this.callIn('strike');
       if (e.code === 'KeyE' && !e.repeat) this.useKey();
       if (e.code === 'KeyG' && !e.repeat) { if (this.bombs > 0 && this.alive && !this.inTank && !this.inHeli && this.mount < 0) this.aimingBomb = true; else if (this.bombs < 1) { play('empty'); this.toast('No snow grenades. Grab some at a red beam.'); } }
       if (e.code === 'KeyX' && !e.repeat && this.blast > 0) { this.weapon = this.weapon === 'blaster' ? 'balls' : 'blaster'; this.stopBlast(); this.updateHud(); }
@@ -490,6 +509,116 @@ export class Game {
     this.addBall('L' + this.localBallSeq++, this.myId, oa, va, 'bomb');
     this.send({ t: 'th', o: oa, v: va, k: 'bomb' });
     this.fpThrowT = 0.3; play('throw'); this.updateHud();
+  }
+  // ---------- freeze-streak rewards ----------
+  callIn(k) {
+    if (this.phase !== 'play' || !this.alive) return;
+    if (!this.rewards[k]) { play('empty'); this.toast(k === 'drone' ? 'Snow Drone: freeze 3 in a row without getting frozen.' : 'Blizzard Strike: freeze 5 in a row without getting frozen.'); return; }
+    if (k === 'drone') { this.rewards.drone--; this.send({ t: 'call', k }); }
+    else {
+      // Target where you're looking (up to 70 m away).
+      const o = this.eyePos(), d = this.aimDir(); let at = null;
+      for (let s = 2; s < 70; s += 0.5) {
+        const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s;
+        if (y <= groundAt(x, z, y + 0.5) + 0.05 || solidAt(x, y, z)) { at = [x, z]; break; }
+      }
+      if (!at) at = [o.x + d.x * 40, o.z + d.z * 40];
+      this.rewards.strike--; this.send({ t: 'call', k, at: at.map((n) => +n.toFixed(1)) });
+    }
+    this.updateHud();
+  }
+  announce(text) {
+    if (!window.speechSynthesis || this.noRender || !text) return;
+    try {
+      if (speechSynthesis.pending) speechSynthesis.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.rate = 1.08; u.pitch = 0.75; u.volume = 0.9;
+      const vs = speechSynthesis.getVoices();
+      const v = vs.find((x) => /^en/i.test(x.lang) && /daniel|alex|fred|male/i.test(x.name)) || vs.find((x) => /^en/i.test(x.lang));
+      if (v) u.voice = v;
+      speechSynthesis.speak(u);
+    } catch {}
+  }
+  medalPop(title, sub, big) {
+    const box = $('medals'); if (!box) return;
+    const d = document.createElement('div'); d.className = 'medal' + (big ? ' big' : '');
+    d.innerHTML = `<b>${title}</b>${sub ? `<small>${sub}</small>` : ''}`;
+    box.prepend(d); while (box.children.length > 3) box.lastChild.remove();
+    setTimeout(() => d.classList.add('out'), 2200); setTimeout(() => d.remove(), 2700);
+  }
+  damageDir(fromId) {
+    const src = String(fromId).startsWith('patrol') ? this.patrolMeshes[+String(fromId).slice(6)]?.cur : this.players.get(fromId)?.cur;
+    if (!src) return;
+    const dx = src.x - this.pos.x, dz = src.z - this.pos.z;
+    const fwd = dx * -Math.sin(this.yaw) + dz * -Math.cos(this.yaw), right = dx * Math.cos(this.yaw) + dz * -Math.sin(this.yaw);
+    const d = document.createElement('div'); d.className = 'dmg-dir'; d.style.setProperty('--a', Math.atan2(right, fwd) + 'rad');
+    $('hud').appendChild(d); setTimeout(() => d.remove(), 1400);
+  }
+  // Top-down picture of the map for the radar (drawn once).
+  _radarMap() {
+    const k = 4, W = (MAP.maxX - MAP.minX) * k, H = (MAP.maxZ - MAP.minZ) * k;
+    const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+    x.fillStyle = '#dfe9f2'; x.fillRect(0, 0, W, H);
+    for (const b of BOXES) {
+      if (b.h < 0.7 && b.y0 < 0.5) continue;
+      x.fillStyle = b.kind === 'school' || b.m === 'brick' ? '#8a4a3c' : b.m === 'bus' ? '#e8b51f' : /snow/.test(b.m) ? '#b3c3d1' : '#6c7a88';
+      x.fillRect((b.x - b.w / 2 - MAP.minX) * k, (b.z - b.d / 2 - MAP.minZ) * k, b.w * k, b.d * k);
+    }
+    this.radarImg = c;
+  }
+  drawRadar(now) {
+    const cv = $('radar'); if (!cv || this.noRender) return;
+    if (now - (this._radarT || 0) < 0.066) return; this._radarT = now;
+    const x = cv.getContext('2d'), S = cv.width, R = S / 2, k = S / 64; // 64 m across
+    const cy = Math.cos(this.yaw), sy = Math.sin(this.yaw), px = this.pos.x, pz = this.pos.z;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, S, S);
+    x.save(); x.beginPath(); x.arc(R, R, R - 2, 0, 7); x.clip();
+    x.fillStyle = '#c9d6e2'; x.fillRect(0, 0, S, S);
+    x.setTransform(k * cy, k * sy, -k * sy, k * cy, R - k * (cy * px - sy * pz), R - k * (sy * px + cy * pz));
+    x.drawImage(this.radarImg, MAP.minX, MAP.minZ, MAP.maxX - MAP.minX, MAP.maxZ - MAP.minZ);
+    const dot = (wx, wz, r, fill, stroke) => { x.beginPath(); x.arc(wx, wz, r / k, 0, 7); x.fillStyle = fill; x.fill(); if (stroke) { x.lineWidth = 1.5 / k; x.strokeStyle = stroke; x.stroke(); } };
+    if (this.hz) { x.beginPath(); x.arc(this.hz[0], this.hz[1], C.HILL_R, 0, 7); x.fillStyle = ['rgba(255,255,255,.6)', 'rgba(232,72,63,.6)', 'rgba(47,140,255,.6)', 'rgba(170,90,255,.6)'][this.hz[2]]; x.fill(); x.lineWidth = 2 / k; x.strokeStyle = '#fff'; x.stroke(); }
+    for (const S2 of this.strikeFx) { x.beginPath(); x.arc(S2.at[0], S2.at[1], 8, 0, 7); x.fillStyle = 'rgba(255,60,40,.4)'; x.fill(); }
+    if (this.flagState) for (const [tm, fx, , fz] of this.flagState) { x.fillStyle = TEAMS[tm].css; x.fillRect(fx - 1.3, fz - 1.3, 2.6, 2.6); }
+    if (this.tankVis?.alive) { x.fillStyle = this.tankDriver ? '#ff8a3a' : '#7d8a96'; x.fillRect(this.tankVis.x - 1.6, this.tankVis.z - 1.6, 3.2, 3.2); }
+    if (this.heliVis?.alive) dot(this.heliVis.x, this.heliVis.z, 5, this.heliDriver ? '#ff8a3a' : '#7d8a96', '#fff');
+    for (const m of this.patrolMeshes) if (m.alive) dot(m.cur.x, m.cur.z, 4, '#ff6a5a');
+    const spotted = now < this.droneUntil;
+    for (const [, p] of this.players) {
+      if (!p.seen) continue;
+      const enemy = this.isEnemy(p.info);
+      if (enemy && !(spotted || p.firing || p.cur.distanceTo(this.pos) < 5)) continue;
+      dot(p.cur.x, p.cur.z, enemy ? 4.5 : 4, enemy ? '#ff2b2b' : '#' + new THREE.Color(p.info.color).getHexString(), enemy ? '#fff' : '#0b1620');
+    }
+    x.restore(); x.setTransform(1, 0, 0, 1, 0, 0);
+    x.beginPath(); x.moveTo(R, R - 8); x.lineTo(R + 6, R + 6); x.lineTo(R, R + 3); x.lineTo(R - 6, R + 6); x.closePath(); x.fillStyle = '#ffd23f'; x.fill(); x.strokeStyle = '#0b1620'; x.lineWidth = 1.5; x.stroke();
+    if (spotted) { const a = now * 3; x.beginPath(); x.moveTo(R, R); x.lineTo(R + Math.sin(a) * R, R - Math.cos(a) * R); x.strokeStyle = 'rgba(255,60,40,.7)'; x.lineWidth = 2; x.stroke(); }
+    cv.classList.toggle('enemy-drone', now < this.enemyDroneUntil);
+  }
+  updateStreakFx(dt, now) {
+    const up = now < Math.max(this.droneUntil, this.enemyDroneUntil);
+    this.droneMesh.visible = up;
+    if (up) { const a = now * 0.35; this.droneMesh.position.set(Math.sin(a) * 22, 26, Math.cos(a) * 16); this.droneMesh.rotation.y = a + Math.PI / 2; this.droneMesh.userData.rotors.forEach((r) => { r.rotation.y += dt * 40; }); }
+    for (const [, p] of this.players) {
+      const show = now < this.droneUntil && p.alive && this.isEnemy(p.info) && !p.inTank;
+      if (show && !p.spot) { p.spot = glow(0xff2b2b, 0.9); this.scene.add(p.spot); }
+      if (p.spot) { p.spot.visible = show; if (show) p.spot.position.set(p.cur.x, p.cur.y + 2.55 + Math.sin(now * 6) * 0.06, p.cur.z); }
+    }
+    for (let i = this.strikeFx.length - 1; i >= 0; i--) {
+      const S = this.strikeFx[i], t = now - S.t0;
+      S.ring.material.opacity = 0.5 + Math.sin(t * 14) * 0.3;
+      const tp = S.d + C.STRIKE_GAP * C.STRIKE_N / 2, sp = 45;
+      S.jet.position.set(S.at[0] + Math.sin(S.dir) * (t - tp) * sp, 24, S.at[1] + Math.cos(S.dir) * (t - tp) * sp);
+      if (!S.roared && t > tp - 1.2) { S.roared = true; play('jet', 0.8); }
+      if (t > tp + 3) { this.scene.remove(S.ring); this.scene.remove(S.jet); this.strikeFx.splice(i, 1); }
+    }
+    if (this.hz) {
+      const H = this.hillMesh, own = this.hz[2];
+      H.visible = true; H.position.set(this.hz[0], groundAt(this.hz[0], this.hz[1], 1), this.hz[1]);
+      const col = own === 1 ? TEAMS.red.color : own === 2 ? TEAMS.blue.color : own === 3 ? (Math.sin(now * 10) > 0 ? TEAMS.red.color : TEAMS.blue.color) : 0xffffff;
+      H.userData.mats.forEach((m) => m.color.setHex(col));
+      H.userData.wall.material.opacity = 0.12 + Math.sin(now * 3) * 0.05;
+      if (!this.noRender && Math.random() < dt * 6) this.burst([this.hz[0] + (Math.random() - 0.5) * 0.4, H.position.y + 1.1, this.hz[1] + (Math.random() - 0.5) * 0.4], 2, 0.25);
+    } else this.hillMesh.visible = false;
   }
   bombLaunch() {
     const o = this.eyePos().clone().addScaledVector(this.aimDir(), 0.5).addScaledVector(new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw)), 0.3); o.y -= 0.25;
@@ -650,10 +779,11 @@ export class Game {
         for (const [id, x, y, z, ry, rx, fl, ch, w] of msg.ps) {
           if (id === this.myId) { this.protect = !!(fl & 4); this.warmth = w; this.toasty = !!(fl & 512); continue; }
           const p = this.players.get(id); if (!p) continue;
-          p.tgt.set(x, y, z); p.ry = ry; p.rx = rx; p.alive = !!(fl & 1); p.crouch = !!(fl & 2); p.protect = !!(fl & 4); p.scoop = !!(fl & 8); p.zoom = !!(fl & 16); p.snipe = !!(fl & 32); p.blasting = !!(fl & 64); p.inTank = !!(fl & 128); p.mounted = !!(fl & 256); p.toasty = !!(fl & 512); p.charge = ch / 9; p.warmth = w;
+          p.tgt.set(x, y, z); p.ry = ry; p.rx = rx; p.alive = !!(fl & 1); p.crouch = !!(fl & 2); p.protect = !!(fl & 4); p.scoop = !!(fl & 8); p.zoom = !!(fl & 16); p.snipe = !!(fl & 32); p.blasting = !!(fl & 64); p.inTank = !!(fl & 128); p.mounted = !!(fl & 256); p.toasty = !!(fl & 512); p.firing = !!(fl & 1024); p.charge = ch / 9; p.warmth = w;
           if (!p.seen) { p.cur.copy(p.tgt); p.seen = true; }
         }
         this.flagState = msg.fl || null;
+        this.hz = msg.hz || null; if (msg.cp) this.caps = msg.cp;
         (msg.pt || []).forEach(([x, y, z, ry, al, hp], i) => {
           const m = this.patrolMeshes[i]; if (!m) return;
           m.tgt.set(x, y, z); m.ry = ry; m.hp = hp;
@@ -678,9 +808,11 @@ export class Game {
         if (msg.k !== 'blast' || msg.fz) this.burst(msg.at, msg.k === 'mg' ? 8 : 26);
         if (msg.k !== 'blast' && msg.k !== 'bomb' && msg.k !== 'shell') this.removeBallNear(msg.at);
         const v = this.players.get(msg.v);
-        const how = { bomb: '❄ SNOW GRENADE', shell: '❄ SNOW TANK', blast: '🌬 BLIZZARD BLASTER', mg: 'SNOW GUN', snipe: '🎯 SNIPED' }[msg.k];
+        const how = { strike: '❄ BLIZZARD STRIKE', bomb: '❄ SNOW GRENADE', shell: '❄ SNOW TANK', blast: '🌬 BLIZZARD BLASTER', mg: 'SNOW GUN', snipe: '🎯 SNIPED' }[msg.k];
         if (msg.fz) this.addFeed(`${tag(msg.by)} <span class="fz">❄ froze ❄</span> ${tag(msg.v)}${how ? ` <span class="hs">${how}</span>` : msg.head ? ' <span class="hs">HEADSHOT</span>' : ''}`);
         if (msg.v === this.myId) {
+          this.damageDir(msg.by);
+          if (msg.fz) this.killerOf(msg.by);
           if (msg.fz) this.becomeFrozen(name(msg.by), msg.snipe ? 'SNIPED with the Frost Scope' : how ? how.replace(/^\S+ /, '') : msg.head ? 'HEADSHOT' : '');
           else if (msg.k === 'blast') { play('blast', 0.6); this.onEvent('chilled'); }
           else if (msg.pile) play('splat');
@@ -690,7 +822,7 @@ export class Game {
           if (v && !msg.fz && msg.k !== 'blast' && !msg.pile) hitAvatar(v.av, msg.head);
           this.play3d('splat', v?.cur);
         }
-        if (msg.by === this.myId) { if (msg.k !== 'blast' || msg.fz) play('hit', msg.k === 'mg' ? 0.5 : 1); this.hitMarker(msg.head || msg.fz); }
+        if (msg.by === this.myId) { if (msg.k !== 'blast' || msg.fz) play('hit', msg.k === 'mg' ? 0.5 : 1); this.hitMarker(msg.head || msg.fz); this.roundXp += msg.fz ? 100 : msg.k === 'blast' ? 0 : 10; if (msg.fz) this.streak++; if (msg.fz) this.medalPop(msg.head ? 'HEADSHOT FREEZE' : 'FROZE ' + esc(name(msg.v)).toUpperCase(), '+100', false); }
         this.updateHud();
         break;
       }
@@ -700,9 +832,9 @@ export class Game {
         this.addFeed(`${tag(msg.by)} put snow down ${tag(msg.v)}’s jacket! <span class="fz">🥶</span>`);
         const v = this.players.get(msg.v), by = this.players.get(msg.by);
         if (by) by.av.throwT = 0.25;
-        if (msg.v === this.myId) { play('jacket'); this.jacketT = 1.8; this.becomeFrozen(name(msg.by), 'SNOW DOWN YOUR JACKET'); }
+        if (msg.v === this.myId) { play('jacket'); this.jacketT = 1.8; this.damageDir(msg.by); this.killerOf(msg.by); this.becomeFrozen(name(msg.by), 'SNOW DOWN YOUR JACKET'); }
         else { if (v) { v.alive = false; this.burst([v.cur.x, v.cur.y + 1.6, v.cur.z], 30); } this.play3d('jacket', v?.cur); }
-        if (msg.by === this.myId) this.hitMarker(true);
+        if (msg.by === this.myId) { this.hitMarker(true); this.roundXp += 100; this.streak++; this.medalPop('JACKETED ' + esc(name(msg.v)).toUpperCase(), '+100', false); }
         this.updateHud();
         break;
       }
@@ -743,7 +875,7 @@ export class Game {
       }
       case 'boom': {
         this.removeBallNear(msg.at, msg.k, 64);
-        this.boomFx(msg.at, msg.k === 'bomb');
+        this.boomFx(msg.at, msg.k === 'bomb' || msg.k === 'strike'); if (msg.k === 'strike') this.burst(msg.at, 50, 1.6);
         break;
       }
       case 'pthit': { const m = this.patrolMeshes[msg.i]; if (m) { m.wob = 0.4; this.burst(msg.at, 18); for (let i = 0; i < 4; i++) this.chunk(msg.at, 0.07 + Math.random() * 0.08, 4); } this.removeBallNear(msg.at); break; }
@@ -808,17 +940,65 @@ export class Game {
         this.phase = msg.phase; this.mode = msg.mode; this.timeLeft = msg.tl; if (msg.caps) this.caps = msg.caps;
         for (const p of msg.roster) { const q = this.players.get(p.id); if (q) { Object.assign(q.info, p); this.recolor(q); } else if (p.id === this.myId) this.selfInfo = p; }
         this.applyMyColor();
-        if (msg.phase === 'play') { this.ammo = C.AMMO_MAX; this.snipe = 0; this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.turretUsers.fill(null); this.tankDriver = null; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
-        if (msg.phase === 'end') { play('horn'); }
+        if (msg.phase === 'play') { this.ammo = C.AMMO_MAX; this.snipe = 0; this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = this.enemyDroneUntil = 0; this.medals = 0; this.roundXp = 0; this.turretUsers.fill(null); this.tankDriver = null; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
+        if (msg.phase === 'end') { play('horn'); this.awards = msg.awards || []; this.endStats = msg.stats || []; }
         this.onEvent('phase', msg); this.updateHud();
         break;
       case 'feed': this.addFeed(esc(msg.text)); break;
+      case 'medal': {
+        if (msg.id === this.myId) {
+          this.streak = msg.n;
+          if (msg.m.includes('drone')) this.rewards.drone++;
+          if (msg.m.includes('strike')) this.rewards.strike++;
+          let said = false, i = 0;
+          for (const k of msg.m) { const M = MEDALS[k]; if (!M) continue; this.medals++; this.roundXp += 50; setTimeout(() => this.medalPop(M[0], M[1] + ' · +50', true), 250 + 350 * i++); if (M[2] && !said) { said = true; this.announce(M[2]); } }
+          play('medal', 0.6);
+          if (msg.n >= 3 && !msg.m.includes('drone') && !msg.m.includes('strike')) this.medalPop(`${msg.n} FREEZE STREAK`, '', false);
+        }
+        const loud = msg.m.filter((k) => ['double', 'triple', 'frenzy', 'payback', 'shutdown', 'unstoppable', 'longshot'].includes(k));
+        if (loud.length) this.addFeed(`${tag(msg.id)} <span class="hs">${loud.map((k) => MEDALS[k][0]).join(' · ')}</span>`);
+        if (msg.n === C.STREAK_STRIKE || msg.n === 8) this.addFeed(`${tag(msg.id)} is on a <span class="hs">${msg.n} FREEZE STREAK</span> 🔥`);
+        this.updateHud();
+        break;
+      }
+      case 'drone': {
+        const ours = msg.by === this.myId || (MODES[this.mode]?.teams && msg.team && msg.team === this.selfInfo?.team);
+        const until = performance.now() / 1000 + msg.s;
+        if (ours) { this.droneUntil = until; this.announce('Snow drone online.'); this.addFeed(`${tag(msg.by)} launched a <b>🛸 Snow Drone</b>: enemies on radar`); }
+        else { this.enemyDroneUntil = until; this.announce('Enemy snow drone overhead.'); this.addFeed(`⚠ <b style="color:#ff6a5a">Enemy Snow Drone overhead</b>: you're on their radar`); }
+        play('beep', 0.6);
+        break;
+      }
+      case 'strike': {
+        const ring = new THREE.Mesh(new THREE.RingGeometry(C.STRIKE_R * 0.6, C.STRIKE_R * 0.75, 40), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.7, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+        ring.rotation.x = -Math.PI / 2; ring.renderOrder = 6; ring.position.set(msg.at[0], groundAt(msg.at[0], msg.at[1], 12) + 0.08, msg.at[1]);
+        const lane = new THREE.Mesh(new THREE.PlaneGeometry(2.2, C.STRIKE_N * 2.6 + 3), new THREE.MeshBasicMaterial({ color: 0xff3b30, transparent: true, opacity: 0.25, depthWrite: false, depthTest: false, side: THREE.DoubleSide }));
+        lane.rotation.z = -msg.dir; ring.add(lane);
+        const jet = makeJet(); jet.rotation.y = msg.dir + Math.PI; this.scene.add(ring); this.scene.add(jet);
+        this.strikeFx.push({ at: msg.at, dir: msg.dir, d: msg.d, t0: performance.now() / 1000, ring, jet });
+        const ours = msg.by === this.myId || (MODES[this.mode]?.teams && this.players.get(msg.by)?.info.team === this.selfInfo?.team);
+        play('siren', ours ? 0.4 : 0.8);
+        this.announce(ours ? 'Blizzard strike inbound.' : 'Enemy blizzard strike incoming! Take cover!');
+        this.addFeed(`${tag(msg.by)} called in a <span class="hs">❄ BLIZZARD STRIKE</span>`);
+        break;
+      }
+      case 'hill': {
+        if (msg.ev === 'move') { this.addFeed('☕ <b>The Hot Cocoa Hill moved!</b> Check your radar.'); this.announce('The hill has moved.'); play('horn', 0.4); }
+        if (msg.ev === 'take') { const mine = msg.team === this.selfInfo?.team; this.addFeed(`<b style="color:${TEAMS[msg.team].css}">${TEAMS[msg.team].name}</b> took the hill`); this.announce(mine ? 'We have the hill.' : 'Enemy has the hill.'); }
+        break;
+      }
+
       case 'full': this.onEvent('error', 'That game is full.'); break;
       case 'denied': this.onEvent('error', 'This game is for school Google accounts only. Sign in with Google.'); break;
     }
   }
 
+  killerOf(id) {
+    const src = String(id).startsWith('patrol') ? this.patrolMeshes[+String(id).slice(6)]?.cur : this.players.get(id)?.cur;
+    this.killerAt = src ? src.clone() : null;
+  }
   becomeFrozen(byName, how) {
+    this.streak = 0; this.frozenT = performance.now() / 1000;
     this.alive = false; this.charging = false; this.charge = 0; this.vel.set(0, 0, 0);
     play('frozen'); this.onEvent('frozen', { by: byName, how });
   }
@@ -985,6 +1165,10 @@ export class Game {
     if (this.mode === 'ctf') {
       const c = this.caps || { red: 0, blue: 0 };
       $('mini').innerHTML = `<div class="mode">Capture the Flag · first to ${C.CTF_CAPS}</div><span style="color:${R.css}">${R.name} ${c.red}</span> · <span style="color:${B.css}">${c.blue} ${B.name}</span>`;
+    } else if (this.mode === 'koth') {
+      const c = this.caps || { red: 0, blue: 0 }, hz = this.hz;
+      const st = !hz ? '' : hz[2] === 1 ? `<span style="color:${R.css}">${R.name} holds it</span>` : hz[2] === 2 ? `<span style="color:${B.css}">${B.name} holds it</span>` : hz[2] === 3 ? '<span style="color:#c58bff">CONTESTED</span>' : 'Nobody on the hill';
+      $('mini').innerHTML = `<div class="mode">King of the Hill · first to ${C.HILL_WIN}</div><span style="color:${R.css}">${R.name} ${c.red}</span> · <span style="color:${B.css}">${c.blue} ${B.name}</span><div class="mode">${st}${hz ? ` · moves in ${hz[3]}s` : ''}</div>`;
     } else if (this.mode === 'teams') {
       const tt = this.teamTotals(rows);
       $('mini').innerHTML = `<div class="mode">Team Freeze</div><span style="color:${R.css}">${R.name} ${tt.red}</span> · <span style="color:${B.css}">${tt.blue} ${B.name}</span>`;
@@ -1002,6 +1186,8 @@ export class Game {
       if (this.blast > 0) items.push(`🌬 BLASTER ${Math.ceil(this.blast / C.BLAST_FUEL * 100)}% <small>${this.weapon === 'blaster' ? 'hold left-click to spray · X for snowballs' : 'X to switch to the blaster'}</small>`);
       if (this.bombs > 0) items.push(`❄ SNOW GRENADE ×${this.bombs} <small>hold G to aim · let go to throw</small>`);
     }
+    if (this.rewards.drone) items.push(`🛸 SNOW DRONE ×${this.rewards.drone} <small>press 4: enemies show on radar</small>`);
+    if (this.rewards.strike) items.push(`❄ BLIZZARD STRIKE ×${this.rewards.strike} <small>aim at the ground, press 5</small>`);
     if (this.toastyUntil > nowS) items.push(`☕ TOASTY ${Math.ceil(this.toastyUntil - nowS)}s <small>hits do half</small>`);
     if (items.length) { ph.innerHTML = items.map((x) => `<div>${x}</div>`).join(''); ph.classList.remove('hidden'); } else ph.classList.add('hidden');
     document.body.classList.toggle('toasty', this.toastyUntil > nowS);
@@ -1018,6 +1204,8 @@ export class Game {
     else if (this.alive && this.refillAcc > 0 && this.ammo < C.AMMO_MAX) { hint.textContent = 'Refilling snowballs…'; hint.classList.remove('hidden'); }
     else if (this.scooping) { hint.textContent = 'Scooping snow…'; hint.classList.remove('hidden'); }
     else hint.classList.add('hidden');
+    const sk = $('streak');
+    if (sk) { const nx = this.streak < C.STREAK_DRONE ? [C.STREAK_DRONE, '🛸 Drone'] : this.streak < C.STREAK_STRIKE ? [C.STREAK_STRIKE, '❄ Strike'] : null; sk.innerHTML = this.phase === 'play' ? `<b>🔥 ${this.streak}</b>${nx ? `<small>${nx[1]} at ${nx[0]}</small>` : '<small>MAX</small>'}` : ''; sk.classList.toggle('hot', this.streak >= 3); }
     const w = Math.max(0, Math.min(100, this.warmth ?? 100));
     const wb = $('warmth'); wb.style.setProperty('--w', w / 100); wb.classList.toggle('cold', w < 45); wb.classList.toggle('frozen', !this.alive);
     $('warmth-n').textContent = this.alive ? `${Math.round(w)}%` : 'FROZEN';
@@ -1045,6 +1233,17 @@ export class Game {
     requestAnimationFrame(this._loop);
     const dt = Math.min(0.05, this.clock.getDelta());
     this.update(dt);
+    // Keep the frame rate up on slow machines: lower the render resolution, raise it again when there's headroom.
+    if (!document.hidden && !this.noRender) {
+      const raw = this.clock.elapsedTime - (this._lastT ?? this.clock.elapsedTime); this._lastT = this.clock.elapsedTime;
+      this._fN = (this._fN || 0) + 1; this._fT = (this._fT || 0) + raw;
+      if (this._fT > 2) {
+        const fps = this._fN / this._fT; this.fps = fps; this._fN = 0; this._fT = 0;
+        this._prMax ??= this.renderer.getPixelRatio(); let pr = this.renderer.getPixelRatio();
+        if (fps < 42 && pr > 0.55) pr = Math.max(0.55, pr - 0.1); else if (fps > 57 && pr < this._prMax) pr = Math.min(this._prMax, pr + 0.05);
+        if (pr !== this.renderer.getPixelRatio()) { this.renderer.setPixelRatio(pr); this.renderer.setSize(innerWidth, innerHeight); }
+      }
+    }
     if (!this.noRender) this.renderer.render(this.scene, this.camera);
   }
 
@@ -1279,7 +1478,8 @@ export class Game {
   updateLocal(dt, now) {
     const K = this.keys;
     this.shake = Math.max(0, (this.shake || 0) - dt * 1.5);
-    this.updateDebris(dt); this.updateArc();
+    this.updateDebris(dt); this.updateArc(); this.updateStreakFx(dt, now); this.drawRadar(now);
+    if (!this.alive && this.killerAt && now - this.frozenT < 1.4) { const a = Math.atan2(-(this.killerAt.x - this.pos.x), -(this.killerAt.z - this.pos.z)); let d = a - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 4); }
     if (this.alive && (this.inTank || this.inHeli || this.mount >= 0)) {
       if (this.inTank) this.updateTank(dt, now); else if (this.inHeli) this.updateHeli(dt, now); else this.updateTurret(dt, now);
       this.netAcc += dt;

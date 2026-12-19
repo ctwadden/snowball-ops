@@ -97,6 +97,8 @@ box(MAP.minX - 1, 0, 2, 80, 4, 'none', 0, { hidden: true });
 box(MAP.maxX + 1, 0, 2, 80, 4, 'none', 0, { hidden: true });
 
 // Capture-the-flag bases (inside the forts).
+// King of the Hill: the hot-cocoa zone moves between these open spots.
+export const HILLS = [[0, 0], [-22, -14], [22, 14], [10, -14]];
 export const FLAG_HOMES = { red: [-38, -6], blue: [38, 6] };
 
 export const SPAWNS = {

@@ -13,6 +13,7 @@ export const C = {
   // Snow down the jacket.
   MELEE_RANGE: 2.4, MELEE_COOLDOWN: 1.2,
   // Capture the flag.
+  HILL_R: 5, HILL_MOVE: 60, HILL_WIN: 100, STREAK_DRONE: 3, STREAK_STRIKE: 5, DRONE_TIME: 20, STRIKE_N: 7, STRIKE_GAP: 0.3, STRIKE_R: 4.6, STRIKE_DELAY: 2.2,
   CTF_CAPS: 3, FLAG_RETURN: 25, FLAG_GRAB: 1.7, FLAG_SCORE: 2.6,
   // Scooping snow from the ground (hold R).
   SCOOP_TIME: 0.7,
@@ -55,6 +56,7 @@ export const MODES = {
   ffa: { name: 'Free-for-all', teams: false },
   teams: { name: 'Team Freeze', teams: true },
   ctf: { name: 'Capture the Flag', teams: true },
+  koth: { name: 'King of the Hill', teams: true },
 };
 
 export const TEAMS = {
