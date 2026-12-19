@@ -77,6 +77,13 @@ box(32, 24, 5, 1, 1.2, 'snowblock');
 box(0, 28, 10, 2.5, 2.2, 'snowblock');
 box(-6, 28, 2, 2.5, 1.1, 'snowblock');
 
+// Staff parking along the south edge: parked cars you can hide behind or hop onto.
+export const CARS = [
+  { x: -11, z: 33.6, ry: 0, color: 0xc0392b }, { x: -5.5, z: 33.6, ry: Math.PI, color: 0x2c3e50 },
+  { x: 6, z: 33.6, ry: 0, color: 0xecf0f1, van: true }, { x: 20, z: 33.6, ry: Math.PI, color: 0x2e86de }, { x: 34, z: 33.6, ry: 0, color: 0x27ae60 },
+];
+for (const c of CARS) box(c.x, c.z, c.van ? 4.9 : 4.4, 1.9, c.van ? 2.0 : 1.45, 'car', 0, { kind: 'car', hidden: true });
+
 // Trees (collide as boxes).
 export const TREES = [
   [-42, 30], [-38, 33], [40, 31], [43, 26], [-43, 12], [44, -12], [-44, -14], [14, 31], [-16, 32], [28, 32], [42, -28], [-44, 24],

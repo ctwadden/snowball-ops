@@ -1,7 +1,8 @@
 // Client side: renders the world, runs the local player, shows other players from host snapshots.
 import * as THREE from '../vendor/three.module.js';
 import { C, TEAMS, MODES, stepBall, throwVelocity, snipeVelocity, aimVelocity, bounceBall, esc, strMul, solveAim, ballHitsPlayer } from './shared.js';
-import { BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, HILLS, GYMS, nearGym, solidAt, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
+import { BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, HILLS, GYMS, CARS, nearGym, solidAt, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
+import { brickTextures, decorMaterials, buildSchool, buildBus, buildCars, buildGrounds, buildPortable } from './decor.js';
 import { makeFpArms, poseFpArms, makePickup, makePatrol, makeTurret, makeTank, makeBlasterModel, makeBombModel, makeHeli, snowChunk, glow, makeJet, makeDrone, makeHill, makeGymStation, makeGymSign, makeBullseye } from './extras.js';
 import { makeAvatar, animateAvatar, setFace, hitAvatar } from './avatar.js';
 import { loadImage, safeFaceData, defaultFace } from './face.js';
@@ -123,7 +124,7 @@ export class Game {
 
     const M = {
       snow: new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._tex('tex_snow', 1), roughness: 0.9 }),
-      brick: new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._tex('tex_brick'), roughness: 0.9 }),
+      brick: (() => { const t = brickTextures(); return new THREE.MeshStandardMaterial({ color: 0xffffff, map: t.map, bumpMap: t.bump, bumpScale: 2.5, roughness: 0.88 }); })(),
       wood: new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._tex('tex_wood'), roughness: 0.85 }),
       snowblock: new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._tex('tex_snowblock'), roughness: 0.6 }),
       bus: new THREE.MeshStandardMaterial({ color: 0xf5b301, roughness: 0.45, metalness: 0.1 }),
@@ -143,6 +144,7 @@ export class Game {
     };
     if (this.quality !== 'high') for (const m of Object.values(M)) if (m.map) m.map.anisotropy = 1;
     this.M = M;
+    this.D = decorMaterials(this.quality);
 
     // Ground.
     const groundTex = this._tex('tex_snow', 26);
@@ -152,20 +154,20 @@ export class Game {
     asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(10, 0.012, 0); asphalt.receiveShadow = true; S.add(asphalt);
 
     for (const b of BOXES) {
-      if (b.hidden || b.m === 'none') continue;
+      if (b.hidden || b.m === 'none' || b.kind === 'bus') continue;
       const g = new THREE.BoxGeometry(b.w, b.h, b.d);
       const scale = b.m === 'brick' ? 3 : b.m === 'wood' ? 2.5 : 1.6;
       worldUV(g, b.w, b.h, b.d, scale);
-      const mesh = new THREE.Mesh(g, M[b.m] || M.white);
+      const mesh = new THREE.Mesh(g, b.kind === 'portable' && b.m === 'wood' ? this.D.siding : M[b.m] || M.white);
       mesh.position.set(b.x, b.y0 + b.h / 2, b.z); mesh.castShadow = mesh.receiveShadow = true;
       S.add(mesh);
-      if (b.m === 'snowblock' || b.kind === 'school' || b.kind === 'portable' || b.kind === 'bus') {
+      if (b.m === 'snowblock' || b.kind === 'school' || b.kind === 'portable') {
         // Snow cap on top.
         const cap = new THREE.Mesh(new THREE.BoxGeometry(b.w + 0.12, 0.16, b.d + 0.12), M.white);
         cap.position.set(b.x, b.top + 0.06, b.z); cap.receiveShadow = true; cap.castShadow = true; S.add(cap);
       }
     }
-    this._buildSchoolDetails(); this._buildBus(); this._buildPortable(); this._buildTrees(); this._buildPiles(); this._buildFlag(); this._buildBanks();
+    this._buildSchoolDetails(); buildSchool(S, this.D, M.brick); { const bus = new THREE.Group(); buildBus(bus, this.D, 0, 0); bus.position.set(10, 0, 4); bus.rotation.y = Math.PI; S.add(bus); } buildCars(S, this.D, CARS); buildGrounds(S, this.D, CARS); this._buildPortable(); buildPortable(S, this.D); this._buildTrees(); this._buildPiles(); this._buildFlag(); this._buildBanks();
     this._buildSnowfall();
     this._buildCtfFlags();
 
@@ -230,22 +232,10 @@ export class Game {
 
   _buildSchoolDetails() {
     const S = this.scene, M = this.M;
-    // Windows along the school front (z = -28) and gym.
-    const win = new THREE.BoxGeometry(2.4, 1.6, 0.08);
-    for (let x = -38; x <= 38; x += 4.2) {
-      if (Math.abs(x) < 13) continue; // the walk-in wing has its own front
-      for (const y of [2.4, 6.2]) {
-        if (x < -20 && y < 5) continue; // gym in front
-        const w = new THREE.Mesh(win, M.glass); w.position.set(x, y, -27.96); S.add(w);
-        const sill = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.12, 0.25), M.white); sill.position.set(x, y - 0.86, -27.85); S.add(sill);
-      }
-    }
     // Front doors + canopy.
     // Walk-in wing: canopy over the open doorway, ground-floor windows, interior lights.
     const can = new THREE.Mesh(new THREE.BoxGeometry(6, 0.3, 2.4), M.skirt); can.position.set(0, 3.2, -20.8); can.castShadow = true; S.add(can);
     const canSnow = new THREE.Mesh(new THREE.BoxGeometry(6.1, 0.14, 2.5), M.white); canSnow.position.set(0, 3.4, -20.8); S.add(canSnow);
-    const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.2, 0.5), M.white); doorFrame.position.set(0, 2.9, -22.0); S.add(doorFrame);
-    for (const x of [-8.5, -4.5, 4.5, 8.5]) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 0.08), M.glass); w.position.set(x, 2.1, -21.97); S.add(w); }
     const hall = new THREE.Mesh(new THREE.PlaneGeometry(23, 11), new THREE.MeshStandardMaterial({ color: 0xd8d2c4, roughness: 0.3 }));
     hall.rotation.x = -Math.PI / 2; hall.position.set(0, 0.02, -28); hall.receiveShadow = true; S.add(hall);
     const lightMat = new THREE.MeshBasicMaterial({ color: 0xfff6e0 });
@@ -259,44 +249,17 @@ export class Game {
     // Staff-room sign upstairs.
     { const c2 = document.createElement('canvas'); c2.width = 512; c2.height = 96; const g2 = c2.getContext('2d'); g2.fillStyle = '#7a2e1d'; g2.fillRect(0, 0, 512, 96); g2.fillStyle = '#fff'; g2.font = '800 54px system-ui'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText('☕ STAFF ROOM', 256, 50);
       const t2 = new THREE.CanvasTexture(c2); t2.colorSpace = THREE.SRGBColorSpace; const sg = new THREE.Mesh(new THREE.PlaneGeometry(3, 0.56), new THREE.MeshBasicMaterial({ map: t2 })); sg.position.set(6, 7.2, -33.55); S.add(sg); }
-    // Sign.
-    const c = document.createElement('canvas'); c.width = 1024; c.height = 160; const g = c.getContext('2d');
-    g.fillStyle = '#163a63'; g.fillRect(0, 0, 1024, 160); g.fillStyle = '#fff'; g.font = '800 86px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    g.fillText('SNOWBALL  OPS', 512, 84);
-    const st = new THREE.CanvasTexture(c); st.colorSpace = THREE.SRGBColorSpace;
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(9, 1.4), new THREE.MeshStandardMaterial({ map: st, roughness: 0.6 }));
-    sign.position.set(0, 7.9, -21.97); S.add(sign);
     // Gym windows high.
-    for (let x = -37; x <= -23; x += 3.5) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.08), M.glass); w.position.set(x, 5.6, -19.96); S.add(w); }
-  }
-
-  _buildBus() {
-    const S = this.scene, M = this.M; const bx = 10, bz = 4;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 7; i++) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.8, 0.05), M.glass); w.position.set(bx - 4.5 + i * 1.45, 2.65, bz + side * 1.37); S.add(w); }
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(11.8, 0.1, 0.04), M.dark); stripe.position.set(bx, 1.7, bz + side * 1.37); S.add(stripe);
-      const stripe2 = stripe.clone(); stripe2.position.y = 1.35; S.add(stripe2);
-      for (const wx of [-3.8, 3.4]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 0.35, 16), M.dark); wheel.rotation.x = Math.PI / 2; wheel.position.set(bx + wx, 0.55, bz + side * 1.2); wheel.castShadow = true; S.add(wheel);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.37, 10), M.metal); hub.rotation.x = Math.PI / 2; hub.position.copy(wheel.position); S.add(hub);
-      }
-    }
-    const wind = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1, 2.2), M.glass); wind.position.set(bx + 6.01, 2.6, bz); S.add(wind);
-    const rear = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.9, 1.8), M.glass); rear.position.set(bx - 6.01, 2.6, bz); S.add(rear);
-    const stop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 8), new THREE.MeshStandardMaterial({ color: 0xd22, roughness: 0.5 }));
-    stop.rotation.x = Math.PI / 2; stop.position.set(bx + 3.5, 2.0, bz - 1.42); S.add(stop);
-    for (const s of [-1, 1]) { const l = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff3c0, emissive: 0xffe08a, emissiveIntensity: 1.5 })); l.position.set(bx + 6.02, 1.3, bz + s * 0.9); S.add(l); }
+    for (let x = -37; x <= -23; x += 3.5) { const w = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1, 0.08), this.D.glass); w.position.set(x, 5.6, -19.96); S.add(w); }
   }
 
   _buildPortable() {
     const S = this.scene, M = this.M; const px = -26, pz = 14;
     const roof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.25, 7.8), M.skirt); roof.position.set(px, 3.95, pz); roof.castShadow = true; S.add(roof);
     const rs = new THREE.Mesh(new THREE.BoxGeometry(12.9, 0.2, 7.9), M.white); rs.position.set(px, 4.15, pz); S.add(rs);
-    for (const x of [-3.5, 0, 3.5]) { const w = new THREE.Mesh(new THREE.BoxGeometry(1.8, 1.1, 0.06), M.glass); w.position.set(px + x, 2.4, pz + 3.52); S.add(w); const w2 = w.clone(); w2.position.z = pz - 3.52; S.add(w2); }
-    const door = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.1, 0.06), new THREE.MeshStandardMaterial({ color: 0x7a2e2e, roughness: 0.7 })); door.position.set(px, 1.5, pz + 3.53); S.add(door);
     const num = document.createElement('canvas'); num.width = 128; num.height = 64; const g = num.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#123'; g.font = '700 40px system-ui'; g.textAlign = 'center'; g.fillText('P-4', 64, 46);
     const nt = new THREE.CanvasTexture(num); nt.colorSpace = THREE.SRGBColorSpace;
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: nt })); plate.position.set(px, 2.9, pz + 3.56); S.add(plate);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), new THREE.MeshBasicMaterial({ map: nt })); plate.position.set(px, 2.95, pz + 3.62); S.add(plate);
   }
 
   _buildTrees() {
