@@ -1,7 +1,7 @@
 // Runs only in the host's browser: the authoritative game (body heat, snowballs, hits, flags, bots, round timer).
 import * as THREE from '../vendor/three.module.js';
-import { C, TEAMS, MODES, FFA_COLORS, stepBall, sweptHit, throwVelocity, aimVelocity, bounceBall, cleanName } from './shared.js';
-import { SPAWNS, PILES, FLAG_HOMES, HILLS, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, PATROL_ROUTE, setVehicleBox, collide, groundAt, clearLine, nearPile, solidAt, addSnowman, removeSnowman } from './world.js';
+import { C, TEAMS, MODES, FFA_COLORS, stepBall, sweptHit, throwVelocity, aimVelocity, bounceBall, cleanName, strMul, solveAim } from './shared.js';
+import { SPAWNS, PILES, FLAG_HOMES, HILLS, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, PATROL_ROUTE, setVehicleBox, GYMS, nearGym, collide, groundAt, clearLine, nearPile, solidAt, addSnowman, removeSnowman } from './world.js';
 import { defaultFace, safeFaceData } from './face.js';
 
 const BOT_NAMES = ['Snowbot Sanderson', 'Robo-Sub Reilly', 'Frosty McGrader', 'Bot Ms. Blizzard', 'Mr. Flurry-Bot', 'Coach Icicle', 'Librarian 3000', 'Auto-Vice-Principal', 'Sleetbot Singh', 'Unit Plan Unit'];
@@ -64,6 +64,7 @@ export class HostGame {
       alive: true, warmth: C.WARM_MAX, lastHit: 0, frozenAt: 0, protectUntil: 0,
       hits: 0, freezes: 0, outs: 0, caps: 0, ammo: C.AMMO_MAX, lastThrow: 0, lastMelee: 0, snipe: 0, scoop: false, zoom: false, lastBuild: 0, blast: 0, blasting: false, bombs: 0, toastyUntil: 0, mount: -1, inTank: false, inHeli: false, lastMg: 0,
       streak: 0, best: 0, heads: 0, longShot: 0, rides: 0, multi: 0, lastFrz: 0, nemesis: null, drone: 0, strike: 0, hillT: 0,
+      heliGun: false, lastRocket: -99, str: 0, reps: 0, lastRep: 0, lifting: false,
     };
     this.players.set(id, p);
     this.spawn(p, false);
@@ -109,12 +110,12 @@ export class HostGame {
             const [tx, tz, tr] = msg.tk.map(Number);
             if ([tx, tz, tr].every(Number.isFinite)) { Object.assign(this.tank, { x: tx, z: tz, ry: tr }); setVehicleBox('tank', tx, tz, true); }
           }
-          if (p.inHeli && Array.isArray(msg.hk) && this.heli.alive) {
+          if (p.inHeli && this.heli.driver === id && Array.isArray(msg.hk) && this.heli.alive) {
             const [hx, hy, hz, hr] = msg.hk.map(Number);
             if ([hx, hy, hz, hr].every(Number.isFinite)) { Object.assign(this.heli, { x: hx, y: Math.max(0, Math.min(C.HELI_MAX_Y, hy)), z: hz, ry: hr }); setVehicleBox('heli', hx, hz, true, this.heli.y); }
           }
         }
-        p.ry = +msg.ry || 0; p.rx = +msg.rx || 0; p.crouch = !!msg.c; p.charge = Math.max(0, Math.min(1, +msg.ch || 0)); p.scoop = !!msg.sc; p.zoom = !!msg.zm;
+        p.ry = +msg.ry || 0; p.rx = +msg.rx || 0; p.crouch = !!msg.c; p.charge = Math.max(0, Math.min(1, +msg.ch || 0)); p.scoop = !!msg.sc; p.zoom = !!msg.zm; p.lifting = !!msg.lf && nearGym(p.x, p.z, C.GYM_R + 0.6) >= 0;
         break;
       case 'th': {
         if (!p || !p.alive || this.phase === 'end') return;
@@ -127,8 +128,12 @@ export class HostGame {
           p.lastMg = t; capV(C.MG_SPEED + 3); this.spawnBall(id, o, v, id, 'mg'); return;
         }
         if (msg.k === 'shell') {
-          if (!p.inTank || !this.tank.alive || t - this.tank.lastShot < C.TANK_EVERY * 0.85) return;
-          this.tank.lastShot = t; capV(C.TANK_SHELL + 3); this.spawnBall(id, o, v, id, 'shell'); return;
+          if (p.inTank && this.tank.alive && t - this.tank.lastShot >= C.TANK_EVERY * 0.85) { this.tank.lastShot = t; capV(C.TANK_SHELL + 3); this.spawnBall(id, o, v, id, 'shell'); }
+          return;
+        }
+        if (msg.k === 'rocket') {
+          if (!p.inHeli || this.heli.driver !== id || !this.heli.alive || t - p.lastRocket < C.ROCKET_EVERY * 0.85) return;
+          p.lastRocket = t; capV(C.ROCKET_SPEED + 3); this.spawnBall(id, o, v, id, 'shell'); return;
         }
         if (msg.k === 'bomb') {
           if (p.bombs < 1 || p.inTank || p.inHeli) return;
@@ -138,7 +143,7 @@ export class HostGame {
         p.lastThrow = t;
         const snipe = msg.k === 'snipe' && p.snipe > 0;
         if (snipe) p.snipe--;
-        const cap = snipe ? C.SNIPE_SPEED + 5 : C.BALL_MAX + 4;
+        const cap = snipe ? C.SNIPE_SPEED + 5 : C.BALL_MAX * strMul(p.str) + 4;
         const sp = Math.hypot(v[0], v[1], v[2]);
         if (sp > cap) { const k = cap / sp; v[0] *= k; v[1] *= k; v[2] *= k; }
         this.spawnBall(id, o, v, id, snipe ? 'snipe' : undefined);
@@ -153,6 +158,8 @@ export class HostGame {
       case 'mel': if (p) this.melee(p); break;
       case 'start': if (id === this.hostId) this.startRound(); break;
       case 'call': if (p) this.callIn(p, msg.k, msg.at); break;
+      case 'rep': if (p) this.addRep(p); break;
+      case 'gunner': if (p) this.botGunner(p); break;
       case 'chat': case 'qc': {
         if (!p) break;
         const t = this.now(); if (t - (p.lastChat || 0) < (msg.t === 'qc' ? 0.8 : 0.6)) break; p.lastChat = t;
@@ -201,7 +208,7 @@ export class HostGame {
     this.resetTank(); this.broadcast({ t: 'tankback' }); this.resetHeli(); this.broadcast({ t: 'heliback' });
     this.patrol = this.patrol.map((m) => this.newPatrol(m.i));
     this.strikes = []; this.drones = []; this.firstFreeze = false; this.hill = this.mode === 'koth' ? { i: 0, x: HILLS[0][0], z: HILLS[0][1], moveAt: this.now() + C.HILL_MOVE, owner: 0 } : null;
-    for (const p of this.players.values()) { Object.assign(p, { streak: 0, best: 0, heads: 0, longShot: 0, rides: 0, multi: 0, nemesis: null, drone: 0, strike: 0, hillT: 0 }); p.snipe = 0; p.blast = 0; p.blasting = false; p.bombs = 0; p.toastyUntil = 0; p.hits = p.freezes = p.outs = p.caps = 0; p.ammo = C.AMMO_MAX; this.spawn(p, true); }
+    for (const p of this.players.values()) { Object.assign(p, { streak: 0, best: 0, heads: 0, longShot: 0, rides: 0, multi: 0, nemesis: null, drone: 0, strike: 0, hillT: 0 }); p.snipe = 0; p.blast = 0; p.blasting = false; p.bombs = 0; p.toastyUntil = 0; p.hits = p.freezes = p.outs = p.caps = 0; p.ammo = C.AMMO_MAX; p.str = 0; p.reps = 0; this.spawn(p, true); }
     this.broadcast({ t: 'phase', phase: 'play', tl: this.roundSec, mode: this.mode, roster: this.rosterMsg(), caps: this.caps });
   }
 
@@ -541,7 +548,7 @@ export class HostGame {
       this.snapAcc = 0;
       const ps = [];
       for (const p of this.players.values()) {
-        const fl = (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (t < p.protectUntil ? 4 : 0) | (p.scoop ? 8 : 0) | (p.zoom ? 16 : 0) | (p.snipe > 0 ? 32 : 0) | (p.blasting ? 64 : 0) | (p.inTank || p.inHeli ? 128 : 0) | (p.mount >= 0 ? 256 : 0) | (t < p.toastyUntil ? 512 : 0) | (t - (p.lastShot || 0) < 2 ? 1024 : 0);
+        const fl = (p.alive ? 1 : 0) | (p.crouch ? 2 : 0) | (t < p.protectUntil ? 4 : 0) | (p.scoop ? 8 : 0) | (p.zoom ? 16 : 0) | (p.snipe > 0 ? 32 : 0) | (p.blasting ? 64 : 0) | (p.inTank || p.inHeli ? 128 : 0) | (p.mount >= 0 ? 256 : 0) | (t < p.toastyUntil ? 512 : 0) | (t - (p.lastShot || 0) < 2 ? 1024 : 0) | (p.lifting && p.alive ? 2048 : 0) | (p.heliGun ? 4096 : 0);
         ps.push([p.id, +p.x.toFixed(2), +p.y.toFixed(2), +p.z.toFixed(2), +p.ry.toFixed(3), +p.rx.toFixed(3), fl, Math.round(p.charge * 9), Math.round(p.warmth)]);
       }
       const msg = { t: 'snap', ps, tl: Math.round(this.timeLeft()), ph: this.phase };
@@ -549,7 +556,8 @@ export class HostGame {
       const T = this.tank, dr = T.driver && this.players.get(T.driver);
       msg.tk = [+T.x.toFixed(2), +T.z.toFixed(2), +T.ry.toFixed(3), dr ? +dr.ry.toFixed(3) : T.ry, dr ? +dr.rx.toFixed(3) : 0, Math.ceil(T.hp), T.driver || 0, T.alive ? 1 : 0];
       const H = this.heli, hd = H.driver && this.players.get(H.driver);
-      msg.hl = [+H.x.toFixed(2), +H.y.toFixed(2), +H.z.toFixed(2), +H.ry.toFixed(3), hd ? +hd.rx.toFixed(3) : 0, Math.ceil(H.hp), H.driver || 0, H.alive ? 1 : 0];
+      const hg = H.gunner && this.players.get(H.gunner);
+      msg.hl = [+H.x.toFixed(2), +H.y.toFixed(2), +H.z.toFixed(2), +H.ry.toFixed(3), hd ? +hd.rx.toFixed(3) : 0, Math.ceil(H.hp), H.driver || 0, H.alive ? 1 : 0, H.gunner || 0, hg ? +hg.ry.toFixed(3) : 0, hg ? +hg.rx.toFixed(3) : 0];
       if (this.hill) msg.cp = this.caps;
       if (this.hill) msg.hz = [this.hill.x, this.hill.z, this.hill.owner, Math.max(0, Math.round(this.hill.moveAt - t))];
       if (this.mode === 'ctf') msg.fl = Object.values(this.flags).map((f) => [f.team, +f.x.toFixed(2), +f.y.toFixed(2), +f.z.toFixed(2), f.carrier, f.home ? 1 : 0]);
@@ -665,9 +673,10 @@ export class HostGame {
       }
     }
     const H = this.heli;
-    if (H.alive && !H.driver && Math.hypot(p.x - H.x, p.z - H.z) < 3.6 && Math.abs(p.y - H.y) < 2.5) {
-      H.driver = p.id; p.inHeli = true; this.dropFlagOf(p);
-      this.broadcast({ t: 'use', id: p.id, what: 'heli' }); return;
+    if (H.alive && Math.hypot(p.x - H.x, p.z - H.z) < 3.6 && Math.abs(p.y - H.y) < 2.5) {
+      if (!H.driver) { H.driver = p.id; p.inHeli = true; p.heliGun = false; this.dropFlagOf(p); this.broadcast({ t: 'use', id: p.id, what: 'heli' }); return; }
+      const d = this.players.get(H.driver);
+      if (!H.gunner && !(this.teamMode && d && d.team !== p.team)) { this.boardGunner(p); return; }
     }
     const T = this.tank;
     if (T.alive && !T.driver && Math.hypot(p.x - T.x, p.z - T.z) < 3.2) {
@@ -685,6 +694,13 @@ export class HostGame {
       p.x = pos.x; p.z = pos.z; p.y = groundAt(p.x, p.z, 3);
       this.broadcast({ t: 'use', id: p.id, what: 'off', p: [p.x, p.y, p.z] });
     }
+    if (p.inHeli && p.heliGun) {
+      // Gunner jumps out (and falls if the chopper is up high).
+      p.inHeli = false; p.heliGun = false; const H = this.heli; if (H.gunner === p.id) H.gunner = null;
+      const pos = { x: H.x - Math.cos(H.ry) * 2.6, y: 0, z: H.z + Math.sin(H.ry) * 2.6 }; collide(pos, C.RADIUS, C.HEIGHT);
+      p.x = pos.x; p.z = pos.z; p.y = Math.max(groundAt(p.x, p.z, H.y + 1), H.y);
+      this.broadcast({ t: 'use', id: p.id, what: 'off', p: [p.x, p.y, p.z] });
+    }
     if (p.inHeli) {
       p.inHeli = false; const H = this.heli; if (H.driver === p.id) H.driver = null;
       // Hop out beside it on the ground; an empty chopper settles down to land.
@@ -695,7 +711,7 @@ export class HostGame {
     }
   }
   resetHeli() {
-    this.heli = { x: HELI_HOME.x, y: 0, z: HELI_HOME.z, ry: HELI_HOME.ry, hp: C.HELI_HP, driver: null, alive: true, back: 0 };
+    this.heli = { x: HELI_HOME.x, y: 0, z: HELI_HOME.z, ry: HELI_HOME.ry, hp: C.HELI_HP, driver: null, gunner: null, alive: true, back: 0, noPilot: 0 };
     setVehicleBox('heli', this.heli.x, this.heli.z, true, 0);
   }
   hurtHeli(dmg, by, at) {
@@ -703,8 +719,9 @@ export class HostGame {
     H.hp -= dmg;
     if (H.hp > 0) { if (at) this.broadcast({ t: 'tkhit', at, hp: Math.ceil(H.hp), v: 'heli' }); return; }
     H.alive = false; H.back = this.now() + C.HELI_RESPAWN; setVehicleBox('heli', 0, 0, false);
-    const d = H.driver && this.players.get(H.driver);
+    const d = H.driver && this.players.get(H.driver), gu = H.gunner && this.players.get(H.gunner);
     if (by) by.hits++;
+    if (gu) { this.leaveVehicle(gu); this.freeze(gu, by); }
     if (d) { this.leaveVehicle(d); this.freeze(d, by); }
     this.broadcast({ t: 'helidie', by: by?.id || null, at: [H.x, H.y + 1, H.z], s: this.scoreList() });
   }
@@ -726,14 +743,30 @@ export class HostGame {
     const H = this.heli;
     if (!H.alive && t >= H.back) { this.resetHeli(); this.broadcast({ t: 'heliback' }); }
     if (H.driver && !this.players.get(H.driver)) { H.driver = null; H.y = groundAt(H.x, H.z, H.y); setVehicleBox('heli', H.x, H.z, true, H.y); }
+    if (H.gunner && !this.players.get(H.gunner)) H.gunner = null;
+    // Keep the gunner riding along; a bot gunner hops out if nobody flies for a while.
+    const gu = H.gunner && this.players.get(H.gunner);
+    if (gu) { gu.x = H.x; gu.y = H.y; gu.z = H.z; if (gu.isBot) { if (H.driver) H.noPilot = t; else if (t - H.noPilot > 6) this.leaveVehicle(gu); } }
   }
 
-  scoreList() { return [...this.players.values()].map((p) => [p.id, p.hits, p.outs, p.freezes, p.caps]); }
+  scoreList() { return [...this.players.values()].map((p) => [p.id, p.hits, p.outs, p.freezes, p.caps, p.str]); }
+
+  // ---------- weight yard ----------
+  addRep(p) {
+    const t = this.now();
+    if (!p.alive || p.inTank || p.inHeli || p.mount >= 0 || this.phase === 'end' || t - p.lastRep < C.REP_MIN || nearGym(p.x, p.z, C.GYM_R + 0.6) < 0) return;
+    p.lastRep = t; if (p.str >= C.STR_MAX) return;
+    p.reps++; const s = Math.min(C.STR_MAX, Math.floor(p.reps / C.STR_REPS)), up = s > p.str; p.str = s;
+    if (up) this.broadcast({ t: 'str', id: p.id, s, r: p.reps }); else this.sendTo(p.id, { t: 'str', id: p.id, s, r: p.reps });
+  }
+
 
   // ---------- bots ----------
   botThink(p, dt, t) {
-    if (!p.alive || this.phase === 'end') { p.charge = 0; return; }
+    if (!p.alive || this.phase === 'end') { p.charge = 0; p.lifting = false; return; }
     const B = p.bot;
+    if (p.heliGun) { this.botGun(p, dt, t); return; }
+    if (p.inHeli || p.inTank || p.mount >= 0) return;
     const ctf = this.mode === 'ctf' && p.team;
     if (t >= B.nextThink) {
       B.nextThink = t + 0.4 + Math.random() * 0.3;
@@ -762,7 +795,9 @@ export class HostGame {
         let pw = null, pd = Infinity;
         if (want) for (const w of this.powers) if (w.on && w.kind === want && w.y < 1 && (w.x - p.x) ** 2 + (w.z - p.z) ** 2 < pd) { pd = (w.x - p.x) ** 2 + (w.z - p.z) ** 2; pw = w; }
         const pile = p.ammo < 2 ? PILES[Math.floor(Math.random() * PILES.length)] : null;
-        B.wander = pw ? [pw.x, pw.z] : pile ? [pile[0], pile[1]] : [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56];
+        const gym = !pw && !pile && p.str < 3 && Math.random() < 0.35 ? GYMS[Math.floor(Math.random() * GYMS.length)] : null;
+        B.wander = pw ? [pw.x, pw.z] : pile ? [pile[0], pile[1]] : gym ? [gym.x, gym.z + (gym.ry ? -0.9 : 0.9)] : [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56];
+        B.gymUntil = gym ? t + 12 : 0;
       }
       // Just got hit: juke.
       if (t - p.lastHit < 0.8 && Math.random() < 0.7) { B.strafe *= -1; if (p.y <= groundAt(p.x, p.z, p.y) + 0.01 && Math.random() < 0.5) p.vy = C.JUMP; }
@@ -796,15 +831,19 @@ export class HostGame {
           const tx = target.x + (target.vx || 0) * lead * d / 20, tz = target.z + (target.vz || 0) * lead * d / 20;
           const dist = Math.hypot(tx - p.x, tz - p.z);
           const yaw = Math.atan2(-(tx - p.x), -(tz - p.z)) + (Math.random() - 0.5) * 0.09;
-          const pitch = this.solvePitch(dist, target.y + 1.1 - (p.y + 1.5), p.charge) + (Math.random() - 0.5) * 0.06;
-          this.spawnBall(p.id, [p.x - Math.sin(yaw) * 0.5, p.y + 1.55, p.z - Math.cos(yaw) * 0.5], throwVelocity(yaw, pitch, p.charge));
+          const pitch = this.solvePitch(dist, target.y + 1.1 - (p.y + 1.5), p.charge, p.str) + (Math.random() - 0.5) * 0.06;
+          this.spawnBall(p.id, [p.x - Math.sin(yaw) * 0.5, p.y + 1.55, p.z - Math.cos(yaw) * 0.5], throwVelocity(yaw, pitch, p.charge, p.str));
           p.ammo--; p.charge = 0; p.rx = pitch;
           B.nextThrow = t + 0.9 + Math.random() * 1.4;
         }
       }
     } else if (B.wander) {
+      if (B.gymUntil && t >= B.gymUntil) { B.gymUntil = 0; B.wander = [(Math.random() - 0.5) * 80, (Math.random() - 0.5) * 56]; p.lifting = false; }
       const dx = B.wander[0] - p.x, dz = B.wander[1] - p.z, d = Math.hypot(dx, dz);
-      if (d < 1.2) { if (!ctf) B.wander = null; } else { mx = dx / d; mz = dz / d; p.ry = Math.atan2(-dx, -dz); }
+      const lifting = t < (B.gymUntil || 0) && nearGym(p.x, p.z) >= 0 && d < 1.6;
+      p.lifting = lifting;
+      if (lifting) { if (t >= (B.nextRep || 0)) { B.nextRep = t + 0.55 + Math.random() * 0.4; if (Math.random() < 0.8) this.addRep(p); } }
+      else if (d < 1.2) { if (!ctf) B.wander = null; } else { mx = dx / d; mz = dz / d; p.ry = Math.atan2(-dx, -dz); }
       p.charge = 0;
     }
     if (nearPile(p.x, p.z) && p.ammo < C.AMMO_MAX) p.ammo = Math.min(C.AMMO_MAX, p.ammo + dt * 3);
@@ -823,6 +862,51 @@ export class HostGame {
     p.vx = (p.x - ox) / dt; p.vz = (p.z - oz) / dt;
   }
 
+  boardGunner(p) {
+    const H = this.heli; H.gunner = p.id; p.inHeli = true; p.heliGun = true; p.mount = -1; p.lifting = false; this.dropFlagOf(p);
+    p.x = H.x; p.y = H.y; p.z = H.z;
+    this.broadcast({ t: 'use', id: p.id, what: 'heligun', by: H.driver });
+  }
+  // The pilot asks for a bot to hop in on the gun (team mates only in team modes).
+  botGunner(p) {
+    const H = this.heli;
+    if (!H.alive || H.driver !== p.id || H.gunner) return;
+    if (H.y - groundAt(H.x, H.z, H.y) > 4) { this.sendTo(p.id, { t: 'gunner', ok: 0, why: 'low' }); return; }
+    let best = null, bd = Infinity;
+    for (const q of this.players.values()) {
+      if (!q.isBot || !q.alive || q.inTank || q.inHeli || q.mount >= 0 || (this.teamMode && q.team !== p.team)) continue;
+      const d = Math.hypot(q.x - H.x, q.z - H.z); if (d < bd) { bd = d; best = q; }
+    }
+    if (!best) { this.sendTo(p.id, { t: 'gunner', ok: 0, why: 'none' }); return; }
+    this.boardGunner(best);
+  }
+  // A bot on the chopper gun: short bursts at the nearest enemy it can see.
+  botGun(p, dt, t) {
+    const H = this.heli, B = p.bot; if (!H.alive) return;
+    p.x = H.x; p.y = H.y; p.z = H.z;
+    if (t >= (B.gunLook || 0)) {
+      B.gunLook = t + 0.5; B.gunTgt = null; let bd = 48 * 48;
+      const o = new THREE.Vector3(H.x, H.y + 0.4, H.z);
+      for (const q of this.players.values()) {
+        if (q === p || q.id === H.driver || !q.alive || q.inTank || q.inHeli || t < q.protectUntil || (this.teamMode && q.team === p.team)) continue;
+        const d = (q.x - H.x) ** 2 + (q.y - H.y) ** 2 + (q.z - H.z) ** 2;
+        if (d < bd && clearLine(o, new THREE.Vector3(q.x, q.y + 1.1, q.z))) { bd = d; B.gunTgt = q.id; }
+      }
+    }
+    const q = B.gunTgt && this.players.get(B.gunTgt);
+    if (!q || !q.alive) { B.burst = 0; return; }
+    const d = Math.hypot(q.x - H.x, q.z - H.z), lead = d / C.MG_SPEED;
+    const T = [q.x + (q.vx || 0) * lead + (Math.random() - 0.5) * 1.4, q.y + 1.0 + (Math.random() - 0.5) * 0.8, q.z + (q.vz || 0) * lead + (Math.random() - 0.5) * 1.4];
+    const c = [H.x, H.y + 0.8, H.z], dl = Math.hypot(T[0] - c[0], T[1] - c[1], T[2] - c[2]) || 1;
+    const o = c.map((n, i) => n + (T[i] - c[i]) / dl * 2.6), v = solveAim(o, T, C.MG_SPEED, 4);
+    p.ry = Math.atan2(-v[0], -v[2]); p.rx = Math.atan2(v[1], Math.hypot(v[0], v[2]));
+    if (t < (B.burstWait || 0)) return;
+    if (t - p.lastMg >= C.MG_EVERY * 1.6) {
+      p.lastMg = t; this.spawnBall(p.id, o, v, undefined, 'mg');
+      if (++B.burst >= 14) { B.burst = 0; B.burstWait = t + 1.1; }
+    }
+  }
+
   solveBomb(dist, dy) {
     let best = 0.3, err = Infinity;
     for (let a = -0.2; a <= 1.2; a += 0.02) {
@@ -834,10 +918,10 @@ export class HostGame {
     }
     return best;
   }
-  solvePitch(dist, dy, charge) {
+  solvePitch(dist, dy, charge, str = 0) {
     let best = 0, err = Infinity;
     for (let a = -0.3; a <= 0.9; a += 0.02) {
-      const v = throwVelocity(0, a, charge);
+      const v = throwVelocity(0, a, charge, str);
       const vh = Math.hypot(v[0], v[2]); if (vh < 1) continue;
       const tt = dist / vh;
       const y = v[1] * tt - 0.5 * C.BALL_G * tt * tt;

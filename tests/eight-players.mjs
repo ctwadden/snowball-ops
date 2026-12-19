@@ -94,7 +94,8 @@ const bombHits = (await host.evaluate((id) => window.__snow.host.players.get(id)
 console.log('patrol on all 8:', patrolSeen, '| bomb hits:', bombHits);
 // Sniper: give Teacher 5 (blue) the Frost Scope and shoot Teacher 6 (red) from 15 m.
 await host.evaluate((ids) => { const h = window.__snow.host; for (const id of ids) { const p = h.players.get(id); if (p) { p.alive = true; p.warmth = 100; p.protectUntil = 0; h.broadcast({ t: 'thaw', id }); } } }, [ids.t5, ids.t6, ids.t7, ids.t2]);
-await pages[6].page.evaluate(() => { window.__noAuto = true; const k = window.__snow.game.keys; for (const c in k) k[c] = false; });
+await pages[6].page.evaluate(() => { window.__noAuto = true; const g = window.__snow.game, k = g.keys; for (const c in k) k[c] = false; g.pos.set(-4, 0, 20); g.vel.set(0, 0, 0); g._sendState(); }); // open ground, so the shooter 15 m east isn't inside a building
+await new Promise((r) => setTimeout(r, 800));
 await host.evaluate((id) => { window.__snow.host.players.get(id).snipe = 3; }, ids.t5);
 const snipeShots = await pages[5].page.evaluate(async (targetId) => {
   const g = window.__snow.game; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); window.__noAuto = true; g.snipe = 3; let n = 0;

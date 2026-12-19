@@ -34,6 +34,8 @@ export const C = {
   MG_EVERY: 0.09, MG_SPEED: 46, MG_DMG: 14, MG_HEAT: 3.2, MG_ARC: 1.25, USE_RANGE: 2.2,
   // Snow tank (E to drive).
   HELI_HP: 14, HELI_SPEED: 11, HELI_CLIMB: 5.5, HELI_MAX_Y: 22, HELI_RESPAWN: 35,
+  // Two-seat chopper: pilot rockets; weight yard: reps make your arm stronger.
+  ROCKET_EVERY: 2.2, ROCKET_SPEED: 42, STR_MAX: 5, STR_REPS: 5, STR_SPEED: 0.07, STR_CHARGE: 0.08, REP_MIN: 0.3, GYM_R: 2.2,
   TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
 };
 
@@ -107,8 +109,10 @@ export function sweptHit(from, to, pl) {
   return null;
 }
 
-export function throwVelocity(yaw, pitch, charge) {
-  const s = C.BALL_MIN + (C.BALL_MAX - C.BALL_MIN) * Math.min(1, charge);
+// Arm strength (0..STR_MAX from the weight yard) makes every throw faster and farther.
+export function strMul(str = 0) { return 1 + Math.max(0, Math.min(C.STR_MAX, str | 0)) * C.STR_SPEED; }
+export function throwVelocity(yaw, pitch, charge, str = 0) {
+  const s = (C.BALL_MIN + (C.BALL_MAX - C.BALL_MIN) * Math.min(1, charge)) * strMul(str);
   const cp = Math.cos(pitch);
   // Slight upward bias so a flat throw still arcs nicely.
   return [-Math.sin(yaw) * cp * s, Math.sin(pitch) * s + 1.5, -Math.cos(yaw) * cp * s];
@@ -132,4 +136,13 @@ export function esc(s) {
 
 export function cleanName(s) {
   return String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24) || 'Teacher';
+}
+
+// Velocity (speed sp, gravity g) from o that lands on target T: used so vehicle guns hit the bullseye.
+export function solveAim(o, T, sp, g) {
+  const dx = T[0] - o[0], dy = T[1] - o[1], dz = T[2] - o[2];
+  let t = Math.max(0.02, Math.hypot(dx, dy, dz) / sp), v = [0, 0, 0];
+  for (let i = 0; i < 4; i++) { v = [dx / t, dy / t + 0.5 * g * t, dz / t]; t *= Math.hypot(v[0], v[1], v[2]) / sp; }
+  v = [dx / t, dy / t + 0.5 * g * t, dz / t];
+  const k = sp / (Math.hypot(v[0], v[1], v[2]) || 1); return v.map((n) => n * k);
 }

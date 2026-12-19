@@ -41,8 +41,10 @@ export function makeFpArms(color) {
   const ball = new THREE.Mesh(new THREE.SphereGeometry(0.058, 16, 12), std(0xffffff, { roughness: 0.55, emissive: 0x335577, emissiveIntensity: 0.15 }));
   ball.position.set(0, 0.04, -0.05); R.hand.add(ball);
   group.add(R.sh, L.sh);
+  // Dumbbells for the weight yard (hidden until you lift).
+  const dbs = [R, L].map((a) => { const d = makeDumbbell(0.55); d.rotation.y = Math.PI / 2; d.visible = false; a.hand.add(d); return d; });
   const P = { rsx: 0.3, rsy: 0.3, rsz: 0, rel: 0.5, lsx: -0.9, lsy: -0.2, lel: 0.3, px: 0, py: 0, pz: 0 };
-  return { group, R, L, ball, sleeveMat, P };
+  return { group, R, L, ball, sleeveMat, P, dbs };
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 // st: { dt, now, charging, charge, throwT (0.3 → 0), scoop, lunge (0.3 → 0), moveK, bob, swayX, swayY }
@@ -63,6 +65,10 @@ export function poseFpArms(A, st) {
   } else if (st.scoop) {
     const w = Math.sin(st.now * 10);
     t = { rsx: -0.45 + w * 0.12, rsy: 0.25, rsz: 0, rel: 0.3, lsx: -0.45 - w * 0.12, lsy: -0.25, lel: 0.3, px: 0, py: -0.06, pz: 0 };
+  } else if (st.lift != null) {
+    // Bicep curls: alternate arms, the "up" arm follows the rep.
+    const c = st.lift, o = st.liftAlt ? 1 : 0;
+    t = { rsx: -0.3, rsy: 0.22, rsz: 0, rel: 0.15 + (o ? 0.15 : c) * 1.6, lsx: -0.3, lsy: -0.22, lel: 0.15 + (o ? c : 0.15) * 1.6, px: 0, py: 0.02 + st.bob * 0.3, pz: 0.04 };
   } else if (st.lunge > 0) {
     const q = Math.sin((st.lunge / 0.3) * Math.PI);
     t = { rsx: 0.5, rsy: 0.6 * q + 0.2, rsz: 0, rel: 0.1, lsx: 0.4 * q - 0.6, lsy: -0.5, lel: 0.2, px: -0.05 * q, py: 0.02, pz: -0.18 * q };
@@ -76,6 +82,53 @@ export function poseFpArms(A, st) {
   A.L.sh.rotation.set(P.lsx - sw * 0.04, P.lsy, 0, 'YXZ');
   A.L.el.rotation.x = P.lel;
   A.group.position.set(P.px, P.py, P.pz);
+  if (A.dbs) A.dbs.forEach((d) => { d.visible = st.lift != null; });
+}
+
+// ---------------- weight yard ----------------
+const iron = () => std(0x2a2f36, { roughness: 0.45, metalness: 0.6 });
+export function makeDumbbell(s = 1) {
+  const g = new THREE.Group(), m = iron(), bar = std(0xb9c2cc, { roughness: 0.3, metalness: 0.8 });
+  const h = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), bar); h.rotation.z = Math.PI / 2; g.add(h);
+  for (const x of [-0.17, 0.17]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.09, 10), m); w.rotation.z = Math.PI / 2; w.position.x = x; g.add(w); }
+  g.scale.setScalar(s); return g;
+}
+// One lifting station: bench, barbell on a rack, dumbbells, a glowing ring to stand in. Faces +z (ry 0).
+export function makeGymStation() {
+  const g = new THREE.Group(), pad = std(0xc0392b, { roughness: 0.8 }), frame = iron(), bar = std(0xb9c2cc, { roughness: 0.3, metalness: 0.8 });
+  const bench = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 1.5), pad); bench.position.set(0, 0.48, -0.9); bench.castShadow = true; g.add(bench);
+  for (const z of [-1.5, -0.3]) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.42, 0.08), frame); l.position.set(0, 0.21, z); g.add(l); }
+  for (const x of [-0.55, 0.55]) { const u = new THREE.Mesh(new THREE.BoxGeometry(0.07, 1.2, 0.07), frame); u.position.set(x, 0.6, -1.55); g.add(u); }
+  const bb = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.9, 8), bar); bb.rotation.z = Math.PI / 2; bb.position.set(0, 1.18, -1.55); g.add(bb);
+  for (const x of [-0.78, 0.78]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.1, 14), frame); w.rotation.z = Math.PI / 2; w.position.set(x, 1.18, -1.55); w.castShadow = true; g.add(w); }
+  for (const x of [-0.5, 0.5]) { const d = makeDumbbell(1.2); d.position.set(x, 0.08, 0.3); d.rotation.y = 0.3 * x; g.add(d); }
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.75, 0.95, 28), new THREE.MeshBasicMaterial({ color: 0xffa630, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.04, 0.3); g.add(ring);
+  g.userData = { ring };
+  return g;
+}
+// A sign over a weight yard.
+export function makeGymSign() {
+  const g = new THREE.Group(), post = iron();
+  for (const x of [-1.9, 1.9]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 3.2, 6), post); p.position.set(x, 1.6, 0); g.add(p); }
+  const c = document.createElement('canvas'); c.width = 512; c.height = 128; const x = c.getContext('2d');
+  x.fillStyle = '#1b2430'; x.fillRect(0, 0, 512, 128); x.strokeStyle = '#ffa630'; x.lineWidth = 8; x.strokeRect(6, 6, 500, 116);
+  x.fillStyle = '#fff'; x.font = '900 54px system-ui'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('💪 WEIGHT YARD', 256, 52);
+  x.font = '700 24px system-ui'; x.fillStyle = '#ffd08a'; x.fillText('E to lift · stronger arm = farther throws', 256, 100);
+  const m = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), side: THREE.DoubleSide });
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(4, 1), m); sign.position.y = 2.75; g.add(sign);
+  return g;
+}
+
+// Bullseye that sits where vehicle guns (and charged throws) will land.
+export function makeBullseye() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  const ring = (r, col, w) => { x.strokeStyle = col; x.lineWidth = w; x.beginPath(); x.arc(64, 64, r, 0, 7); x.stroke(); };
+  ring(56, 'rgba(0,0,0,.55)', 12); ring(56, '#ffffff', 6); ring(36, 'rgba(0,0,0,.55)', 10); ring(36, '#ff4a3a', 5);
+  x.fillStyle = '#ff4a3a'; x.beginPath(); x.arc(64, 64, 10, 0, 7); x.fill(); x.strokeStyle = '#fff'; x.lineWidth = 3; x.stroke();
+  const mat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), depthTest: false, transparent: true });
+  const s = new THREE.Sprite(mat); s.renderOrder = 30; s.visible = false; s.frustumCulled = false;
+  return s;
 }
 
 // ---------------- pickups ----------------

@@ -172,6 +172,8 @@ $('plist').onclick = (e) => {
 };
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => game?.voice?.resume(), true);
 $('voice-on').onchange = (e) => game?.voice?.setListen(e.target.checked);
+$('aim-help').checked = localStorage.getItem('snowops.aimhelp') !== '0';
+$('aim-help').onchange = (e) => { localStorage.setItem('snowops.aimhelp', e.target.checked ? '1' : '0'); if (game) game.aimHelp = e.target.checked; };
 $('btn-mic').onclick = async () => {
   if (!game?.voice) { $('mic-state').textContent = 'Voice is not available in this browser.'; return; }
   game.voice.resume();

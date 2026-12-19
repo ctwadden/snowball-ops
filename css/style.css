@@ -196,3 +196,41 @@ body.toasty::after { content: ""; position: fixed; inset: 0; pointer-events: non
 #talk-me { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 6px 14px; border-radius: 12px; background: rgba(47,140,255,.85); font-weight: 800; }
 #plist .x + .x { margin-left: 6px; }
 @media (max-width: 700px) { #talkers { top: 140px; } }
+
+/* ---- vehicle bullseye, key bar, tips, weight yard ---- */
+#crosshair.bull { width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(0,0,0,.55), inset 0 0 0 2px rgba(0,0,0,.55); }
+#crosshair.bull::before { left: 50%; top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: transparent; border: 3px solid #ff4a3a; box-shadow: 0 0 0 1px rgba(0,0,0,.6); }
+#crosshair.bull::after { left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #ff4a3a; }
+#crosshair.bull.foe { border-color: #ff4a3a; transform: scale(1.15); transition: transform .1s; }
+#crosshair.bull.foe::before { border-color: #fff; }
+#aim-info { position: absolute; left: 50%; top: calc(50% + 32px); transform: translateX(-50%); font-weight: 800; font-size: 13px; text-shadow: 0 1px 3px #000; white-space: nowrap; }
+#aim-info b { color: #ff6a5a; }
+#dock { position: absolute; bottom: 78px; left: 50%; transform: translateX(-50%); display: flex; gap: 6px; padding: 6px 8px; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; pointer-events: none; }
+#dock div { display: flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-radius: 10px; font-weight: 700; font-size: 13px; white-space: nowrap; transition: opacity .2s; }
+#dock div.off { opacity: .4; }
+#dock div.ready { background: rgba(127,208,255,.18); }
+#dock div[data-k="Q"].ready { background: rgba(255,255,255,.22); box-shadow: 0 0 0 1px rgba(255,255,255,.5); }
+#dock div.nudge { animation: nudge .5s ease 4; }
+@keyframes nudge { 50% { transform: translateY(-6px); background: rgba(255,210,63,.6); } }
+#dock kbd, #lift kbd { display: inline-block; min-width: 22px; padding: 2px 6px; border-radius: 6px; background: #fff; color: #0b1a2a; font: 900 13px system-ui; text-align: center; box-shadow: 0 2px 0 #7a8a9a; }
+#dock em { font-style: normal; color: var(--muted); font-weight: 600; }
+#power-hud { bottom: 134px; }
+#tip { position: absolute; top: 64px; left: 50%; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(10,22,34,.7); font-size: 14px; font-weight: 600; max-width: 80vw; text-align: center; pointer-events: none; }
+#tip b { color: #ffd23f; }
+#str-badge { position: absolute; left: 22px; bottom: 82px; padding: 5px 12px; border-radius: 12px; background: rgba(60,30,5,.75); border: 1px solid #ffa630; font-weight: 800; }
+#str-badge:empty { display: none; }
+#str-badge b { font-size: 18px; margin-right: 6px; color: #ffd08a; } #str-badge small { color: #ffd08a; font-weight: 600; }
+#str-badge.max { box-shadow: 0 0 18px rgba(255,166,48,.8); }
+#lift { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); width: min(520px, 86vw); padding: 12px 18px 14px; border-radius: 16px; background: rgba(20,14,8,.88); border: 2px solid #ffa630; text-align: center; }
+#lift h5 { margin: 0 0 8px; color: #ffa630; font-size: 15px; letter-spacing: .08em; }
+#lift .track { position: relative; height: 26px; border-radius: 13px; background: #3a2a1a; overflow: hidden; }
+#lift-zone { position: absolute; top: 0; bottom: 0; background: #2fbf71; box-shadow: 0 0 14px #2fbf71; }
+#lift-mark { position: absolute; top: -2px; bottom: -2px; width: 6px; margin-left: -3px; background: #fff; border-radius: 3px; box-shadow: 0 0 6px #000; }
+#lift-mark.in { background: #fffb8a; }
+#lift p { margin: 10px 0 6px; font-weight: 700; } #lift small { color: #d9c3a5; } #lift .g { color: #2fbf71; font-weight: 800; }
+#lift .pips { display: inline-flex; gap: 4px; margin-right: 10px; vertical-align: middle; }
+#lift .pips i { width: 16px; height: 16px; border-radius: 4px; background: #4a3a2a; } #lift .pips i.on { background: #ffa630; box-shadow: 0 0 8px #ffa630; }
+#lift.good { animation: liftGood .35s; } #lift.miss { animation: liftMiss .35s; }
+@keyframes liftGood { 40% { border-color: #2fbf71; box-shadow: 0 0 30px #2fbf71; } }
+@keyframes liftMiss { 25% { transform: translateX(calc(-50% - 8px)); border-color: #e8483f; } 75% { transform: translateX(calc(-50% + 8px)); } }
+@media (max-width: 1100px) { #dock .t { display: none; } #dock div[data-k="Q"] .t { display: inline; } }

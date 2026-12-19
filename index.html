@@ -88,6 +88,7 @@
 <!-- ============ HUD ============ -->
 <section id="hud" class="hidden">
   <div id="crosshair"></div>
+  <div id="aim-info" class="hidden"></div>
   <div id="charge"></div>
   <div id="hitmarker">✕</div>
   <div id="timer">0:00</div>
@@ -107,6 +108,10 @@
   <div id="scope"><div class="lens"></div></div>
   <div id="power-hud" class="hidden"></div>
   <div id="use-hint" class="hidden"></div>
+  <div id="dock" class="hidden"></div>
+  <div id="tip" class="hidden"></div>
+  <div id="str-badge"></div>
+  <div id="lift" class="hidden"><h5>💪 WEIGHT YARD</h5><div class="track"><i id="lift-zone"></i><b id="lift-mark"></b></div><p id="lift-txt"></p><small>Tap <kbd>Space</kbd> or click when the marker is in the <span class="g">green</span> · <kbd>W A S D</kbd> or <kbd>E</kbd> to leave</small></div>
   <div id="toast"></div>
   <div id="flag-banner" class="hidden"></div>
   <div id="chill"></div>
@@ -133,8 +138,9 @@
       <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
       <label class="row">Hear voice chat <input id="voice-on" type="checkbox" checked></label>
+      <label class="row">Aim helper (throw path + bullseye) <input id="aim-help" type="checkbox" checked></label>
       <div class="row"><button id="btn-mic" class="btn alt">🎙 Turn on my mic</button> <span id="mic-state" class="small">Then hold V to talk.</span></div>
-      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a snowman shield (3 snowballs) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
+      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a ⛄ snowman shield (3 snowballs; the key bar at the bottom shows when you can) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper / ride as its gunner / lift weights · <b>B</b> (pilot) call a bot gunner · <b>Right-click</b> (pilot) snow rockets · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
     </details>
     <button id="btn-leave" class="link danger">Leave game</button>
   </div>
@@ -158,12 +164,13 @@
     <li><b>Freeze streaks:</b> freeze 3 in a row without getting frozen for a <b>Snow Drone</b> (press <b>4</b>: every enemy shows on your team's radar for 20 seconds). Freeze 5 for a <b>Blizzard Strike</b> (aim at the ground, press <b>5</b>: a snow jet carpets that spot). Medals for doubles, paybacks, shutdowns and long shots.</li>
     <li><b>King of the Hill:</b> stand in the Hot Cocoa Hill to score a point a second for your team. It moves every minute. First to 100.</li>
     <li><b>Snow Grenades:</b> pick up 2 at the red beams. Hold G to aim: a line shows the path and rings show where it bursts. Let go to throw. Inside the red ring = frozen.</li>
-    <li><b>Snow Chopper:</b> on the helipad by the east side of the school. E to get in. W/S/A/D fly, Space up, C down, left-click fires the nose snow gun.</li>
+    <li><b>Snow Chopper (2 seats):</b> on the helipad by the east side of the school. The first person to press E flies: W/S/A/D, Space up, C down, right-click fires snow rockets. A second teammate presses E next to it to ride as the <b>gunner</b>: they aim anywhere with the mouse and hold left-click. Flying alone? Left-click is the nose gun, and <b>B</b> calls a bot teammate to hop on the gun. The crosshair turns into a bullseye: shots land right where it points, and it shows the distance and "ON TARGET" when you're on someone.</li>
+    <li><b>Weight Yard 💪:</b> two lifting areas (orange on the radar), one by each team's side of the field. Stand at a bench, press <b>E</b>, then tap <b>Space</b> (or click) when the marker is in the green. Every 5 good reps = +1 strength, up to 5. Each level makes your snowballs fly 7% faster and farther and charge quicker, for the rest of the round. You can't throw while lifting, so watch your back!</li>
     <li><b>Hot chocolate:</b> upstairs in the school staff room and by the portable. Back to full heat and Toasty for 10 seconds (hits do half).</li>
     <li><b>Snow guns and the Snow Tank:</b> walk up and press E. The guns overheat if you hold fire too long. The tank fires exploding snow shells; enough hits destroy it and freeze the driver.</li>
     <li><b>Watch out for the Frosty Patrol:</b> two evil snowmen guard the middle and throw at everyone. Six hits melts one.</li>
     <li><b>Go inside the school:</b> the middle doors are open. Take the stairs to the upstairs windows.</li>
-    <li>Hold the mouse to throw harder and farther.</li>
+    <li>Hold the mouse to throw harder and farther. While you charge, a dotted line and a bullseye show where the snowball will land (it turns red when it'll hit someone). You can turn this off in Settings.</li>
   </ol>
   <p class="small">Your face photo and name only go to the players in your match, and nothing is saved on a server. Built for staff, demo-only, no student data.</p>
   <button class="btn" id="btn-howto-close">Got it</button>

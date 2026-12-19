@@ -8,6 +8,10 @@ A first-person snowball fight for school staff. It runs in any modern browser (C
 - **Modes:** Capture the Flag (default; first to 3 captures), Team Freeze (team freeze count), Free-for-all.
 - **Controls:** WASD to move, mouse to aim, hold the click to charge and release to throw. Space jumps, Shift sprints, C crouches, Tab shows scores, Esc opens the menu. Stand in a blue ring to refill snowballs.
 - The host can add bots to fill out small games.
+- **Snowman shield:** press **Q** (costs 3 snowballs, two at a time). The key bar along the bottom of the screen shows every action key and lights up when you can use it.
+- **Snow Chopper (2 seats):** first person to press **E** flies (right-click fires snow rockets); a teammate who presses **E** next to it rides as the gunner with free mouse aim. Flying alone, left-click is the nose gun and **B** calls a bot gunner. In every vehicle the crosshair becomes a bullseye: shots land exactly where it points, with distance and an "ON TARGET" lock.
+- **Weight Yard:** two lifting areas (orange on the radar). Press **E** at a bench and tap Space in the green: every 5 reps is +1 strength (max 5), each level +7% throw speed and range for the rest of the round.
+- **Aim helper:** while charging a throw, a dotted path and bullseye show where it lands (Settings can turn it off).
 
 ## Privacy
 - Face photos are cropped and shrunk in the browser. They go directly from player to player during a match (WebRTC). Nothing is uploaded to a server or saved on GitHub.
@@ -48,6 +52,7 @@ Then open http://127.0.0.1:8820. To test multiplayer on one machine, use two bro
 ```
 npm i playwright && node tests/eight-players.mjs . 30
 ```
+`tests/chopper-test.mjs` (3 browsers: pilot, teammate gunner, enemy) and `tests/chopper-weights-sim.mjs` (headless host: seats, bot gunner, rockets, reps) cover the chopper and the weight yard. `tests/voice-test.mjs` covers chat and voice.
 
 ## Files
 - `index.html`, `css/style.css`: screens and HUD

@@ -160,7 +160,7 @@ export function setFace(av, img) {
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // Per-frame animation. speed m/s, y = feet height (for jumps), charge 0..1, pitch radians.
-export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false }) {
+export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false, lift = false, str = 0 }) {
   const k = Math.min(1, dt * 14);
   av.t += dt;
   updateSplats(av, dt);
@@ -208,6 +208,9 @@ export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = f
   if (air) { lx = -0.6; lz = -0.6; rx = -0.6; rz = 0.6; }
   if (scoop) { const w = Math.sin(av.t * 9) * 0.25; lx = -1.3 + w; rx = -1.3 - w; le = -0.5; re = -0.5; lz = -0.1; rz = 0.1; }
   if (charge > 0) { rx = 2.2 + charge * 0.5; re = -0.9; rz = 0.25; lx = -0.9; lz = -0.2; twist = -0.45 * charge; }
+  if (lift && !frozen) { const u = (Math.sin(av.t * 4.2) + 1) / 2; lx = rx = -0.25; lz = -0.12; rz = 0.12; re = -0.2 - u * 1.9; le = -0.2 - (1 - u) * 1.9; }
+  // Weight-yard gains: chunkier arms.
+  if (av.str !== str) { av.str = str; const m = 1 + str * 0.12; av.arms.forEach((a) => a.sh.scale.set(m, 1, m)); }
   if (zoom || snipe) { rx = -1.45 - pitch * 0.8; re = -0.15; rz = 0.05; lx = -1.35 - pitch * 0.8; le = -0.5; lz = 0.35; twist = 0.15; }
   if (av.throwT > 0) {
     av.throwT -= dt;

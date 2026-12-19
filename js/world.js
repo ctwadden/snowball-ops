@@ -193,6 +193,10 @@ export function removeSnowman(id) { const i = DYN.findIndex((b) => b.snowman ===
 // Mounted snow machine guns (ry = the way they face) and the snow tank's garage.
 export const TURRETS = [{ x: -29.5, z: -6, ry: -Math.PI / 2 }, { x: 29.5, z: 6, ry: Math.PI / 2 }, { x: 0, z: 28.4, ry: 0, y: 2.2 }];
 export const TANK_HOME = { x: 3, z: 16, ry: 0 };
+// Weight yards: stand at a bench, press E, tap in the green to lift. Reps make throws stronger.
+// Benches face the field so you can watch for trouble while you lift.
+export const GYMS = [{ x: -31.6, z: -16.5, ry: Math.PI }, { x: -28.4, z: -16.5, ry: Math.PI }, { x: 28.4, z: 16.5, ry: 0 }, { x: 31.6, z: 16.5, ry: 0 }];
+export function nearGym(x, z, r = 2.2) { for (let i = 0; i < GYMS.length; i++) if (Math.hypot(x - GYMS[i].x, z - GYMS[i].z) < r) return i; return -1; }
 export const HELI_HOME = { x: 27, z: -21, ry: Math.PI };
 export const PATROL_ROUTE = [[-16, 9], [17, 9], [17, -9], [-16, -9]];
 export function setVehicleBox(id, x, z, on, y = 0) {
