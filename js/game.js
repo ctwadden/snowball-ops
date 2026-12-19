@@ -21,6 +21,7 @@ const MEDALS = {
   strike: ['BLIZZARD STRIKE READY', 'Aim, then press 5', 'Blizzard strike ready.'],
   unstoppable: ['UNSTOPPABLE', '8 freezes without getting frozen', 'Unstoppable!'],
 };
+const CALLOUTS = ['Cover me!', 'Enemy spotted!', 'Follow me!', 'Need snowballs!', 'Attack!', 'Defend!', 'Nice shot!', 'Help, I\'m frozen!'];
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 
@@ -50,7 +51,7 @@ export class Game {
     this.ammo = C.AMMO_MAX; this.charge = 0; this.charging = false; this.lastThrow = 0; this.refillAcc = 0;
     this.keys = {}; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
     this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.snipe = 0; this.zoomHeld = false; this.snowmen = new Map(); this.jacketT = 0;
-    this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.hl = null; this.debris = []; this.aimingBomb = false; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = 0; this.enemyDroneUntil = 0; this.strikeFx = []; this.hz = null; this.medals = 0; this.roundXp = 0; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
+    this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.hl = null; this.debris = []; this.aimingBomb = false; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = 0; this.enemyDroneUntil = 0; this.strikeFx = []; this.hz = null; this.typing = false; this.qcOpen = false; this.pings = []; this.mutedIds = new Set(); this.voice = null; this.peerIdOf = (id) => id; this.medals = 0; this.roundXp = 0; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
     this.noRender = Q.has('norender');
     this.stats = { snaps: 0, throwsSeen: 0, hitsSeen: 0, jacketsSeen: 0 };
     this._initRenderer();
@@ -65,7 +66,7 @@ export class Game {
   }
 
   destroy() {
-    this.running = false; clearInterval(this._bg);
+    this.running = false; clearInterval(this._bg); try { this.voice?.close(); } catch {}
     window.removeEventListener('keydown', this._kd); window.removeEventListener('keyup', this._ku);
     document.removeEventListener('mousemove', this._mm); document.removeEventListener('pointerlockchange', this._plc);
     this.renderer?.dispose(); this.renderer?.domElement.remove();
@@ -410,6 +411,11 @@ export class Game {
     const el = this.renderer.domElement;
     this._kd = (e) => {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
+      if (this.qcOpen && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); this.sendCallout(+e.code.slice(5) - 1); return; }
+      if ((e.code === 'Enter' || e.code === 'KeyT') && !e.repeat && this.myId) { e.preventDefault(); this.openChat(e.code === 'KeyT'); return; }
+      if (e.code === 'KeyZ' && !e.repeat) { this.qcOpen = !this.qcOpen; $('qc').classList.toggle('hidden', !this.qcOpen); return; }
+      if (e.code === 'Escape' && this.qcOpen) { this.qcOpen = false; $('qc').classList.add('hidden'); }
+      if (e.code === 'KeyV' && !e.repeat) this.pushToTalk(true);
       this.keys[e.code] = true;
       if (e.code === 'Tab') { e.preventDefault(); $('scoreboard').classList.add('show'); this.renderScoreboard(); }
       if (e.code === 'Space') e.preventDefault();
@@ -421,7 +427,7 @@ export class Game {
       if (e.code === 'KeyG' && !e.repeat) { if (this.bombs > 0 && this.alive && !this.inTank && !this.inHeli && this.mount < 0) this.aimingBomb = true; else if (this.bombs < 1) { play('empty'); this.toast('No snow grenades. Grab some at a red beam.'); } }
       if (e.code === 'KeyX' && !e.repeat && this.blast > 0) { this.weapon = this.weapon === 'blaster' ? 'balls' : 'blaster'; this.stopBlast(); this.updateHud(); }
     };
-    this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyG' && this.aimingBomb) { this.aimingBomb = false; this.throwBomb(); } if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
+    this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyV') this.pushToTalk(false); if (e.code === 'KeyG' && this.aimingBomb) { this.aimingBomb = false; this.throwBomb(); } if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
     this._mm = (e) => {
       if (!this.locked) return;
       const z = this.zoom ? 0.28 : 1;
@@ -510,6 +516,83 @@ export class Game {
     this.send({ t: 'th', o: oa, v: va, k: 'bomb' });
     this.fpThrowT = 0.3; play('throw'); this.updateHud();
   }
+  // ---------- talking to other players ----------
+  openChat(team) {
+    const box = $('chat-box'), inp = $('chat-input');
+    if (!MODES[this.mode]?.teams) team = false;
+    this.chatTeam = team; this.typing = true; this.keys = {};
+    $('chat-to').textContent = team ? 'TEAM' : 'ALL'; box.classList.toggle('team', team); box.classList.remove('hidden');
+    inp.value = ''; setTimeout(() => inp.focus(), 0);
+  }
+  closeChat(send) {
+    const inp = $('chat-input'), text = inp.value.trim();
+    if (send && text) this.send({ t: 'chat', text: text.slice(0, 120), team: this.chatTeam });
+    this.typing = false; inp.blur(); $('chat-box').classList.add('hidden');
+  }
+  lookPoint(maxD = 70) {
+    const o = this.eyePos(), d = this.aimDir();
+    for (let s = 2; s < maxD; s += 0.5) { const x = o.x + d.x * s, y = o.y + d.y * s, z = o.z + d.z * s; if (y <= groundAt(x, z, y + 0.5) + 0.05 || solidAt(x, y, z)) return [x, z]; }
+    return [o.x + d.x * 40, o.z + d.z * 40];
+  }
+  sendCallout(i) {
+    this.qcOpen = false; $('qc').classList.add('hidden');
+    const m = { t: 'qc', i }; if (i === 1) m.at = this.lookPoint().map((n) => +n.toFixed(1));
+    this.send(m);
+  }
+  async pushToTalk(on) {
+    const V = this.voice; if (!V) return;
+    V.resume();
+    if (on && !V.mic) {
+      this.toast('Asking for your microphone… allow it, then hold V to talk.');
+      const ok = await V.enableMic();
+      this.toast(ok ? 'Mic on. Hold V to talk.' : 'Microphone blocked. Click the mic icon in the address bar to allow it.');
+      if (ok) this._vSync = 0; // connect right away
+      if (!ok || !this.keys.KeyV) return;
+    }
+    V.setTalking(on && !!V.mic);
+    $('talk-me').classList.toggle('hidden', !V.talking);
+    $('talk-me').textContent = MODES[this.mode]?.teams ? '🎙 Talking: your team + enemies close by' : '🎙 Talking: players close by';
+  }
+  toggleMute(id) {
+    if (this.mutedIds.has(id)) this.mutedIds.delete(id); else this.mutedIds.add(id);
+    if (this.voice) { const pid = this.peerIdOf(id); if (this.mutedIds.has(id)) this.voice.muted.add(pid); else this.voice.muted.delete(pid); }
+  }
+  chatLine(html) {
+    const f = $('chat-log'); const d = document.createElement('div'); d.innerHTML = html; f.append(d);
+    while (f.children.length > 7) f.firstChild.remove();
+    setTimeout(() => d.classList.add('fade'), 12000); setTimeout(() => d.remove(), 13000);
+  }
+  bubble(id, text) {
+    const p = this.players.get(id); if (!p || this.noRender) return;
+    const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = 512; c.height = 96;
+    x.font = '700 36px system-ui'; const t = text.length > 26 ? text.slice(0, 25) + '…' : text; const w = Math.min(500, x.measureText(t).width + 40);
+    x.fillStyle = 'rgba(255,255,255,.97)'; x.strokeStyle = '#0b1620'; x.lineWidth = 5; x.beginPath(); x.roundRect((512 - w) / 2, 6, w, 64, 20); x.fill(); x.stroke();
+    x.beginPath(); x.moveTo(246, 70); x.lineTo(266, 70); x.lineTo(256, 88); x.fill();
+    x.fillStyle = '#0b1620'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(t, 256, 40);
+    if (p.bubble) { this.scene.remove(p.bubble); p.bubble.material.map.dispose(); }
+    const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, depthTest: false }));
+    s.renderOrder = 20; s.scale.set(2.6, 0.49, 1); this.scene.add(s); p.bubble = s; p.bubbleUntil = performance.now() / 1000 + 4;
+  }
+  updateTalk(now) {
+    for (const [, p] of this.players) if (p.bubble) {
+      if (now > p.bubbleUntil) { this.scene.remove(p.bubble); p.bubble.material.map.dispose(); p.bubble = null; }
+      else p.bubble.position.set(p.cur.x, p.cur.y + 3.5, p.cur.z);
+    }
+    for (let i = this.pings.length - 1; i >= 0; i--) { const P = this.pings[i]; if (now > P.until) { this.scene.remove(P.m); this.pings.splice(i, 1); } else P.m.position.y = P.y + 1.5 + Math.sin(now * 6) * 0.25; }
+    const V = this.voice; if (!V || now - (this._vT || 0) < 0.1) return; this._vT = now;
+    if (now - (this._vSync || 0) > 2) { this._vSync = now; V.sync([...this.players].filter(([, p]) => !p.info.isBot).map(([id]) => this.peerIdOf(id))); }
+    const vol = {}, byPeer = {};
+    for (const [id, p] of this.players) {
+      if (p.info.isBot) continue;
+      const pid = this.peerIdOf(id); byPeer[pid] = id;
+      const d = p.cur.distanceTo(this.pos), mate = MODES[this.mode]?.teams && p.info.team && p.info.team === this.selfInfo?.team;
+      vol[pid] = this.mutedIds.has(id) ? 0 : mate ? Math.max(0.55, 1 - d / 120) : Math.max(0, 1 - d / 25);
+    }
+    const talking = V.update(vol).map((pid) => byPeer[pid]).filter((id) => id && vol[this.peerIdOf(id)] > 0.02);
+    const key = talking.join(',');
+    if (key !== this._talkKey) { this._talkKey = key; $('talkers').innerHTML = talking.map((id) => `<div>🔊 <b style="color:${this.cssColor(id)}">${esc(this.players.get(id)?.info.name || '')}</b></div>`).join(''); }
+  }
+
   // ---------- freeze-streak rewards ----------
   callIn(k) {
     if (this.phase !== 'play' || !this.alive) return;
@@ -577,6 +660,7 @@ export class Game {
     x.drawImage(this.radarImg, MAP.minX, MAP.minZ, MAP.maxX - MAP.minX, MAP.maxZ - MAP.minZ);
     const dot = (wx, wz, r, fill, stroke) => { x.beginPath(); x.arc(wx, wz, r / k, 0, 7); x.fillStyle = fill; x.fill(); if (stroke) { x.lineWidth = 1.5 / k; x.strokeStyle = stroke; x.stroke(); } };
     if (this.hz) { x.beginPath(); x.arc(this.hz[0], this.hz[1], C.HILL_R, 0, 7); x.fillStyle = ['rgba(255,255,255,.6)', 'rgba(232,72,63,.6)', 'rgba(47,140,255,.6)', 'rgba(170,90,255,.6)'][this.hz[2]]; x.fill(); x.lineWidth = 2 / k; x.strokeStyle = '#fff'; x.stroke(); }
+    for (const P of this.pings) { x.beginPath(); x.arc(P.at[0], P.at[1], 2.2, 0, 7); x.fillStyle = '#ff3b30'; x.fill(); x.lineWidth = 2 / k; x.strokeStyle = '#fff'; x.stroke(); }
     for (const S2 of this.strikeFx) { x.beginPath(); x.arc(S2.at[0], S2.at[1], 8, 0, 7); x.fillStyle = 'rgba(255,60,40,.4)'; x.fill(); }
     if (this.flagState) for (const [tm, fx, , fz] of this.flagState) { x.fillStyle = TEAMS[tm].css; x.fillRect(fx - 1.3, fz - 1.3, 2.6, 2.6); }
     if (this.tankVis?.alive) { x.fillStyle = this.tankDriver ? '#ff8a3a' : '#7d8a96'; x.fillRect(this.tankVis.x - 1.6, this.tankVis.z - 1.6, 3.2, 3.2); }
@@ -945,6 +1029,23 @@ export class Game {
         this.onEvent('phase', msg); this.updateHud();
         break;
       case 'feed': this.addFeed(esc(msg.text)); break;
+      case 'chat': {
+        if (this.mutedIds.has(msg.by)) break;
+        this.chatLine(`${msg.team ? '<span class="tm">[TEAM]</span> ' : ''}${tag(msg.by)}: ${esc(msg.text)}`);
+        if (msg.by !== this.myId) { this.bubble(msg.by, msg.text); play('beep', 0.25); }
+        break;
+      }
+      case 'qc': {
+        if (this.mutedIds.has(msg.by)) break;
+        const text = CALLOUTS[msg.i] || '';
+        this.chatLine(`${msg.team ? '<span class="tm">[TEAM]</span> ' : ''}${tag(msg.by)}: <b class="qc">${esc(text)}</b>`);
+        if (msg.by !== this.myId) { this.bubble(msg.by, text); play('beep', 0.4); }
+        if (msg.at) {
+          const y = groundAt(msg.at[0], msg.at[1], 12), m = glow(0xff3b30, 1.6); m.position.set(msg.at[0], y + 1.5, msg.at[1]); this.scene.add(m);
+          this.pings.push({ at: msg.at, y, m, until: performance.now() / 1000 + 6 });
+        }
+        break;
+      }
       case 'medal': {
         if (msg.id === this.myId) {
           this.streak = msg.n;
@@ -1478,7 +1579,7 @@ export class Game {
   updateLocal(dt, now) {
     const K = this.keys;
     this.shake = Math.max(0, (this.shake || 0) - dt * 1.5);
-    this.updateDebris(dt); this.updateArc(); this.updateStreakFx(dt, now); this.drawRadar(now);
+    this.updateDebris(dt); this.updateArc(); this.updateStreakFx(dt, now); this.drawRadar(now); this.updateTalk(now);
     if (!this.alive && this.killerAt && now - this.frozenT < 1.4) { const a = Math.atan2(-(this.killerAt.x - this.pos.x), -(this.killerAt.z - this.pos.z)); let d = a - this.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); this.yaw += d * Math.min(1, dt * 4); }
     if (this.alive && (this.inTank || this.inHeli || this.mount >= 0)) {
       if (this.inTank) this.updateTank(dt, now); else if (this.inHeli) this.updateHeli(dt, now); else this.updateTurret(dt, now);

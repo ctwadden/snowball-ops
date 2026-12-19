@@ -4,6 +4,7 @@ import { googleAvailable, mountGoogleButton, nameUser } from './auth.js';
 import { FaceEditor, savedFace, saveFace, forgetFace, defaultFace, loadImage, safeFaceData } from './face.js';
 import { HostNet, ClientNet } from './net.js';
 import { HostGame } from './host.js';
+import { Voice } from './voice.js';
 import { Game } from './game.js';
 import { initAudio, setVolume, volume } from './sfx.js';
 import { C, esc, TEAMS } from './shared.js';
@@ -131,6 +132,11 @@ $('btn-join').onclick = async () => {
 
 function afterJoin(isHost) {
   $('room-code').textContent = code;
+  try {
+    game.voice = new Voice(net.peer);
+    game.peerIdOf = (id) => (id === 'HOST' ? CONFIG.PEER_PREFIX + code : id);
+    $('voice-on').checked = game.voice.listen;
+  } catch (e) { console.warn('voice off', e); }
   $('host-controls').classList.toggle('hidden', !isHost);
   $('mode-live').value = isHost ? host.mode : 'ctf';
   $('sens').value = game.sens; $('vol').value = volume;
@@ -160,13 +166,30 @@ $('btn-copy').onclick = () => {
 };
 $('sens').oninput = (e) => { if (game) game.sens = +e.target.value; localStorage.setItem('snowops.sens', e.target.value); };
 $('vol').oninput = (e) => setVolume(+e.target.value);
-$('plist').onclick = (e) => { const id = e.target.dataset.kick; if (id && host) host.handle('HOST', { t: 'kick', id }); };
+$('plist').onclick = (e) => {
+  const id = e.target.dataset.kick; if (id && host) host.handle('HOST', { t: 'kick', id });
+  const m = e.target.dataset.mute; if (m && game) { game.toggleMute(m); renderMenu(); }
+};
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => game?.voice?.resume(), true);
+$('voice-on').onchange = (e) => game?.voice?.setListen(e.target.checked);
+$('btn-mic').onclick = async () => {
+  if (!game?.voice) { $('mic-state').textContent = 'Voice is not available in this browser.'; return; }
+  game.voice.resume();
+  const ok = await game.voice.enableMic(); game._vSync = 0;
+  $('mic-state').textContent = ok ? 'Mic on. Hold V to talk.' : 'Microphone blocked. Click the mic icon in the address bar to allow it.';
+};
+$('chat-input').addEventListener('keydown', (e) => {
+  e.stopPropagation();
+  if (e.key === 'Enter') { e.preventDefault(); game?.closeChat(true); }
+  if (e.key === 'Escape') { e.preventDefault(); game?.closeChat(false); }
+});
+$('chat-input').addEventListener('blur', () => { if (game?.typing) game.closeChat(false); });
 
 function renderMenu() {
   if (!game) return;
   const rows = game.rows();
   $('pcount').textContent = `(${rows.length})`;
-  $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.me ? ' <small>(you)</small>' : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
+  $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.me ? ' <small>(you)</small>' : ''}${!r.me && !r.isBot ? `<button class="link x" data-mute="${esc(r.id)}">${game.mutedIds.has(r.id) ? 'unmute' : 'mute'}</button>` : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
   const ph = game.phase;
   $('lobby-state').textContent = ph === 'lobby' ? (host ? 'Warm-up: run around while people join. Click Start round when everyone is in.' : 'Warm-up: waiting for the host to start the round.')
     : ph === 'play' ? 'Round in progress.' : 'Round over.';

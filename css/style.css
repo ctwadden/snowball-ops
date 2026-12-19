@@ -179,3 +179,20 @@ body.toasty::after { content: ""; position: fixed; inset: 0; pointer-events: non
 .xp .up { color: #ffd23f; font-weight: 900; }
 .rank-badge { display: inline-block; padding: 2px 8px; border-radius: 8px; background: rgba(255,210,63,.15); color: #ffd23f; font-weight: 800; font-size: 12px; }
 @media (max-width: 700px) { #radar { width: 120px; height: 120px; } }
+
+/* Chat + voice */
+#chat-log { position: absolute; left: 22px; bottom: 140px; width: min(420px, 40vw); display: flex; flex-direction: column; gap: 3px; pointer-events: none; }
+#chat-log div { background: rgba(10,22,34,.55); padding: 3px 9px; border-radius: 8px; font-size: 14px; transition: opacity 1s; overflow-wrap: anywhere; }
+#chat-log div.fade { opacity: 0; } #chat-log .tm { color: #7fd0ff; font-weight: 800; font-size: 11px; } #chat-log .qc { color: #ffd23f; }
+#chat-box { position: absolute; left: 22px; bottom: 96px; width: min(460px, 44vw); display: flex; gap: 8px; align-items: center; padding: 6px 8px; border-radius: 12px; background: rgba(10,22,34,.85); border: 1px solid #7fd0ff; }
+#chat-box.team { border-color: #2f8cff; } #chat-box b { font-size: 11px; color: #7fd0ff; letter-spacing: .06em; }
+#chat-box input { flex: 1; background: transparent; border: 0; color: #fff; font: 600 15px system-ui; outline: none; }
+#qc { position: absolute; left: 22px; top: 50%; transform: translateY(-50%); padding: 10px 14px; border-radius: 14px; background: rgba(10,22,34,.88); border: 1px solid #ffd23f; }
+#qc h5 { margin: 0 0 6px; font-size: 13px; color: #ffd23f; letter-spacing: .06em; } #qc h5 small { color: var(--muted); font-weight: 600; }
+#qc ol { margin: 0; padding-left: 22px; font-weight: 700; font-size: 14px; line-height: 1.6; } #qc ol small { color: var(--muted); font-weight: 500; }
+#talkers { position: absolute; left: 22px; top: 200px; display: flex; flex-direction: column; gap: 4px; pointer-events: none; }
+#talkers div { background: rgba(10,22,34,.6); padding: 3px 10px; border-radius: 8px; font-size: 13px; animation: talkPulse .6s ease-in-out infinite alternate; }
+@keyframes talkPulse { to { box-shadow: 0 0 10px rgba(127,208,255,.7); } }
+#talk-me { position: absolute; left: 50%; bottom: 150px; transform: translateX(-50%); padding: 6px 14px; border-radius: 12px; background: rgba(47,140,255,.85); font-weight: 800; }
+#plist .x + .x { margin-left: 6px; }
+@media (max-width: 700px) { #talkers { top: 140px; } }

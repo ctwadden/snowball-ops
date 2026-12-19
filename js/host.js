@@ -153,6 +153,17 @@ export class HostGame {
       case 'mel': if (p) this.melee(p); break;
       case 'start': if (id === this.hostId) this.startRound(); break;
       case 'call': if (p) this.callIn(p, msg.k, msg.at); break;
+      case 'chat': case 'qc': {
+        if (!p) break;
+        const t = this.now(); if (t - (p.lastChat || 0) < (msg.t === 'qc' ? 0.8 : 0.6)) break; p.lastChat = t;
+        const team = this.teamMode && p.team && (msg.t === 'qc' || !!msg.team);
+        let out;
+        if (msg.t === 'chat') { const text = String(msg.text || '').replace(/[\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120); if (!text) break; out = { t: 'chat', by: id, text, team: !!team }; }
+        else { const i = msg.i | 0; if (i < 0 || i > 7) break; out = { t: 'qc', by: id, i, team: !!team }; if (Array.isArray(msg.at)) out.at = [+msg.at[0] || 0, +msg.at[1] || 0]; }
+        if (team) { for (const q of this.players.values()) if (!q.isBot && q.team === p.team) this.sendTo(q.id, out); }
+        else this.broadcast(out);
+        break;
+      }
       case 'bot+': if (id === this.hostId) this.addBot(); break;
       case 'bot-': if (id === this.hostId) this.removeBot(); break;
       case 'mode': if (id === this.hostId && MODES[msg.mode]) { this.mode = msg.mode; this.reteam(); } break;

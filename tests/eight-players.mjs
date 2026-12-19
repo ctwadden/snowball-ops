@@ -93,6 +93,8 @@ await pages[2].page.evaluate(() => clearInterval(window.__pin));
 const bombHits = (await host.evaluate((id) => window.__snow.host.players.get(id).hits, ids.t7)) - bombHits0;
 console.log('patrol on all 8:', patrolSeen, '| bomb hits:', bombHits);
 // Sniper: give Teacher 5 (blue) the Frost Scope and shoot Teacher 6 (red) from 15 m.
+await host.evaluate((ids) => { const h = window.__snow.host; for (const id of ids) { const p = h.players.get(id); if (p) { p.alive = true; p.warmth = 100; p.protectUntil = 0; h.broadcast({ t: 'thaw', id }); } } }, [ids.t5, ids.t6, ids.t7, ids.t2]);
+await pages[6].page.evaluate(() => { window.__noAuto = true; const k = window.__snow.game.keys; for (const c in k) k[c] = false; });
 await host.evaluate((id) => { window.__snow.host.players.get(id).snipe = 3; }, ids.t5);
 const snipeShots = await pages[5].page.evaluate(async (targetId) => {
   const g = window.__snow.game; const sleep = (ms) => new Promise((r) => setTimeout(r, ms)); window.__noAuto = true; g.snipe = 3; let n = 0;
@@ -100,16 +102,18 @@ const snipeShots = await pages[5].page.evaluate(async (targetId) => {
     const tp = g.players.get(targetId); if (!tp || !g.alive || !tp.alive) { await sleep(1500); continue; }
     g.pos.set(tp.cur.x + 15, tp.cur.y, tp.cur.z); g.vel.set(0, 0, 0); g.yaw = Math.PI / 2; g.pitch = -0.03;
     await sleep(250); const t2 = g.players.get(targetId); g.pos.set(t2.cur.x + 15, t2.cur.y, t2.cur.z);
-    g.zoomHeld = true; await sleep(50); g.fireSnipe(); n++; await sleep(1500);
+    g.zoomHeld = true; await sleep(50); const before = g.snipe; g.fireSnipe(); n++; window.__dbg = (window.__dbg || []).concat([[+g.pos.x.toFixed(1), +g.pos.y.toFixed(1), +g.pos.z.toFixed(1), +t2.cur.x.toFixed(1), +t2.cur.y.toFixed(1), +t2.cur.z.toFixed(1), before, g.snipe, g.alive, t2.alive]]); await sleep(1500);
   }
   return n;
 }, ids.t6);
+console.log('snipe debug', JSON.stringify(await pages[5].page.evaluate(() => window.__dbg)), JSON.stringify(await host.evaluate((id) => { const p = window.__snow.host.players.get(id); return [p.x, p.y, p.z, p.alive, p.inTank, p.mount]; }, ids.t6)));
 // Snowman: Teacher 2 (red) builds one, Teacher 7 (blue) throws into it.
 const smBuilt = await pages[2].page.evaluate(async () => {
   const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   g.pos.set(-12, 0, 20); g.vel.set(0, 0, 0); g.yaw = -Math.PI / 2; // face +x
   await sleep(300); g.ammo = 6; g.buildSnowman(); await sleep(800); return g.snowmen.size;
 });
+await host.evaluate((ids) => { const h = window.__snow.host; for (const id of ids) { const p = h.players.get(id); if (p) { p.alive = true; p.warmth = 100; p.protectUntil = 0; h.broadcast({ t: 'thaw', id }); } } }, [ids.t5, ids.t6, ids.t7, ids.t2]);
 const smBefore = await host.evaluate(() => [...window.__snow.host.snowmen.values()].map((m) => [m.id, m.x, m.z, m.hp]));
 await pages[7].page.evaluate(async (sm) => {
   const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

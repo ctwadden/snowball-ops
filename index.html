@@ -95,6 +95,11 @@
   <canvas id="radar" width="200" height="200"></canvas>
   <div id="medals"></div>
   <div id="streak"></div>
+  <div id="chat-log"></div>
+  <div id="chat-box" class="hidden"><b id="chat-to">ALL</b><input id="chat-input" maxlength="120" autocomplete="off" placeholder="Say something… (Enter to send, Esc to cancel)"></div>
+  <div id="qc" class="hidden"><h5>Quick chat <small>press a number</small></h5><ol><li>Cover me!</li><li>Enemy spotted! <small>(marks where you look)</small></li><li>Follow me!</li><li>Need snowballs!</li><li>Attack!</li><li>Defend!</li><li>Nice shot!</li><li>Help, I'm frozen!</li></ol></div>
+  <div id="talkers"></div>
+  <div id="talk-me" class="hidden"></div>
   <div id="feed"></div>
   <div id="ammo"></div>
   <div id="pile-hint" class="hidden">Refilling snowballs…</div>
@@ -127,7 +132,9 @@
       <summary>Settings &amp; controls</summary>
       <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
-      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a snowman shield (3 snowballs) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
+      <label class="row">Hear voice chat <input id="voice-on" type="checkbox" checked></label>
+      <div class="row"><button id="btn-mic" class="btn alt">🎙 Turn on my mic</button> <span id="mic-state" class="small">Then hold V to talk.</span></div>
+      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a snowman shield (3 snowballs) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
     </details>
     <button id="btn-leave" class="link danger">Leave game</button>
   </div>
@@ -146,6 +153,7 @@
     <li><b>Snowman shield:</b> press <b>Q</b> to build a snowman in front of you (costs 3 snowballs). It blocks snowballs until 4 hits smash it. Two at a time.</li>
     <li><b>Frost Scope:</b> grab the glowing ice rifle on the bus roof (climb the snow-block stairs at the back of the bus) or the big snow wall. Hold right-click to zoom, left-click fires a super-fast icicle that freezes in one hit (3 shots). It respawns 45 seconds after someone takes it.</li>
     <li><b>Blizzard Blaster:</b> grab it inside the school or by the east fort. Hold left-click to spray frost up close (6 seconds of fuel). X switches between the blaster and snowballs.</li>
+    <li><b>Talk to each other:</b> hold <b>V</b> to talk (your browser asks for the mic the first time). Teammates hear you anywhere; enemies only hear you up close. <b>Enter</b> types to everyone, <b>T</b> to your team, <b>Z</b> opens quick chat ("Enemy spotted!" marks the spot on your team's radar). Mute anyone from the Esc menu.</li>
     <li><b>Radar:</b> top-left. Teammates always show. Enemies show when they throw, or when they're right next to you.</li>
     <li><b>Freeze streaks:</b> freeze 3 in a row without getting frozen for a <b>Snow Drone</b> (press <b>4</b>: every enemy shows on your team's radar for 20 seconds). Freeze 5 for a <b>Blizzard Strike</b> (aim at the ground, press <b>5</b>: a snow jet carpets that spot). Medals for doubles, paybacks, shutdowns and long shots.</li>
     <li><b>King of the Hill:</b> stand in the Hot Cocoa Hill to score a point a second for your team. It moves every minute. First to 100.</li>
