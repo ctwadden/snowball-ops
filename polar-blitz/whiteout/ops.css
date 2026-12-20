@@ -85,3 +85,38 @@ aside{right:2%;top:3%}
 @media(orientation:portrait){#perks{bottom:19%}#hint{bottom:40%;max-width:80%}#hunt{top:22%}#hud #plot.wide{width:min(34vh,68vw)}#hud #legend{top:89%}}
 @media(max-height:530px){#hunt{top:19%}#hint{bottom:18%}#hud #perks button{height:34px}}
 
+
+#hud #touch :is(#blastLeft,#blast){width:clamp(48px,12vmin,106px);height:clamp(48px,12vmin,106px);font-size:clamp(12px,2vmin,16px);background:#c14e20bb;box-shadow:inset 0 0 0 4px #ffb28342,0 2px 8px #13263855;border:2px solid #ffdbb3}
+#hud #touch :is(#blastLeft,#blast):active{background:#fc8028}
+#blastLeft{left:6%;bottom:46%}
+#dash{left:20%;bottom:48%}
+#change{left:6%;bottom:61%}
+#touch.mirror #pad{left:auto;right:6%}
+#touch.mirror #blastLeft{bottom:26%}
+#touch.mirror #blast{bottom:46%}
+#touch.mirror #dash{left:auto;right:20%}
+#touch.mirror #duck{left:auto;right:22%}
+#touch.mirror #change{left:auto;right:6%}
+#touch.mirror #scope{right:auto;left:19%}
+#touch.mirror #use{right:auto;left:7%}
+#touch.mirror #reload{right:auto;left:19%}
+#legend em{font-style:normal;color:#73ecff}
+#panel .difficulty{height:42px;background:#112c39;color:#9bf3e7;font-size:13px;letter-spacing:.05em}
+#panel .difficulty span{font-size:14px}
+@media(max-height:560px){
+ #touch #change{left:20%;bottom:64%}
+ #touch.mirror #change{left:auto;right:20%}
+ #touch #dash{bottom:47%}
+ #touch #duck{bottom:30%}
+ #touch #blastLeft{bottom:45%}
+ #touch.mirror #blastLeft{bottom:26%}
+}
+@media(orientation:portrait){
+ #touch #dash,#touch #change{left:25%}
+ #touch #change{bottom:58%}
+ #touch.mirror #dash,#touch.mirror #change{right:25%;left:auto}
+ #touch #duck{left:29%}
+ #touch.mirror #duck{right:29%;left:auto}
+ #touch #scope,#touch #reload{right:25%}
+ #touch.mirror #scope,#touch.mirror #reload{left:25%;right:auto}
+}
