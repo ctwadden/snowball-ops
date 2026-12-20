@@ -66,3 +66,22 @@ aside{right:2%;top:3%}
 @media(max-aspect-ratio:1/1){#home{background-position:66% center}#home section{top:auto;transform:none;bottom:6%;font-size:1.62vw}#home:before{content:"";position:absolute;inset:0;background:linear-gradient(transparent 20%,#041322f0 79%)}nav{width:78vw}#stats,#load{min-width:115px}#hud #ammo,#hud #order{font-size:10px}#score{top:15%;gap:10px}#hint{bottom:17%}#legend{width:90%}}
 @media(max-height:560px){header{top:3%}header>*{height:32px}#home section{top:56%}nav{margin-top:2em;gap:6px}nav button{height:40px}#stats,#load{bottom:1%;min-width:122px}#hint{bottom:10%}#hud #plot{width:92px}#hud #touch button{min-width:39px;min-height:39px}#panel{max-height:96%;gap:7px}#zone{font-size:8px}#touch #change{bottom:52%;left:23%}#panel button{height:41px}#hud #order{height:26px}}
 
+
+#perks{display:flex;position:absolute;bottom:3.7%;left:50%;gap:6px;transform:translateX(-50%)}
+#hud #perks button{height:42px;background:#09131ede;border:1px solid #a1b9ce8a;color:white;font-size:11px}
+#hud #perks button.live{border-color:var(--cool);color:var(--cool)}
+#hud #perks #call{background:#ffb43c;color:#151a22}
+#world.thermal{filter:contrast(1.27) brightness(.82) saturate(1.95)}
+#hud.thermal:before{content:"";position:absolute;inset:0;box-shadow:inset 0 0 18vmin #00e7ff6e;border:3px solid #01defbb0}
+#hunt{position:absolute;left:50%;top:11%;transform:translateX(-50%);padding:6px 11px;border-left:3px solid #ffc24b;background:var(--panel);font:bold 12px Arial;letter-spacing:.05em;text-transform:uppercase}
+#hud #plot.wide{top:48%;width:min(36vh,53vw);box-shadow:0 0 0 150vmax #07121fb3}
+#hud #legend{top:91%;max-width:97%;font-size:10px}
+#hint{bottom:16%;max-width:55%}
+#hud #touch #blast{width:12vmin;height:12vmin;background:#cf5a24b3}
+#hud #touch #use{font-size:10px;width:9vmin;height:9vmin}
+#panel .perk{margin:0;padding:12px;background:#0c1b28;border-left:2px solid var(--orange);font-size:14px}
+#panel .perk b{display:block;text-transform:uppercase;font-size:12px;letter-spacing:.15em;margin-bottom:4px}
+@media(max-width:820px){#hud #perks button{font-size:10px;padding:0 7px}#condition{max-width:20vw}#hunt{top:14%}#hint{max-width:42%;font-size:11px}}
+@media(orientation:portrait){#perks{bottom:19%}#hint{bottom:40%;max-width:80%}#hunt{top:22%}#hud #plot.wide{width:min(34vh,68vw)}#hud #legend{top:89%}}
+@media(max-height:530px){#hunt{top:19%}#hint{bottom:18%}#hud #perks button{height:34px}}
+
