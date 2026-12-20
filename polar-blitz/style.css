@@ -90,3 +90,18 @@ input{font:14px N;-webkit-user-select:text;user-select:text;padding:12px;width:1
 #order:hover:not(:disabled),#order:active:not(:disabled){transform:translateX(-50%)}
 .fox{background-position:86% 4%;background-size:480% auto}
 @media(min-aspect-ratio:2/1){#home{background-position:50% 32%}}
+#plot{position:absolute;left:max(2.4vw,env(safe-area-inset-left));top:max(2.5vh,env(safe-area-inset-top));width:clamp(99px,18.5vmin,174px);padding:0;display:block}
+#plot #radar{position:static;width:100%;border-radius:14%;display:block;background:#082655;box-shadow:0 3px 10px #03133b40}
+#plot span,#stance{font:12px N;display:block;letter-spacing:.07em;background:#062757ee;border-radius:8px;padding:3px 10px;color:white}
+#plot span{width:fit-content;margin:-4px auto 0;position:relative}
+#stance{position:absolute;left:2.4vw;bottom:calc(4vh + 3.7em);color:#80f9eb}
+#controls #duck{right:calc(6% + 3.7em);bottom:calc(14% + 3em)}
+#controls #duck[aria-pressed=true]{background:#009b95;border-color:#91fff9}
+#card .scout{margin:6px auto 0;font-size:1em;color:#b5f2ff;border-radius:14px;border:2px solid #67b3e7;padding:7px 17px;background:#052c61}
+#card:has(.brief){width:min(96vw,820px);padding:20px}
+.mapgrid{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(210px,1fr);align-items:center;gap:18px;text-align:left}
+.mapgrid h3{color:#ffde60;margin:0}
+#plan{width:100%;height:auto;border-radius:14px;border:2px solid #75c6e4;position:static;max-height:68vh;object-fit:contain;background:#082655}
+.key{line-height:1.55;font-size:.9em}.key b{display:inline-block;width:50px;color:#68ecff}.key b:nth-of-type(2),.key b:last-of-type{color:#ffdf5d}.key b:nth-of-type(4){color:#ff94b0}.key b:nth-of-type(3){color:white}
+@media(orientation:portrait){.mapgrid{display:block}#plan{max-height:45vh}.key{columns:2}.mapgrid h3{margin-top:6px}#plot{width:19vw}#stance{bottom:11vh}}
+@media(max-height:510px){#plot{width:76px}.key{columns:2;font-size:.8em}.key b{width:auto;margin-right:4px}.mapgrid{grid-template-columns:1fr 1fr}#card:has(.brief){padding:10px}}
