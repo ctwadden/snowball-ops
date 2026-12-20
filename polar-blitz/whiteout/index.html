@@ -2,7 +2,7 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#111b24"><meta name="referrer" content="no-referrer">
-<title>Whiteout • Polar Blitz</title><link rel="preload" as="image" href="cover.webp"><link rel="stylesheet" href="ops.css?v=6">
+<title>Whiteout • Polar Blitz</title><link rel="preload" as="image" href="cover.webp"><link rel="stylesheet" href="ops.css?v=7">
 </head><body>
 <canvas id="world"></canvas>
 <main id="home">
@@ -18,11 +18,12 @@
 </nav></section>
 </main>
 <div id="hud" hidden>
+<div id="whiteout"><strong>Whiteout</strong></div>
 <div id="scopeMask" hidden></div><div id="blood"></div>
 <button id="plot" aria-label="Tactical map"><canvas id="radar" width="560" height="560"></canvas><small id="zone"></small></button>
 <div id="score"><strong id="us">0</strong><small>FIRST TO 7<span id="run"></span></small><strong id="them">0</strong></div>
 <aside><button id="mic">Mic off</button><button id="menu" aria-label="Menu">Ⅱ</button></aside>
-<div id="cross"></div><div id="marker"></div><div id="count"></div><div id="hint"></div>
+<div id="cross"></div><div id="marker"></div><div id="damage"></div><div id="bearing"></div><div id="count"></div><div id="hint"></div>
 <div id="stats"><div id="condition"></div><strong id="hp"></strong><div id="line"><div></div></div><small id="ride"></small></div>
 <div id="perks"><button id="skill">Skill</button><button id="infra">IR</button><button id="call" hidden>Whistle</button></div><div id="support"><button id="launch" hidden>Launcher</button><button id="blizzard" hidden>Blizzard</button></div>
 <div id="alerts"><div id="hunt" hidden></div><div id="warning" hidden></div></div>
@@ -44,5 +45,5 @@
 <button id="netAction" class="hot"></button>
 <button id="netLeave" class="flat">Leave room</button>
 </section></div>
-<audio id="voice" playsinline autoplay></audio><script src="../peer.js"></script><script src="whiteout.js?v=6"></script>
+<audio id="voice" playsinline autoplay></audio><script src="../peer.js"></script><script src="whiteout.js?v=7"></script>
 </body></html>

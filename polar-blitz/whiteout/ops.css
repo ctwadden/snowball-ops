@@ -139,3 +139,19 @@ aside{right:2%;top:3%}
 #network small{color:var(--orange)}
 #network h3,#network p{margin:0}
 #network button{height:46px}
+/* Combat feedback */
+#marker{background:linear-gradient(currentColor,currentColor) center/3px 100% no-repeat,linear-gradient(currentColor,currentColor) center/100% 3px no-repeat;mask-image:radial-gradient(circle,transparent 6px,#000 7px);transform-origin:0 0}
+#damage{position:absolute;top:calc(50% - 31px);left:calc(50% + 23px);font:900 16px Arial;text-transform:uppercase;letter-spacing:.06em;text-shadow:0 1px 4px #101823,0 0 6px #101823}
+#bearing{position:absolute;left:50%;top:50%;width:30vmin;height:30vmin;border:clamp(5px,1vmin,10px) solid transparent;border-top-color:#ff522d;clip-path:polygon(21% 0,79% 0,50% 51%);border-radius:50%;filter:drop-shadow(0 1px 4px #351409);opacity:0}
+#scopeMask:before,#scopeMask:after{content:"";position:absolute;top:50%;left:50%;width:76vmin;height:1.2vmin;transform:translate(-50%,-50%);background:repeating-linear-gradient(90deg,#15191f 0 2px,transparent 2px 4vmin) center/4vmin 100%;mask-image:linear-gradient(to right,black 42%,transparent 46% 54%,black 58%)}
+#scopeMask:after{transform:translate(-50%,-50%) rotate(90deg)}
+#whiteout{display:none;position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 60% 39%,#fff 0%,#deedf8 52%,#a8bfd3)}
+#hud.blinded #whiteout{display:grid;place-items:center}
+#whiteout strong{color:#415e75;letter-spacing:.38em;font:900 clamp(22px,5vmin,58px) Arial;text-transform:uppercase;text-shadow:0 0 20px white;z-index:1}
+#whiteout:before,#whiteout:after{content:"";position:absolute;inset:-32%;background:radial-gradient(ellipse 25px 1.6px at 43% 32%,#fff 8%,transparent) 0 0/185px 83px,radial-gradient(ellipse 14px 1px at 71% 65%,white 15%,transparent) 0 0/143px 51px,url(snow.webp) 0 0/560px 420px;opacity:.39;transform:rotate(-11deg);animation:squall 1.15s linear infinite}
+#whiteout:after{transform:rotate(-15deg) scale(1.32);animation-duration:.68s;opacity:.28;mix-blend-mode:screen}
+@keyframes squall{to{background-position:1110px 0,715px 0,560px 0}}
+#hud.blinded :is(#plot,#legend,#scopeMask,#blood,#cross,#marker,#bearing,#hunt,#hint,#damage,#infra,#launch){visibility:hidden!important}
+#hud.blinded #warning{background:#1c374e;border-color:#8cecff}
+#hud.blinded~#notice{visibility:hidden}
+@media(prefers-reduced-motion:reduce){#whiteout:before,#whiteout:after{animation:none}}
