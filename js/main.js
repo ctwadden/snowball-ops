@@ -6,6 +6,7 @@ import { HostNet, ClientNet } from './net.js';
 import { HostGame } from './host.js';
 import { Voice } from './voice.js';
 import { Game } from './game.js';
+import { TouchControls, looksLikeTablet } from './touch.js';
 import { initAudio, setVolume, volume } from './sfx.js';
 import { C, esc, TEAMS } from './shared.js';
 
@@ -74,6 +75,21 @@ $('btn-face-done').onclick = () => {
   if ($('remember').checked) saveFace(user.email, face); else forgetFace(user.email);
   toPlay();
 };
+// ---------- laptop or iPad ----------
+let touchUi = null;
+function device() { return localStorage.getItem('snowops.device') || (looksLikeTablet() ? 'ipad' : 'laptop'); }
+function setDevice(d) {
+  localStorage.setItem('snowops.device', d);
+  for (const el of document.querySelectorAll('input[name="device"], input[name="device-live"]')) el.checked = el.value === d;
+  document.body.classList.toggle('touch-pick', d === 'ipad');
+  $('btn-resume').textContent = d === 'ipad' ? 'Tap to play' : 'Click to play';
+  $('sens-label').firstChild.textContent = d === 'ipad' ? 'Look speed ' : 'Mouse sensitivity ';
+  if (game && touchUi) { if (d !== 'ipad') game.unlock(); touchUi.setOn(d === 'ipad'); }
+}
+for (const el of document.querySelectorAll('input[name="device"], input[name="device-live"]')) el.onchange = (e) => setDevice(e.target.value);
+if (Q.get('device')) localStorage.setItem('snowops.device', Q.get('device') === 'ipad' ? 'ipad' : 'laptop');
+setDevice(device());
+
 function toPlay() {
   show('screen-play');
   $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) ? 'low' : 'high');
@@ -94,6 +110,7 @@ function startGame(isHost, send) {
   $('menus').classList.add('hidden'); $('hud').classList.remove('hidden');
   let queue = Promise.resolve();
   game = new Game({ container: $('world'), send, me: { name: user.name, verified: user.verified, face: face || defaultFace(user.name.length) }, isHost, quality, onEvent });
+  touchUi = new TouchControls(game, { onMenu: () => renderMenu() }); touchUi.setOn(device() === 'ipad');
   window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; } };
   return (msg) => { queue = queue.then(() => game.onMessage(msg)).catch((e) => console.error(e)); };
 }
@@ -144,6 +161,7 @@ function afterJoin(isHost) {
 }
 
 function leave(reason) {
+  try { touchUi?.destroy(); } catch {} touchUi = null;
   try { game?.destroy(); } catch {}
   try { host?.destroy(); } catch {}
   try { net?.close(); } catch {}
@@ -154,7 +172,11 @@ function leave(reason) {
 }
 
 // ---------- in-game menu ----------
-$('btn-resume').onclick = () => { initAudio(); game?.lock(); };
+$('btn-resume').onclick = () => {
+  initAudio(); game?.lock();
+  // On an iPad, go full screen if Safari allows it (hides the address bar).
+  if (game?.touch && !document.fullscreenElement) { const r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen)?.call(r)?.catch?.(() => {}); }
+};
 $('btn-start').onclick = () => host?.handle('HOST', { t: 'start' });
 $('btn-bot-add').onclick = () => host?.handle('HOST', { t: 'bot+' });
 $('btn-bot-rem').onclick = () => host?.handle('HOST', { t: 'bot-' });
@@ -178,7 +200,7 @@ $('btn-mic').onclick = async () => {
   if (!game?.voice) { $('mic-state').textContent = 'Voice is not available in this browser.'; return; }
   game.voice.resume();
   const ok = await game.voice.enableMic(); game._vSync = 0;
-  $('mic-state').textContent = ok ? 'Mic on. Hold V to talk.' : 'Microphone blocked. Click the mic icon in the address bar to allow it.';
+  $('mic-state').textContent = ok ? (game.touch ? 'Mic on. Hold 🎙 TALK to talk.' : 'Mic on. Hold V to talk.') : 'Microphone blocked. Click the mic icon in the address bar to allow it.';
 };
 $('chat-input').addEventListener('keydown', (e) => {
   e.stopPropagation();
@@ -228,7 +250,7 @@ function onEvent(kind, data) {
       $('sb-actions').innerHTML = host ? '<button class="btn" id="btn-again">Play again</button>' : '<p class="small">Waiting for the host to start another round…</p>';
       const again = $('btn-again'); if (again) again.onclick = () => host.handle('HOST', { t: 'start' });
       game.renderScoreboard(); $('scoreboard').classList.add('show');
-      if (document.pointerLockElement) document.exitPointerLock();
+      game.unlock();
     } else if (data.phase === 'play') {
       game._xpSaved = false;
       $('scoreboard').classList.remove('show'); $('sb-title').textContent = 'Scoreboard'; $('sb-actions').innerHTML = '';

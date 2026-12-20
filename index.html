@@ -2,7 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Snowball Ops — Staff Snowball Showdown</title>
 <meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
 <link rel="icon" href="assets/snowball_icon.png">
@@ -77,6 +78,10 @@
         <p class="small">Ask the host for the code.</p>
       </div>
     </div>
+    <div class="device-pick"><span>Playing on</span>
+      <label><input type="radio" name="device" value="laptop"><b>💻 Laptop</b><small>keyboard + mouse</small></label>
+      <label><input type="radio" name="device" value="ipad"><b>📱 iPad</b><small>touch controls</small></label>
+    </div>
     <label class="row">Graphics
       <select id="quality"><option value="high">High (laptops/desktops)</option><option value="low">Fast (Chromebooks/older laptops)</option></select>
     </label>
@@ -111,7 +116,7 @@
   <div id="dock" class="hidden"></div>
   <div id="tip" class="hidden"></div>
   <div id="str-badge"></div>
-  <div id="lift" class="hidden"><h5>💪 WEIGHT YARD</h5><div class="track"><i id="lift-zone"></i><b id="lift-mark"></b></div><p id="lift-txt"></p><small>Tap <kbd>Space</kbd> or click when the marker is in the <span class="g">green</span> · <kbd>W A S D</kbd> or <kbd>E</kbd> to leave</small></div>
+  <div id="lift" class="hidden"><h5>💪 WEIGHT YARD</h5><div class="track"><i id="lift-zone"></i><b id="lift-mark"></b></div><p id="lift-txt"></p><small class="kb-only">Tap <kbd>Space</kbd> or click when the marker is in the <span class="g">green</span> · <kbd>W A S D</kbd> or <kbd>E</kbd> to leave</small><small class="touch-only">Tap <b>💪 REP</b> when the marker is in the <span class="g">green</span> · move the stick or tap <b>✋</b> to leave</small></div>
   <div id="toast"></div>
   <div id="flag-banner" class="hidden"></div>
   <div id="chill"></div>
@@ -135,12 +140,14 @@
     <ul id="plist"></ul>
     <details>
       <summary>Settings &amp; controls</summary>
-      <label class="row">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <div class="row">Controls <span class="seg"><label><input type="radio" name="device-live" value="laptop"> 💻 Laptop</label><label><input type="radio" name="device-live" value="ipad"> 📱 iPad</label></span></div>
+      <label class="row" id="sens-label">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
       <label class="row">Hear voice chat <input id="voice-on" type="checkbox" checked></label>
       <label class="row">Aim helper (throw path + bullseye) <input id="aim-help" type="checkbox" checked></label>
       <div class="row"><button id="btn-mic" class="btn alt">🎙 Turn on my mic</button> <span id="mic-state" class="small">Then hold V to talk.</span></div>
-      <p class="small keys"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a ⛄ snowman shield (3 snowballs; the key bar at the bottom shows when you can) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper / ride as its gunner / lift weights · <b>B</b> (pilot) call a bot gunner · <b>Right-click</b> (pilot) snow rockets · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
+      <p class="small keys touch-only"><b>iPad:</b> left thumb anywhere on the left side = move stick (push all the way up to sprint) · drag on the right side to look · hold <b>❄ THROW</b> to charge, let go to throw (you can steer while holding it) · <b>🎯</b> zoom / snow down a jacket / chopper rockets · <b>⤒ ⤓</b> jump and crouch (up and down in the chopper) · <b>✋ USE</b> lights up near a snow gun, tank, chopper or weights · <b>⛄ 🫳 💣</b> snowman, scoop, grenade · <b>☰</b> this menu · <b>🏆</b> scores · <b>💬</b> callouts · <b>⌨</b> chat. A keyboard case works too.</p>
+      <p class="small keys kb-only"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a ⛄ snowman shield (3 snowballs; the key bar at the bottom shows when you can) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper / ride as its gunner / lift weights · <b>B</b> (pilot) call a bot gunner · <b>Right-click</b> (pilot) snow rockets · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
     </details>
     <button id="btn-leave" class="link danger">Leave game</button>
   </div>
@@ -151,6 +158,7 @@
   <ol>
     <li>One teacher clicks <b>Host a game</b> and reads out the 4-letter code.</li>
     <li>Everyone else clicks <b>Join</b> and types the code (up to 12 players).</li>
+    <li><b>On an iPad?</b> Pick <b>📱 iPad</b> under <i>Playing on</i>. Left thumb moves, drag on the right to look, hold <b>❄ THROW</b> and let go to throw. iPads and laptops can play together.</li>
     <li>The host picks a mode and clicks <b>Start round</b>.</li>
     <li><b>Body heat:</b> snowballs cool you down (headshots more). At zero you freeze solid in an ice block: no moving or throwing until you warm up. Snowballs that hit you while you're frozen keep you frozen longer.</li>
     <li><b>Snow down the jacket:</b> get right next to an enemy and press <b>F</b> (or right-click) to freeze them instantly. Then everyone can pile on.</li>

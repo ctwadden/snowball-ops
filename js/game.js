@@ -50,7 +50,7 @@ export class Game {
     this.pos = new THREE.Vector3(0, 0, 0); this.vel = new THREE.Vector3(); this.yaw = 0; this.pitch = 0;
     this.alive = true; this.crouch = false; this.onGround = true;
     this.ammo = C.AMMO_MAX; this.charge = 0; this.charging = false; this.lastThrow = 0; this.refillAcc = 0;
-    this.keys = {}; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
+    this.keys = {}; this.stick = { x: 0, y: 0 }; this.touch = false; this.tx = (t) => t; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
     this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.snipe = 0; this.zoomHeld = false; this.snowmen = new Map(); this.jacketT = 0;
     this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.heliGun = false; this.heliGunner = null; this.lastRocket = 0; this.rocketHeld = false; this.aimPt = null; this.str = 0; this.reps = 0; this.lifting = -1; this.liftPh = 0; this.liftZone = 0.5; this.liftLock = 0; this.curlT = 0; this.liftAlt = false; this.lastQTip = 0; this.aimHelp = localStorage.getItem('snowops.aimhelp') !== '0'; this.hl = null; this.debris = []; this.aimingBomb = false; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = 0; this.enemyDroneUntil = 0; this.strikeFx = []; this.hz = null; this.typing = false; this.qcOpen = false; this.pings = []; this.mutedIds = new Set(); this.voice = null; this.peerIdOf = (id) => id; this.medals = 0; this.roundXp = 0; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
     this.noRender = Q.has('norender');
@@ -381,7 +381,7 @@ export class Game {
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       if (this.lifting >= 0 && e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.liftRep(); return; }
       if (this.lifting >= 0 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stopLift();
-      if (e.code === 'KeyB' && !e.repeat && this.inHeli && !this.heliGun) { if (this.heliGunner) this.toast('You already have a gunner.'); else this.send({ t: 'gunner' }); }
+      if (e.code === 'KeyB' && !e.repeat) this.callGunner();
       if (this.qcOpen && /^Digit[1-8]$/.test(e.code)) { e.preventDefault(); this.sendCallout(+e.code.slice(5) - 1); return; }
       if ((e.code === 'Enter' || e.code === 'KeyT') && !e.repeat && this.myId) { e.preventDefault(); this.openChat(e.code === 'KeyT'); return; }
       if (e.code === 'KeyZ' && !e.repeat) { this.qcOpen = !this.qcOpen; $('qc').classList.toggle('hidden', !this.qcOpen); return; }
@@ -395,10 +395,10 @@ export class Game {
       if (e.code === 'Digit4' && !e.repeat) this.callIn('drone');
       if (e.code === 'Digit5' && !e.repeat) this.callIn('strike');
       if (e.code === 'KeyE' && !e.repeat) this.useKey();
-      if (e.code === 'KeyG' && !e.repeat) { if (this.bombs > 0 && this.alive && !this.inTank && !this.inHeli && this.mount < 0) this.aimingBomb = true; else if (this.bombs < 1) { play('empty'); this.toast('No snow grenades. Grab some at a red beam.'); } }
-      if (e.code === 'KeyX' && !e.repeat && this.blast > 0) { this.weapon = this.weapon === 'blaster' ? 'balls' : 'blaster'; this.stopBlast(); this.updateHud(); }
+      if (e.code === 'KeyG' && !e.repeat) this.pressGrenade();
+      if (e.code === 'KeyX' && !e.repeat) this.swapWeapon();
     };
-    this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyV') this.pushToTalk(false); if (e.code === 'KeyG' && this.aimingBomb) { this.aimingBomb = false; this.throwBomb(); } if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
+    this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyV') this.pushToTalk(false); if (e.code === 'KeyG') this.releaseGrenade(); if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
     this._mm = (e) => {
       if (!this.locked) return;
       const z = this.zoom ? 0.28 : 1;
@@ -408,6 +408,7 @@ export class Game {
       this.swayY = Math.max(-3, Math.min(3, (this.swayY || 0) + e.movementY * 0.02));
     };
     this._plc = () => {
+      if (this.touch) return;
       this.locked = document.pointerLockElement === el;
       this.onEvent('lock', this.locked);
       if (!this.locked) { this.charging = false; this.zoomHeld = false; this.mouseDown = false; this.stopBlast(); }
@@ -415,23 +416,59 @@ export class Game {
     window.addEventListener('keydown', this._kd); window.addEventListener('keyup', this._ku);
     document.addEventListener('mousemove', this._mm); document.addEventListener('pointerlockchange', this._plc);
     el.addEventListener('mousedown', (e) => {
+      if (this.touch) return;
       initAudio();
       if (!this.locked) { this.lock(); return; }
-      if (this.lifting >= 0) { if (e.button === 0) this.liftRep(); return; }
-      if (e.button === 2 && this.inHeli && !this.heliGun) { this.rocketHeld = true; return; }
-      if (e.button === 0) {
-        this.mouseDown = true;
-        if (this.inTank || this.inHeli || this.mount >= 0) return;
-        if (this.zoom) this.fireSnipe();
-        else if (this.blast > 0 && this.weapon === 'blaster') this.startBlast();
-        else this.startCharge();
-      }
-      if (e.button === 2) { if (this.snipe > 0) this.zoomHeld = true; else this.meleeAttack(); }
+      if (e.button === 0) this.pressFire(); else if (e.button === 2) this.pressAlt();
     });
     el.addEventListener('contextmenu', (e) => e.preventDefault());
-    window.addEventListener('mouseup', (e) => { if (e.button === 0) { this.mouseDown = false; this.stopBlast(); if (this.charging) this.release(); } if (e.button === 2) { this.zoomHeld = false; this.rocketHeld = false; } });
+    window.addEventListener('mouseup', (e) => { if (this.touch) return; if (e.button === 0) this.releaseFire(); if (e.button === 2) this.releaseAlt(); });
   }
-  lock() { const p = this.renderer.domElement.requestPointerLock?.(); if (p && p.catch) p.catch(() => {}); }
+  // Shared by the mouse and the iPad buttons.
+  pressFire() {
+    if (this.lifting >= 0) { this.liftRep(); return; }
+    this.mouseDown = true;
+    if (this.inTank || this.inHeli || this.mount >= 0) return;
+    if (this.zoom) this.fireSnipe();
+    else if (this.blast > 0 && this.weapon === 'blaster') this.startBlast();
+    else this.startCharge();
+  }
+  releaseFire() { this.mouseDown = false; this.stopBlast(); if (this.charging) this.release(); }
+  pressAlt() {
+    if (this.lifting >= 0) return;
+    if (this.inHeli && !this.heliGun) { this.rocketHeld = true; return; }
+    if (this.snipe > 0) this.zoomHeld = true; else this.meleeAttack();
+  }
+  releaseAlt() { this.zoomHeld = false; this.rocketHeld = false; }
+  pressGrenade() { if (this.bombs > 0 && this.alive && !this.inTank && !this.inHeli && this.mount < 0) this.aimingBomb = true; else if (this.bombs < 1) { play('empty'); this.toast('No snow grenades. Grab some at a red beam.'); } }
+  releaseGrenade() { if (this.aimingBomb) { this.aimingBomb = false; this.throwBomb(); } }
+  callGunner() { if (!(this.inHeli && !this.heliGun)) return; if (this.heliGunner) this.toast('You already have a gunner.'); else this.send({ t: 'gunner' }); }
+  swapWeapon() { if (this.blast > 0) { this.weapon = this.weapon === 'blaster' ? 'balls' : 'blaster'; this.stopBlast(); this.updateHud(); } }
+  // Movement from the keyboard plus the on-screen stick (iPad).
+  moveAxes() {
+    const K = this.keys, m = this.stick || { x: 0, y: 0 };
+    const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0) + m.y, s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0) + m.x;
+    return { f: Math.max(-1, Math.min(1, f)), s: Math.max(-1, Math.min(1, s)) };
+  }
+  // Touch players have no pointer lock: "locked" just means the menu is closed.
+  setTouch(on) { this.touch = !!on; this.tx = on ? (this.touchText || ((t) => t)) : (t) => t; if (!on && this.locked && !document.pointerLockElement) this.unlock(); }
+  lock() {
+    if (this.touch) { if (!this.locked) { this.locked = true; this.onEvent('lock', true); } return; }
+    const p = this.renderer.domElement.requestPointerLock?.(); if (p && p.catch) p.catch(() => {});
+  }
+  unlock() {
+    if (document.pointerLockElement) document.exitPointerLock();
+    if (this.locked) { this.locked = false; this.onEvent('lock', false); }
+    this.charging = false; this.zoomHeld = false; this.mouseDown = false; this.rocketHeld = false; this.stopBlast(); if (this.stick) { this.stick.x = this.stick.y = 0; }
+  }
+  // Look around by a drag of dx, dy pixels (the iPad's right thumb).
+  lookBy(dx, dy) {
+    const z = this.zoom ? 0.28 : 1;
+    this.yaw -= dx * 0.0042 * this.sens * z;
+    this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * 0.0042 * this.sens * z));
+    this.swayX = Math.max(-3, Math.min(3, (this.swayX || 0) + dx * 0.02));
+    this.swayY = Math.max(-3, Math.min(3, (this.swayY || 0) + dy * 0.02));
+  }
 
   startCharge() {
     if (!this.alive || this.phase === 'end') return;
@@ -915,7 +952,7 @@ export class Game {
     this.lastQTip = now; this.toast('💡 Under fire? Press Q to build a snowman shield right in front of you.');
     const d = $('dock')?.querySelector('[data-k="Q"]'); if (d) { d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); }
   }
-  toast(text) { const t = $('toast'); t.textContent = text; t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
+  toast(text) { const t = $('toast'); t.textContent = this.tx(text); t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
   flashAmmo() { const a = $('ammo'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }
 
   eyePos() { return new THREE.Vector3(this.pos.x, this.pos.y + (this.crouch ? C.EYE_CROUCH : C.EYE), this.pos.z); }
@@ -1400,7 +1437,7 @@ export class Game {
     if (this.rewards.drone) items.push(`🛸 SNOW DRONE ×${this.rewards.drone} <small>press 4: enemies show on radar</small>`);
     if (this.rewards.strike) items.push(`❄ BLIZZARD STRIKE ×${this.rewards.strike} <small>aim at the ground, press 5</small>`);
     if (this.toastyUntil > nowS) items.push(`☕ TOASTY ${Math.ceil(this.toastyUntil - nowS)}s <small>hits do half</small>`);
-    if (items.length) { ph.innerHTML = items.map((x) => `<div>${x}</div>`).join(''); ph.classList.remove('hidden'); } else ph.classList.add('hidden');
+    if (items.length) { ph.innerHTML = this.tx(items.map((x) => `<div>${x}</div>`).join('')); ph.classList.remove('hidden'); } else ph.classList.add('hidden');
     document.body.classList.toggle('toasty', this.toastyUntil > nowS);
     // "Press E" prompt next to a snow gun or the tank.
     let use = '';
@@ -1413,7 +1450,7 @@ export class Game {
       }
       if (!use && this.lifting < 0 && nearGym(this.pos.x, this.pos.z) >= 0) use = this.str >= C.STR_MAX ? '💪 You’re at max strength!' : 'Press <b>E</b> to lift weights 💪 <small>(stronger arm = faster, farther throws)</small>';
     }
-    const uh = $('use-hint'); uh.innerHTML = use; uh.classList.toggle('hidden', !use);
+    const uh = $('use-hint'); uh.innerHTML = this.tx(use); this.useReady = !!use && /<b>E<\/b>/.test(use); uh.classList.toggle('hidden', !use);
     // Strength badge.
     const sb = $('str-badge'); if (sb) { sb.innerHTML = this.str > 0 ? `💪 <b>${this.str}</b><small>throws +${Math.round((strMul(this.str) - 1) * 100)}%</small>` : ''; sb.classList.toggle('max', this.str >= C.STR_MAX); }
     // Key bar: what each key does right now, greyed out when you can't.
@@ -1444,10 +1481,10 @@ export class Game {
       const TIPS = ['Press <b>Q</b> to build a ⛄ snowman shield (3 snowballs). It blocks 4 hits.', 'Hold left-click longer to throw harder. The dotted line shows where it lands.', 'Find a 💪 <b>Weight Yard</b> (orange on the radar). Press <b>E</b>, then tap <b>Space</b> in the green to get a stronger arm.', 'Two can ride the 🚁 chopper: one flies, the other presses <b>E</b> to be the gunner.', 'Out of snowballs? Hold <b>R</b> to scoop, or stand in a blue ring.', 'Hold <b>V</b> to talk, <b>Z</b> for quick callouts, <b>Tab</b> for scores.'];
       const show = played < 240 && this.phase === 'play' && this.alive && !this.inHeli && !this.inTank && this.mount < 0 && this.lifting < 0;
       tipEl.classList.toggle('hidden', !show);
-      if (show) { const i = Math.floor(performance.now() / 9000) % TIPS.length; if (tipEl.dataset.i !== String(i)) { tipEl.dataset.i = i; tipEl.innerHTML = '💡 ' + TIPS[i]; } }
+      if (show) { const i = Math.floor(performance.now() / 9000) % TIPS.length; if (tipEl.dataset.i !== String(i) + this.touch) { tipEl.dataset.i = String(i) + this.touch; tipEl.innerHTML = '💡 ' + this.tx(TIPS[i]); } }
     }
     const hint = $('pile-hint');
-    if (this.alive && this.ammo < 1 && !this.scooping) { hint.textContent = 'Out of snowballs! Hold R to scoop, or stand in a blue ring'; hint.classList.remove('hidden'); }
+    if (this.alive && this.ammo < 1 && !this.scooping) { hint.textContent = this.tx('Out of snowballs! Hold R to scoop, or stand in a blue ring'); hint.classList.remove('hidden'); }
     else if (this.alive && this.refillAcc > 0 && this.ammo < C.AMMO_MAX) { hint.textContent = 'Refilling snowballs…'; hint.classList.remove('hidden'); }
     else if (this.scooping) { hint.textContent = 'Scooping snow…'; hint.classList.remove('hidden'); }
     else hint.classList.add('hidden');
@@ -1457,6 +1494,7 @@ export class Game {
     const wb = $('warmth'); wb.style.setProperty('--w', w / 100); wb.classList.toggle('cold', w < 45); wb.classList.toggle('frozen', !this.alive);
     $('warmth-n').textContent = this.alive ? `${Math.round(w)}%` : 'FROZEN';
     if ($('scoreboard').classList.contains('show')) this.renderScoreboard();
+    this.onHud?.();
   }
   renderScoreboard() {
     const rows = this.rows();
@@ -1576,7 +1614,7 @@ export class Game {
     // Snow-down-the-jacket prompt.
     const mt = this.meleeTarget();
     const mh = $('melee-hint');
-    if (mt) { mh.innerHTML = `<b>F</b> / right-click: snow down ${esc(mt.info.name)}’s jacket!`; mh.classList.remove('hidden'); } else mh.classList.add('hidden');
+    if (mt) { mh.innerHTML = this.touch ? `Tap 🧤 to put snow down ${esc(mt.info.name)}’s jacket!` : `<b>F</b> / right-click: snow down ${esc(mt.info.name)}’s jacket!`; mh.classList.remove('hidden'); } else mh.classList.add('hidden');
     // HUD timer ticks.
     this._hudAcc = (this._hudAcc || 0) + dt;
     if (this._hudAcc > 0.25) { this._hudAcc = 0; this.updateHud(); this.onEvent('tick'); }
@@ -1658,7 +1696,7 @@ export class Game {
   // Driving the snow tank: third-person view behind the turret.
   updateTank(dt, now) {
     const K = this.keys, T = this.myTank;
-    const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+    const { f, s } = this.moveAxes();
     T.ry -= s * C.TANK_TURN * dt * (f < 0 ? -1 : 1);
     T.v += (f * C.TANK_SPEED - T.v) * Math.min(1, dt * 2.2);
     const pos = { x: T.x - Math.sin(T.ry) * T.v * dt, y: 0, z: T.z - Math.cos(T.ry) * T.v * dt };
@@ -1679,7 +1717,7 @@ export class Game {
   // Flying the snow chopper: third-person chase view; it turns with the mouse.
   updateHeli(dt, now) {
     const K = this.keys, H = this.myHeli;
-    const f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0), s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+    const { f, s } = this.moveAxes();
     const u = (K.Space ? 1 : 0) - (K.KeyC || K.ControlLeft ? 1 : 0);
     H.ry = this.yaw;
     const fx = -Math.sin(H.ry), fz = -Math.cos(H.ry), rx = Math.cos(H.ry), rz = -Math.sin(H.ry);
@@ -1773,13 +1811,12 @@ export class Game {
     this.zoom = !!(this.zoomHeld && this.snipe > 0 && this.alive);
     this.scooping = !!(this.alive && K.KeyR && this.onGround && this.ammo < C.AMMO_MAX && !this.charging && !this.zoom);
     if (this.alive) {
-      let f = (K.KeyW || K.ArrowUp ? 1 : 0) - (K.KeyS || K.ArrowDown ? 1 : 0);
-      let s = (K.KeyD || K.ArrowRight ? 1 : 0) - (K.KeyA || K.ArrowLeft ? 1 : 0);
+      let { f, s } = this.moveAxes();
       if (this.scooping || this.lifting >= 0) { f = 0; s = 0; }
       const sprint = (K.ShiftLeft || K.ShiftRight) && f > 0 && !this.crouch && !this.charging && !this.zoom;
       const speed = this.crouch ? C.CROUCH : sprint ? C.SPRINT : C.WALK * (this.charging ? 0.75 : this.zoom ? 0.45 : 1);
       const fx = -Math.sin(this.yaw), fz = -Math.cos(this.yaw), rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
-      let wx = fx * f + rx * s, wz = fz * f + rz * s; const l = Math.hypot(wx, wz); if (l > 0) { wx /= l; wz /= l; }
+      let wx = fx * f + rx * s, wz = fz * f + rz * s; const l = Math.hypot(wx, wz); if (l > 1) { wx /= l; wz /= l; }
       const accel = this.onGround ? 14 : 3;
       this.vel.x += (wx * speed - this.vel.x) * Math.min(1, accel * dt);
       this.vel.z += (wz * speed - this.vel.z) * Math.min(1, accel * dt);

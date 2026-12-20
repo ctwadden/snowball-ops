@@ -11,6 +11,7 @@ A first-person snowball fight for school staff. It runs in any modern browser (C
 - **Snowman shield:** press **Q** (costs 3 snowballs, two at a time). The key bar along the bottom of the screen shows every action key and lights up when you can use it.
 - **Snow Chopper (2 seats):** first person to press **E** flies (right-click fires snow rockets); a teammate who presses **E** next to it rides as the gunner with free mouse aim. Flying alone, left-click is the nose gun and **B** calls a bot gunner. In every vehicle the crosshair becomes a bullseye: shots land exactly where it points, with distance and an "ON TARGET" lock.
 - **Weight Yard:** two lifting areas (orange on the radar). Press **E** at a bench and tap Space in the green: every 5 reps is +1 strength (max 5), each level +7% throw speed and range for the rest of the round.
+- **Laptop or iPad:** pick **💻 Laptop** or **📱 iPad** on the start screen (it guesses for you, and Settings can switch mid-game). iPad gets touch controls: a thumb-stick on the left (push all the way up to sprint), drag on the right to look, a big **❄ THROW** button you hold to charge (you can steer while holding it), plus buttons for jump/crouch, 🎯 zoom/jacket/rockets, ✋ use, ⛄ snowman, 🫳 scoop, 💣 grenade, ☰ menu, 🏆 scores, 💬 callouts and ⌨ chat. Buttons only appear when they do something, and every on-screen hint names the button instead of the key. iPad and laptop players can be in the same game; a laptop is the better host.
 - **Aim helper:** while charging a throw, a dotted path and bullseye show where it lands (Settings can turn it off).
 
 ## Privacy
@@ -52,7 +53,7 @@ Then open http://127.0.0.1:8820. To test multiplayer on one machine, use two bro
 ```
 npm i playwright && node tests/eight-players.mjs . 30
 ```
-`tests/chopper-test.mjs` (3 browsers: pilot, teammate gunner, enemy) and `tests/chopper-weights-sim.mjs` (headless host: seats, bot gunner, rockets, reps) cover the chopper and the weight yard. `tests/voice-test.mjs` covers chat and voice.
+`tests/chopper-test.mjs` (3 browsers: pilot, teammate gunner, enemy) and `tests/chopper-weights-sim.mjs` (headless host: seats, bot gunner, rockets, reps) cover the chopper and the weight yard. `tests/voice-test.mjs` covers chat and voice. `tests/mixed-devices.mjs` puts a laptop host and an iPad (touch) player in one room: stick, look, throw both ways.
 
 ## Files
 - `index.html`, `css/style.css`: screens and HUD
