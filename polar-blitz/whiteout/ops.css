@@ -155,3 +155,14 @@ aside{right:2%;top:3%}
 #hud.blinded #warning{background:#1c374e;border-color:#8cecff}
 #hud.blinded~#notice{visibility:hidden}
 @media(prefers-reduced-motion:reduce){#whiteout:before,#whiteout:after{animation:none}}
+#comms{position:relative}
+#comms:has([hidden]#mic){display:none}
+#hud #mic{max-width:18vw;line-height:1.1;background:#091823df}
+#hud #mic.talking{color:#82feda;border-color:#82feda}
+#hud #mic.blocked{color:#ffc37b;border-color:#ffc37b}
+#levels{position:absolute;top:calc(100% + 3px);right:0;width:max(100%,118px);background:#071828ed;padding:4px 7px}
+#levels span{display:flex;align-items:center;justify-content:space-between;text-transform:uppercase;font:800 10px/1.4 Arial;color:white}
+#levels span:after{content:"";width:54%;height:6px;background:linear-gradient(90deg,#6cfcd8 var(--signal,0%),#364f66 0)}
+#levels span+span:after{background:linear-gradient(90deg,#ffbd65 var(--signal,0%),#364f66 0)}
+#deviceHint{background:#0b1a2ac9;padding:4px 7px;color:#abecff;font:700 10px Arial;letter-spacing:.05em}
+@media(max-height:520px),(max-width:620px){#deviceHint{display:none}#hud #mic{font-size:10px;padding:0 4px}#levels{width:102px}}
