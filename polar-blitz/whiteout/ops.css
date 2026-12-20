@@ -166,3 +166,35 @@ aside{right:2%;top:3%}
 #levels span+span:after{background:linear-gradient(90deg,#ffbd65 var(--signal,0%),#364f66 0)}
 #deviceHint{background:#0b1a2ac9;padding:4px 7px;color:#abecff;font:700 10px Arial;letter-spacing:.05em}
 @media(max-height:520px),(max-width:620px){#deviceHint{display:none}#hud #mic{font-size:10px;padding:0 4px}#levels{width:102px}}
+/* Select a battlefield and aim artillery */
+#panel .mapGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+#panel .sector{display:grid;position:relative;grid-template-rows:auto 1fr;justify-content:stretch;align-items:stretch;padding:0;height:auto;overflow:hidden;text-align:left}
+#panel .sector canvas{width:100%;height:auto;display:block;pointer-events:none}
+#panel .sector b{padding:9px 3px;text-align:center;letter-spacing:0;font-size:clamp(10px,1.6vw,13px);text-transform:none}
+#panel .sector.selected{border-color:#ff9044;color:#ffce94;box-shadow:0 0 0 1px #ff9044}
+#panel .sector.selected:after{content:"✓";position:absolute;top:3px;right:3px;line-height:18px;width:18px;background:#ff944d;color:#192637;text-align:center}
+#panel:has(.mapGrid){gap:8px;padding:clamp(14px,2.8vmin,23px)}
+#panel:has(.mapGrid) button:not(.sector){height:42px}
+#panel .sectorDesc{font-size:13px;line-height:1.3;min-height:2.6em;margin:0}
+#hud #artillery{border-color:#ff9b54;background:#341e11eb;color:#ffd2a4;font-weight:900}
+#hud #artillery:disabled{background:#102131df;color:#acbdc8;border-color:#7d8f99}
+#comms:has(#levels:not([hidden])){margin-right:0}
+#hud:has(#levels:not([hidden])) #support{top:calc(3% + 90px)}
+#targeting{position:absolute;inset:0;z-index:12;display:flex;align-items:center;justify-content:center;gap:clamp(14px,4vw,45px);padding:3vmin;background:radial-gradient(circle at 40% 43%,#16364af5,#030c13fa)}
+#targetMap{display:block;width:min(39.6vh,44vw);height:auto;box-shadow:0 0 0 1px #8cd4fa99,0 16px 60px #0008;cursor:crosshair;touch-action:none}
+#orders{width:min(305px,44vw);display:flex;flex-direction:column;gap:clamp(7px,1.5vh,14px)}
+#orders small{color:#90d1ea;letter-spacing:.18em;font-size:12px}
+#orders h3{font-size:clamp(24px,5.8vh,47px);margin:0;line-height:1}
+#orders button{width:100%;height:clamp(38px,6.8vh,52px);justify-content:center;text-align:center;letter-spacing:.04em;padding:0 6px}
+#launchData,#fixAge,#targetReadout{font:bold clamp(12px,2.2vh,16px) Arial}
+#launchData,#targetReadout{color:#ffbc72}
+#fixAge{color:#ff8b7f;border-top:1px solid #b4daf13d;padding-top:14px}
+#orders p{font-size:clamp(12px,1.96vh,15px);margin:0}
+@media(max-height:490px){#orders{gap:6px}#orders p{display:none}#fixAge{padding-top:5px}#orders button{height:36px}}
+@media(max-width:580px){#orders button{font-size:12px}#support button{height:34px}#panel .sector b{font-size:11px}}
+@media(max-width:430px){#panel .sector b{font-size:10px}#panel .mapGrid{gap:4px}}
+#hud #perks #blink{color:#a5ecff;border-color:#54d3f5;background:#0a2940ee;white-space:nowrap}
+#hud #perks #blink:disabled{color:#b3c5d6;border-color:#69869d;background:#102131ed}
+#hud.blinded #blink{position:absolute;left:50%;transform:translateX(-50%);bottom:50px}
+#hud.blinded #perks :is(#skill,#call){visibility:hidden}
+@media(max-width:780px) and (orientation:landscape){#hud #perks button{padding:0 5px;font-size:9px;letter-spacing:.02em}#perks{gap:3px}}
