@@ -13,6 +13,13 @@
 <button class="action" id="solo"><i data-icon="aim"></i>Solo practice<i data-icon="go"></i></button>
 <button class="plain" id="guide"><i data-icon="help"></i>How to play</button>
 </nav></section>
+<button style="position:absolute;top:3%;left:2%;padding:9px 16px;border:1px solid #ffffff66;border-radius:30px;background:#092858cc;font-size:clamp(12px,1.75vmin,17px)" onclick="document.getElementById('modes').showModal()">Kid Mode &nbsp; • &nbsp; Switch mode ›</button>
+<dialog id="modes" style="width:min(86vw,390px);border:3px solid #bcecff;background:#082859;color:white;border-radius:22px;text-align:center;padding:23px">
+<strong>Switch to Adult Mode?</strong>
+<p style="font-size:16px">Whiteout is a military game with firearms and traps. Stay in Kid Mode for snowball battles.</p>
+<button style="background:#ffda37;color:#092858;border-radius:12px;padding:12px;width:100%" onclick="this.closest('dialog').close()">Stay in Kid Mode</button>
+<button style="width:100%;font-size:15px;padding:16px 4px 3px" onclick="location.href='whiteout/'">Enter Adult Mode</button>
+</dialog>
 </main>
 <aside id="utilities"><button class="circle" id="sound" aria-label="Toggle sound"></button><button class="circle" id="full" aria-label="Full screen" data-icon="expand"></button></aside>
 <div id="hud" hidden>
