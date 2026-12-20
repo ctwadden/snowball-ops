@@ -134,3 +134,8 @@ aside{right:2%;top:3%}
 @media(max-height:570px){#alerts{top:calc(3% + 53px)}#score{padding:4px 12px}#notice{top:32%}#support button{min-width:86px;height:36px}#alerts #hunt,#warning{font-size:10px;padding:4px 7px}}
 @media(orientation:portrait){#alerts{top:calc(15% + 61px);max-width:74vw}#notice{top:34%}#support{top:calc(3% + 49px)}#support button{min-width:90px;height:38px}}
 
+#network{position:absolute;inset:0;display:grid;place-items:center;background:#04101bb5;z-index:20}
+#network section{background:#101f2df7;border:1px solid var(--line);border-top:3px solid var(--orange);width:min(92%,435px);padding:24px;display:grid;gap:14px}
+#network small{color:var(--orange)}
+#network h3,#network p{margin:0}
+#network button{height:46px}
