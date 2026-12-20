@@ -198,3 +198,20 @@ aside{right:2%;top:3%}
 #hud.blinded #blink{position:absolute;left:50%;transform:translateX(-50%);bottom:50px}
 #hud.blinded #perks :is(#skill,#call){visibility:hidden}
 @media(max-width:780px) and (orientation:landscape){#hud #perks button{padding:0 5px;font-size:9px;letter-spacing:.02em}#perks{gap:3px}}
+/* Gunner station */
+#optic{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 37%,#03151e50 85%);box-shadow:inset 0 0 8vmin #071118c4}
+#optic:before,#optic:after{content:"";position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);filter:drop-shadow(0 1px 1px #101912)}
+#optic:before{width:21vmin;height:10vmin;border:2px solid #9dfad5;clip-path:polygon(0 0,15% 0,15% 35%,85% 35%,85% 0,100% 0,100% 100%,85% 100%,85% 65%,15% 65%,15% 100%,0 100%)}
+#optic:after{width:4vmin;height:4vmin;border:2px solid #b2fbd0;border-radius:50%}
+#optic span,#optic b{position:absolute;left:50%;transform:translateX(-50%);font:700 clamp(10px,1.7vmin,17px) ui-monospace,monospace;letter-spacing:.1em;color:#a1ffda;background:#051c1ad9;border:1px solid #89eacb66;padding:4px 10px;white-space:nowrap}
+#optic span{top:69%}#optic b{top:57%;font-size:11px}
+#hud.blinded #optic{display:none}
+#hud.inTank #cross{background:linear-gradient(#b2fbd0,#b2fbd0) center/2px 100% no-repeat,linear-gradient(#b2fbd0,#b2fbd0) center/100% 2px no-repeat}
+#hud #reinforce{border-color:#65ecd7;color:#8bffeb;background:#0a332fee}
+#hud #reinforce:disabled{border-color:#52938e;color:#c6ddda;background:#12262eea}
+#hud #napalm{background:#ca4816;color:white;border-color:#ffd681}
+#hud #support button{height:clamp(32px,5.3vh,44px);font-size:clamp(10px,1.46vh,13px)}
+#hud #support:has(>button:not([hidden])~button:not([hidden])~button:not([hidden])){grid-template-columns:auto auto}
+#ride{background:#0b1926e6;color:white;font-size:11px;padding:4px 6px}
+#ride:empty{display:none}
+@media(max-width:700px){#hud #support button{min-width:72px;padding:0 5px;font-size:9px}#hud #support{gap:3px}#ride{font-size:9px;letter-spacing:0}}
