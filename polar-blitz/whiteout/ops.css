@@ -254,3 +254,10 @@ aside{right:2%;top:3%}
 
 @media(min-height:541px) and (orientation:landscape){#hud:has(#posture:not([hidden])) #hint{bottom:max(19%,128px)}}
 #hud #posture button[aria-pressed=true]{background:#a4edff;color:#0a2236}
+
+#hud #ascend{position:absolute;left:50%;transform:translateX(-50%);bottom:max(21%,134px);height:46px;min-width:178px;padding:0 18px;background:linear-gradient(#143942f5,#092331f5);border:1px solid #8bf1d7;border-left:4px solid #8bf1d7;color:#c4fff1;font-size:13px;letter-spacing:.075em;box-shadow:0 4px 18px #00152350}
+#hud #ascend:active{background:#206051}
+#hud #ascend[hidden],#hud.blinded #ascend{display:none}
+#hud #touch #use.ready{background:#123e41ed;border:2px solid #90f9e9;color:#bcfff2;box-shadow:0 0 13px #55fbd94d}
+@media(orientation:portrait){#hud #ascend{bottom:35%}}
+@media(max-height:540px) and (orientation:landscape){#hud #ascend{bottom:27%;height:38px}}
