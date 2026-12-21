@@ -116,3 +116,5 @@ input{font:14px N;-webkit-user-select:text;user-select:text;padding:12px;width:1
 @media(max-height:530px){#controls #scope{bottom:38%}#controls #blastLeft{bottom:42%}#climb{bottom:18%}#chase{top:18%}}
 @media(orientation:portrait){#controls #scope{bottom:28%}#climb{bottom:40%}#controls #blastLeft{bottom:34%}}
 
+
+#top #perspective{font:bold 16px system-ui;color:white;background:#13365bd9}

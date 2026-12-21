@@ -244,3 +244,13 @@ aside{right:2%;top:3%}
 #panel:has(.mapGrid) .sectorDesc{min-height:0}
 #panel:has(.mapGrid) #go{position:sticky;bottom:0;z-index:1;box-shadow:0 5px 16px #06141b96}
 @media(max-width:580px){.seat{padding:6px;font-size:11px}.seat span{font-size:10px}#objective{font-size:11px}}
+
+#perspective,#posture button{pointer-events:auto;color:#e3f5ff;background:#0b1929db;border:1px solid #a3bbd699;height:42px;min-width:44px;padding:0 10px;font:700 13px system-ui;letter-spacing:.04em}
+#posture{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(3.7% + 49px);display:flex;gap:5px}
+#posture button:not(#prone){font-size:20px}
+#posture button[aria-pressed=true]{background:#a4edff;color:#0a2236}
+#posture[hidden]{display:none}
+@media(max-height:540px){#posture{bottom:3%}#posture button{height:34px}}
+
+@media(min-height:541px) and (orientation:landscape){#hud:has(#posture:not([hidden])) #hint{bottom:max(19%,128px)}}
+#hud #posture button[aria-pressed=true]{background:#a4edff;color:#0a2236}
