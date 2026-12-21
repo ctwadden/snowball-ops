@@ -228,3 +228,19 @@ aside{right:2%;top:3%}
 }
 @media(orientation:portrait){#hud #perks{max-width:85vw}#hud #hint{bottom:40%}}
 @media(max-height:480px) and (orientation:landscape){#hud #perks button{height:30px;font-size:9px;padding:0 4px}#hud #hint{bottom:75px}}
+
+.lineup{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+.seat{border-left:3px solid #62e8ff;color:#9fefff;background:#153345;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:4px;font:bold 13px Arial}
+.seat.ember{background:#432d26;color:#ffbd91;border-color:#ff8841}
+.seat span{color:#fff;font:12px Arial}
+#panel .brief{font:13px/1.35 Arial;margin:0}
+#panel .rules button{font-size:12px;padding:0 5px;height:42px}
+#panel #start:disabled{color:#becbd4;background:#243442;border-color:#52606d}
+#objective{background:#0c2130ef;border-bottom:2px solid #ffcd62;color:#ffe6af;font:bold 13px Arial;padding:6px 12px;text-transform:uppercase;letter-spacing:.05em}
+#objective.hostile{color:#ffd6b0;background:#632916e8}
+#alerts #warning.danger{border:1px solid #ff9b66;background:#902607ef;padding:8px 13px;letter-spacing:.07em}
+#hud.blinded #objective{display:none}
+#panel:has(.mapGrid){gap:8px}
+#panel:has(.mapGrid) .sectorDesc{min-height:0}
+#panel:has(.mapGrid) #go{position:sticky;bottom:0;z-index:1;box-shadow:0 5px 16px #06141b96}
+@media(max-width:580px){.seat{padding:6px;font-size:11px}.seat span{font-size:10px}#objective{font-size:11px}}
