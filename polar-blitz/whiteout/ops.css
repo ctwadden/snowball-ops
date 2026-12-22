@@ -295,3 +295,18 @@ aside{right:2%;top:3%}
 @media(orientation:portrait){
  #hud #jump{bottom:29%;left:50%;transform:translateX(-50%)}
 }
+
+#glassLabel{position:absolute;left:50%;top:calc(50% + 23vmin);transform:translateX(-50%);padding:6px 10px;background:#04111dd9;border:1px solid #c4ebf777;border-radius:4px;color:#e7fbff;font:700 clamp(10px,1.6vmin,14px) ui-monospace,monospace;letter-spacing:.11em;white-space:nowrap}
+#hud #power,#hud #patrol{background:#122f47ee;color:#99e1ff;border-color:#65c5ff}
+#hud #patrol:disabled{color:#c0cddd;border-color:#748b9c;background:#182a39ee}
+#hud #perks #blade.live{background:#13453c;color:#97ffdc;border-color:#5ce9bf}
+#hud #perks:has(#power:not([hidden])){gap:3px}
+#hud #perks:has(#power:not([hidden])) button{padding-inline:6px}
+#hud #support:has(button:nth-child(n+1):not([hidden])~button:not([hidden])~button:not([hidden])~button:not([hidden])~button:not([hidden])){grid-template-columns:repeat(3,auto)}
+@media(max-height:510px) and (orientation:landscape){
+ #hud #support{top:calc(3% + 46px);gap:3px}
+ #hud #support button{min-width:68px;padding:0 6px;height:31px;font-size:10px}
+ #hud #perks{width:54vw;max-width:54vw;gap:3px;bottom:2%;justify-content:center;flex-wrap:wrap}
+ #hud #perks button,#hud #perks:has(#power:not([hidden])) button{padding:0 5px;font-size:9px;min-width:0;height:30px}
+}
+@media(orientation:portrait){#hud #support{max-width:93vw}#hud #perks{flex-wrap:wrap;justify-content:center}#hud #support button{min-width:70px;padding:0 5px}}
