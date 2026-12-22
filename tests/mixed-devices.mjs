@@ -32,6 +32,9 @@ await pad.waitForFunction(() => window.__snow?.game?.myId && window.__snow.game.
 const results = []; const ok = (c, m) => { results.push(c); console.log((c ? 'PASS ' : 'FAIL ') + m); };
 ok(await pad.evaluate(() => window.__snow.game.touch && document.body.classList.contains('touch')), 'iPad is detected and gets touch controls');
 ok(await lap.evaluate(() => !window.__snow.game.touch && !document.body.classList.contains('touch')), 'laptop keeps keyboard + mouse');
+// The host's menu shows a QR code for the join link; tapping it opens the big one.
+const qr = await lap.evaluate(() => { document.getElementById('qr-mini').click(); const big = document.querySelector('#qr-big-img svg'); const open = !document.getElementById('qr-big').classList.contains('hidden'); document.getElementById('btn-qr-close').click(); return { mini: !!document.querySelector('#qr-mini-img svg'), big: !!big, open, url: document.getElementById('qr-url').textContent }; });
+ok(qr.mini && qr.big && qr.open && qr.url.endsWith('?code=' + code), `host shows a join QR code (${qr.url})`);
 await lap.evaluate(() => window.__snow.host.startRound()); await sleep(2500);
 // Put them on opposite teams, facing each other in the open.
 const ids = { lap: await lap.evaluate(() => window.__snow.game.myId), pad: await pad.evaluate(() => window.__snow.game.myId) };

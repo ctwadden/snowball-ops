@@ -9,10 +9,27 @@ import { Game } from './game.js';
 import { TouchControls, looksLikeTablet } from './touch.js';
 import { initAudio, setVolume, volume } from './sfx.js';
 import { C, esc, TEAMS } from './shared.js';
+import qrcode from '../vendor/qrcode.js';
+
+// Older iPads (iOS 15 and earlier) lack canvas roundRect, which the name tags use.
+if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) {
+  CanvasRenderingContext2D.prototype.roundRect = function (x, y, w, h, r) {
+    r = Math.min(typeof r === 'number' ? r : (r?.[0] ?? 0), w / 2, h / 2);
+    this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
+  };
+}
+// iOS Safari ignores user-scalable=no: block pinch-zoom while playing with touch controls.
+for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => { if (document.body.classList.contains('touch')) e.preventDefault(); });
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
 const show = (id) => { for (const s of ['screen-signin', 'screen-face', 'screen-play']) $(s).classList.toggle('hidden', s !== id); };
+
+// Opened from a QR code / invite link (?code=ABCD): skip straight to joining that room.
+const invite = (Q.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
+if (invite.length === 4) { $('join-banner').innerHTML = `🎟 You're joining room <b>${invite}</b>. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
+const isPhone = () => /iPhone|iPod/.test(navigator.userAgent) || (/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent));
+document.body.classList.toggle('phone', isPhone());
 
 let user = null, face = null, net = null, host = null, game = null, editor = null, stream = null, code = null;
 
@@ -92,8 +109,12 @@ setDevice(device());
 
 function toPlay() {
   show('screen-play');
-  $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) ? 'low' : 'high');
-  if (Q.get('code')) $('code').value = Q.get('code').toUpperCase();
+  $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) || isPhone() ? 'low' : 'high');
+  if (invite.length === 4) {
+    $('code').value = invite;
+    $('screen-play').classList.add('invited');
+    $('btn-join').textContent = 'Join room ' + invite;
+  }
 }
 $('btn-back-face').onclick = () => show('screen-face');
 $('code').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); };
@@ -147,8 +168,20 @@ $('btn-join').onclick = async () => {
   } catch (e) { $('play-msg').textContent = e.message; busy(false); }
 };
 
+// QR code for the room's join link (scan with an iPad/iPhone camera; no link sharing needed).
+const joinUrl = () => location.origin + location.pathname + '?code=' + code;
+function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true, alt: 'QR code to join room ' + code }); }
+function showQr(on) {
+  if (on && code) { $('qr-big-img').innerHTML = qrSvg(joinUrl()); $('qr-code-txt').textContent = code; $('qr-url').textContent = joinUrl().replace(/^https?:\/\//, ''); }
+  $('qr-big').classList.toggle('hidden', !on);
+}
+$('qr-mini').onclick = () => showQr(true);
+$('btn-qr-close').onclick = () => showQr(false);
+$('qr-big').onclick = (e) => { if (e.target === $('qr-big')) showQr(false); };
+
 function afterJoin(isHost) {
   $('room-code').textContent = code;
+  $('qr-mini-img').innerHTML = qrSvg(joinUrl());
   try {
     game.voice = new Voice(net.peer);
     game.peerIdOf = (id) => (id === 'HOST' ? CONFIG.PEER_PREFIX + code : id);
@@ -166,7 +199,7 @@ function leave(reason) {
   try { host?.destroy(); } catch {}
   try { net?.close(); } catch {}
   if (document.pointerLockElement) document.exitPointerLock();
-  game = host = net = null;
+  game = host = net = null; showQr(false);
   $('hud').classList.add('hidden'); $('menus').classList.remove('hidden'); busy(false);
   show('screen-play'); $('play-msg').textContent = typeof reason === 'string' ? reason : '';
 }

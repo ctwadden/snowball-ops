@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Snowball Ops">
+<link rel="apple-touch-icon" href="assets/snowball_icon.png">
 <title>Snowball Ops — Staff Snowball Showdown</title>
 <meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
 <link rel="icon" href="assets/snowball_icon.png">
@@ -18,6 +22,7 @@
   <div class="card" id="screen-signin">
     <h1 class="logo">SNOWBALL<span>OPS</span></h1>
     <p class="tag">Staff Snowball Showdown · Winter Break Edition</p>
+    <p id="join-banner" class="join-banner hidden"></p>
     <div id="google-area" class="hidden">
       <div id="gbtn"></div>
       <p class="small">School Google accounts only (@gnspes.ca or @hrce.ca). You get a ✓ next to your name.</p>
@@ -41,7 +46,7 @@
         <canvas id="face-canvas" width="320" height="320"></canvas>
       </div>
       <div class="face-tools">
-        <button id="btn-cam" class="btn alt">📷 Use webcam</button>
+        <button id="btn-cam" class="btn alt">📷 Use camera</button>
         <button id="btn-snap" class="btn hidden">Take photo</button>
         <label class="btn alt file">🖼 Upload a photo<input id="file" type="file" accept="image/*"></label>
         <label class="row">Zoom <input id="zoom" type="range" min="0.5" max="4" step="0.01" value="1"></label>
@@ -75,15 +80,15 @@
         <h3>Join a game</h3>
         <label>Room code<input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" class="code-in"></label>
         <button id="btn-join" class="btn">Join</button>
-        <p class="small">Ask the host for the code.</p>
+        <p class="small">Ask the host for the code, or scan their QR code with the Camera.</p>
       </div>
     </div>
     <div class="device-pick"><span>Playing on</span>
       <label><input type="radio" name="device" value="laptop"><b>💻 Laptop</b><small>keyboard + mouse</small></label>
-      <label><input type="radio" name="device" value="ipad"><b>📱 iPad</b><small>touch controls</small></label>
+      <label><input type="radio" name="device" value="ipad"><b>📱 iPad / iPhone</b><small>touch controls</small></label>
     </div>
     <label class="row">Graphics
-      <select id="quality"><option value="high">High (laptops/desktops)</option><option value="low">Fast (Chromebooks/older laptops)</option></select>
+      <select id="quality"><option value="high">High (laptops, desktops, iPads)</option><option value="low">Fast (Chromebooks, phones, older devices)</option></select>
     </label>
     <p id="play-msg" class="msg"></p>
     <div class="actions"><button id="btn-back-face" class="btn ghost">← Change face</button></div>
@@ -126,6 +131,7 @@
 
   <div id="menu" class="panel">
     <div class="room"><small>ROOM CODE</small><b id="room-code">----</b><button id="btn-copy" class="link">copy link</button></div>
+    <button id="qr-mini" class="qr-mini" title="Show a big QR code"><span id="qr-mini-img"></span><span><b>📱 Scan to join</b><small>iPad or iPhone camera. Tap to make it big.</small></span></button>
     <button id="btn-resume" class="btn big">Click to play</button>
     <div id="lobby-state" class="small"></div>
     <div id="host-controls" class="hidden">
@@ -153,12 +159,24 @@
   </div>
 </section>
 
+<div id="qr-big" class="hidden" role="dialog" aria-label="QR code to join">
+  <div class="qr-card">
+    <h2>Scan to join</h2>
+    <div id="qr-big-img"></div>
+    <p class="qr-room">Room <b id="qr-code-txt">----</b></p>
+    <p class="small">Open the <b>Camera</b> on the iPad or iPhone, point it at the square, then tap the yellow link that pops up.</p>
+    <p class="small qr-url" id="qr-url"></p>
+    <button id="btn-qr-close" class="btn">Done</button>
+  </div>
+</div>
+<div id="rotate" aria-hidden="true"><div><i>📱</i><b>Turn your phone sideways</b><small>The game plays in landscape.</small></div></div>
+
 <div id="howto" class="modal hidden"><div class="card">
   <h2>How to play</h2>
   <ol>
     <li>One teacher clicks <b>Host a game</b> and reads out the 4-letter code.</li>
-    <li>Everyone else clicks <b>Join</b> and types the code (up to 12 players).</li>
-    <li><b>On an iPad?</b> Pick <b>📱 iPad</b> under <i>Playing on</i>. Left thumb moves, drag on the right to look, hold <b>❄ THROW</b> and let go to throw. iPads and laptops can play together.</li>
+    <li>Everyone else clicks <b>Join</b> and types the code (up to 12 players). On an iPad or iPhone it's quicker to scan: the host opens the menu (<b>Esc</b>) and taps <b>📱 Scan to join</b> to show a big QR code.</li>
+    <li><b>On an iPad or iPhone?</b> Pick <b>📱 iPad / iPhone</b> under <i>Playing on</i>. Left thumb moves, drag on the right to look, hold <b>❄ THROW</b> and let go to throw. iPads, iPhones and laptops can play together. Phones play sideways. For full screen on an iPhone, tap Share → <b>Add to Home Screen</b> and open the game from there.</li>
     <li>The host picks a mode and clicks <b>Start round</b>.</li>
     <li><b>Body heat:</b> snowballs cool you down (headshots more). At zero you freeze solid in an ice block: no moving or throwing until you warm up. Snowballs that hit you while you're frozen keep you frozen longer.</li>
     <li><b>Snow down the jacket:</b> get right next to an enemy and press <b>F</b> (or right-click) to freeze them instantly. Then everyone can pile on.</li>

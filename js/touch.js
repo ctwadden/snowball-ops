@@ -63,6 +63,9 @@ export class TouchControls {
     // Quick-chat lines become tappable.
     this._qc = (e) => { const li = e.target.closest('#qc li'); if (!li || !this.on) return; const i = [...li.parentNode.children].indexOf(li); this.g.sendCallout(i); this.g.qcOpen = false; $('qc').classList.add('hidden'); };
     $('qc').addEventListener('pointerdown', this._qc);
+    // Switching apps or a notification on an iPad/iPhone can swallow the finger-up: let go of everything.
+    this._hide = () => { if (document.hidden) this.releaseAll(); };
+    document.addEventListener('visibilitychange', this._hide); window.addEventListener('blur', this._blur = () => this.releaseAll());
     game.touchText = touchText;
     game.onHud = () => this.refresh();
     this.on = false;
@@ -76,6 +79,7 @@ export class TouchControls {
   destroy() {
     window.removeEventListener('pointermove', this._mv); window.removeEventListener('pointerup', this._up); window.removeEventListener('pointercancel', this._up);
     $('qc')?.removeEventListener('pointerdown', this._qc);
+    document.removeEventListener('visibilitychange', this._hide); window.removeEventListener('blur', this._blur);
     this.root.remove(); document.body.classList.remove('touch');
   }
 
@@ -112,11 +116,13 @@ export class TouchControls {
     if (L) { e.preventDefault(); this.g.lookBy(e.clientX - L.x, e.clientY - L.y); L.x = e.clientX; L.y = e.clientY; }
   }
   up(e) {
-    if (this.move && e.pointerId === this.move.id) { this.move = null; this.g.stick.x = this.g.stick.y = 0; this.g.keys.ShiftLeft = false; this.stickEl.classList.remove('on'); }
+    if (this.move && e.pointerId === this.move.id) { this.move = null; this.g.stick.x = this.g.stick.y = 0; this.g.keys.ShiftLeft = false; this.stickHome(); }
     this.look.delete(e.pointerId);
     const h = this.held.get(e.pointerId); if (h) { this.held.delete(e.pointerId); this.release(h); }
   }
-  releaseAll() { for (const h of this.held.values()) this.release(h); this.held.clear(); this.look.clear(); this.move = null; this.g.stick.x = this.g.stick.y = 0; this.g.keys.ShiftLeft = false; this.stickEl?.classList.remove('on'); }
+  releaseAll() { for (const h of this.held.values()) this.release(h); this.held.clear(); this.look.clear(); this.move = null; this.g.stick.x = this.g.stick.y = 0; this.g.keys.ShiftLeft = false; this.stickHome(); }
+  // Let go of the stick: knob back to the middle, stick back to its resting spot.
+  stickHome() { if (!this.stickEl) return; this.stickEl.classList.remove('on'); this.knob.style.transform = 'translate(-50%,-50%)'; this.stickEl.style.left = this.stickEl.style.top = ''; }
 
   // ---------- buttons ----------
   press(id, e) {
