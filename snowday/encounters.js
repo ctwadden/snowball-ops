@@ -2,13 +2,6 @@ jobs.lungs=[0,'Breathing sounds','Compare both sides of the chest. Hold the stet
 equipment.push('Exam lens')
 jobs.look=[16,'Skin exam','Use a lens on the practice model. Look for cuts, heat marks or anything stuck.','The team checks what caused the injury and how deep it goes before choosing care.']
 labs.push(['Breathing','lungs sensor'])
-function breathSound(w){
- if(!sound)return
- try{beep(100,.05,.01);let ctx=audio,n=ctx.sampleRate,b=ctx.createBuffer(1,n,n),d=b.getChannelData(0),src=ctx.createBufferSource(),f=ctx.createBiquadFilter()
- for(let i=0;i<n;i++)d[i]=(Math.random()-.5)*Math.sin(Math.PI*i/n)**2*.58
- src.buffer=b;f.type='lowpass';f.frequency.value=w?1500:840;src.connect(f);f.connect(ctx.destination);src.start()
- if(w)beep(610,.9,.055)}catch{}
-}
 const plans=[
  ['Routine screen','Record the results for the school nurse.'],
  ['Fracture care','Send the scan to the bone team. Practise fitting a cast.'],
@@ -46,7 +39,7 @@ cases[1]=cases[13].slice();cases[5][0]='Collapse';cases[9]=cases[0].slice()
 cases[3][0]='Rink fall';cases[6][1]='Sore fingertip after playing outside. Still playing happily.'
 cases[4][1]='A small hot spill. Cooling already started. Awake and talking.'
 const testKeys=['pulse','temp','pressure','sensor','lungs','look','arm','leg','ears','eyes']
-const testNames=['Pulse','Temperature','Blood pressure','Oxygen','Lungs','Skin','Arm X-ray','Leg X-ray','Ears','Vision']
+const testNames=['Pulse','Temp','Blood pressure','Oxygen','Lungs','Skin','Arm X-ray','Leg X-ray','Ears','Vision']
 const testIcons=['heart-pulse','thermometer','heart','scan-line','stethoscope','search','bone','bone','ear','eye']
 const prof=()=>profiles[g.mission],needed=()=>prof()[2].split(' '),askLabels=['What happened?','What else changed?','How can I help you feel safe?']
 const intro=['First rounds','Winter rush','Emergency team','Night shift']
@@ -87,9 +80,10 @@ function clinicAct(t,v,p){
  s.options=shuffle([right,other,...shuffle(range(plans.length).filter(i=>![right,other].includes(i))).slice(0,s.shift>1?3:1)])
  if(emergency)taskStart(s,'call','call')
  return true}
+ if(s.view==='film'&&t==='film'&&[0,1,2,3].includes(v)){let correct=s.lab>=0||[1,7].includes(m)?Math.floor((145+s.seed%195)*3/500):3;if(v!==correct)return mistake(s,'Review both bones. Look for a dark jagged line across the shaft.');s.view='report';s.score+=15;s.msg='Radiologist agrees. +15 points';return true}
  if(s.view==='care'){
  if(t==='unpick'&&s.phase==='exam'){s.view='notes';s.msg='';return true}
- return skillsAct(t,v,p)}
+ let ok=skillsAct(t,v,p);if(ok&&s.view==='report'&&['arm','leg'].includes(s.plan[s.step]))s.view='film';return ok;}
  if(s.view==='report'&&t==='next'){
  let k=s.plan[s.step]
  if(++s.step<s.plan.length){resetTask(s);s.view='care';return true}

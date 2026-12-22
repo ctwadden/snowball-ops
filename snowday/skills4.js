@@ -60,7 +60,7 @@ function toDesk(){modal('<h2>End this round?</h2><p>You’ll keep your best comp
 function careScreen(head){let s=g,L=s.lab>=0,v=s.view,feedback=s.msg?'<div class="hint">'+s.msg+'</div>':''
 let type=s.plan[s.step],[id,name,instruction,explain]=jobs[type],report=v==='report',value=finding(type)
 let tools=s.tray.map(i=>medBtn(toolPic(i)+'<small>'+equipment[i]+'</small>','equip',i,'equip')).join('')
-if(!L&&['arm','leg'].includes(type))instruction='Move the X-ray window from the very top to the very bottom. Read the film report.';let chart='<div class="box chart simChart col">'+(L?'<span class="tag">Practice model</span>':dept(s.room))+'<div class="bar"><span>'+kids[s.focus]+' • '+(s.step+1)+' of '+s.plan.length+'</span><span class="steps">'+s.plan.map((_,i)=>i<s.step||i===s.step&&report?'●':'○').join('')+'</span></div><h2>'+name+'</h2><p>'+ (report?explain:instruction)+'</p>'+(report?'<h3 class="tag">+'+s.earned+' points</h3>'+medBtn(s.step+1<s.plan.length?'Next task':L?'Lab results':'Back to chart','next',0,'sun wide','arrow-right'):!s.equipped?'<small>Pick your instrument</small><div class="tools">'+tools+'</div>':'<div class="row">'+(id>=0?toolPic(id):'')+'<span id="progress" class="tag">Ready</span></div><div class="timebar"><i style="animation-duration:'+(30+10*(3-s.shift))+'s;animation-delay:-'+Math.max(0,(Date.now()-s.clock)/1000)+'s"></i></div><small>Finish before the bar runs out for 5 bonus points.</small>')+feedback+(!L&&!report&&s.phase==='exam'?medBtn('Change test','unpick',0,'changeTest'):'')+'</div>'
+if(['arm','leg'].includes(type))instruction='Move the X-ray window from the very top to the very bottom. Read the film report.';let chart='<div class="box chart simChart col">'+(L?'<span class="tag">Practice model</span>':dept(s.room))+'<div class="bar"><span>'+kids[s.focus]+' • '+(s.step+1)+' of '+s.plan.length+'</span><span class="steps">'+s.plan.map((_,i)=>i<s.step||i===s.step&&report?'●':'○').join('')+'</span></div><h2>'+name+'</h2><p>'+ (report?explain:instruction)+'</p>'+(report?'<h3 class="tag">+'+s.earned+' points</h3>'+medBtn(s.step+1<s.plan.length?'Next task':L?'Lab results':'Back to chart','next',0,'sun wide','arrow-right'):!s.equipped?'<small>Pick your instrument</small><div class="tools">'+tools+'</div>':'<div class="row">'+(id>=0?toolPic(id):'')+'<span id="progress" class="tag">Ready</span></div><div class="timebar"><i style="animation-duration:'+(30+10*(3-s.shift))+'s;animation-delay:-'+Math.max(0,(Date.now()-s.clock)/1000)+'s"></i></div><small>Finish before the bar runs out for 5 bonus points.</small>')+feedback+(!L&&!report&&s.phase==='exam'?medBtn('Change test','unpick',0,'changeTest'):'')+'</div>'
 let display=report||!s.equipped?'<div class="bed">'+patient(s.focus)+'<div class="monitor"><div class="pulseTrace"></div>'+(report?(value?'Chart this • '+value:'Task complete ✓'):L?'Skills lab':kids[s.focus]+' • '+rooms[s.room])+'</div></div>':'<div id="procedure"></div>'
 frame(head+'<div class="procedure"><div class="playArea">'+display+'</div>'+chart+'</div>')
 if(report)beep(850,.2);else if(s.equipped)procedure(type)}
@@ -117,9 +117,9 @@ if(type==='lungs'){
  pts.forEach((p,i)=>{if(i<j)dot(...p,14,teal,white);else if(i===j)ring(p,yellow,34)})
  if(drag){
  line([pt[0]+80,508],pt,navy,10);dot(...pt,27,'#aec5ca',white,3);dot(...pt,21,navy);dot(...pt,16,'#628093')
- if(near(pt,a,40)){if(!amount)breathSound(wheeze);amount+=dt}else amount=0
+ if(near(pt,a,40)){amount+=dt}else amount=0
  }else amount=0
- box(19,15,462,62,'#08243edf')
+ box(19,15,462,62,'#08243edf');if(!amount)text('Breathing monitor',250,45,19);else if(amount>660)text(wheeze?'Whistling sound':'Air moving',250,109,19,navy)
  for(let i=0;i<420;i++){let q=i/420;line([40+i,47],[40+i,47+Math.sin(i*.78)*Math.sin(q*6.28)*Math.min(1,amount/700)*22*(wheeze?1:Math.sin(i*.094))],teal,2)}
  label('Hold the stethoscope in each ring');hint(j+' / 4 areas • '+Math.floor(Math.min(100,amount/14))+'%');if(amount>1400)return good()
 }
@@ -183,7 +183,7 @@ else if(sim||type==='align'){
  box(0,0,500,500,navy);for(let i=0;i<500;i+=25){line([i,0],[i,500],'#ffffff19',1);line([0,i],[500,i],'#ffffff19',1)}
  for(let x of [247,309]){let w=x===247?40:26;line([x,79],[x,417],'#b6eeff',w);line([x,79],[x,417],'#75a5cf',w*.5);for(let y of [78,420])dot(x,y,w*.73,'#b6eeff')}
  if(sim){let x=seed%2?247:309;let jag=[[x-22,goal-8],[x-2,goal+6],[x+8,goal-7],[x+23,goal+10]];if(![13,14].includes(g.mission))for(let i=1;i<4;i++)line(jag[i-1],jag[i],navy,8);z.restore()
- line([15,beam],[485,beam],yellow,2);label(g.lab>=0?'Release the line on the crack':'Sweep top to bottom in one stroke');hint(g.lab>=0?'Scan':Math.min(100,Math.round((high-low)/3.1))+'% scanned')}
+ line([15,beam],[485,beam],yellow,2);label('Sweep top to bottom in one stroke');hint(Math.min(100,Math.round((high-low)/3.1))+'% scanned')}
  else{box(216,187,59,120,navy,0);let [x,y]=drag?pt:target[0];line([x,y-43],[x,y+43],'#b6eeff',40);line([x,y-43],[x,y+43],'#75a5cf',19);label('Fit the missing piece into the scan');hint('X-ray puzzle')}}
 else if(type==='cast'||type==='stitch'){
  let stitch=type==='stitch'
@@ -218,8 +218,8 @@ if(target.length&&!state){
  return good()}}
 pt=p}
 el.onpointerup=e=>{if(!drag||!e.isPrimary||!alive)return;drag=false;let p=xy(e);if(sim){low=Math.min(low,p[1]);high=Math.max(high,p[1])}
-if(sim&&g.lab<0){high=Math.max(high,p[1]);if(low<=100&&high>=410)return good();low=500;high=0;return hint('Start above the bone. Sweep past the bottom.')}
-if(sim)return Math.abs(p[1]-goal)<30-4*h?good():bad()
+if(sim){high=Math.max(high,p[1]);if(low<=100&&high>=410)return good();low=500;high=0;return hint('Start above the bone. Sweep past the bottom.')}
+
 if(type==='eyes'){let dx=p[0]-start[0],dy=p[1]-start[1],a=Math.max(Math.abs(dx),Math.abs(dy))>26?Math.abs(dx)>Math.abs(dy)?dx>0?0:2:dy>0?1:3:p[1]>309&&p[1]<410?Math.floor((p[0]-10)/120):-1;if(a>=0)return a===angle?good():bad()}
 if(type==='op'||target.length&&!state)return bad()}
 el.onpointercancel=()=>{drag=false}
