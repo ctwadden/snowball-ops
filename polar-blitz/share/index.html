@@ -19,17 +19,17 @@ button{min-width:0;background:#ffcf43;color:#06284a;padding:14px 28px}
 h2{font-size:20px;margin:0}
 @media screen and (max-width:720px){#cards{grid-template-columns:1fr;max-width:320px;gap:30px}}
 @media print{body{background:white}main{padding:0}#cards{gap:12px}img{box-shadow:none;border-radius:0}nav,button{display:none}h1{font-size:30px}p{font-size:13px}}
-</style></head>
+.pdfs{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}.pdfs a{font-weight:800;background:#073e74;color:white;border-radius:26px;padding:12px 20px;text-decoration:none}@media print{.pdfs{display:none}}</style></head>
 <body><main>
 <h1>Polar Blitz game cards</h1>
 <p>Scan a card with the iPad Camera or tap it to play. In Safari, use <b>Share → Add to Home Screen</b> to keep the game handy.</p>
-<div id="cards">
+<p class="pdfs"><a href="Polar-Blitz-Print.pdf">Print kids’ QR · PDF</a><a href="Game-Cards.pdf">Print all three · PDF</a></p><div id="cards">
 <article><a href="../"><img width="1200" height="1500" src="Polar-Blitz-QR.png" alt="Polar Blitz · Kids’ snowball game"></a><nav aria-label="Polar Blitz"><a href="../">Play</a><a href="Polar-Blitz-QR.png" download>Save QR</a></nav></article>
 <article><a href="../whiteout/"><img width="1200" height="1500" src="Whiteout-QR.png" alt="Whiteout Classic · Adult mode"></a><nav aria-label="Whiteout"><a href="../whiteout/">Play</a><a href="Whiteout-QR.png" download>Save QR</a></nav></article>
 <article><a href="../last-stand/"><img width="1200" height="1500" src="Last-Stand-QR.png" alt="Last Stand · Adult mode"></a><nav aria-label="Last Stand"><a href="../last-stand/">Play</a><a href="Last-Stand-QR.png" download>Save QR</a></nav></article>
 </div>
 <h2>Play together</h2>
 <p>Open the same game on both iPads. One player chooses <b>Host match</b> and creates an invite. The other taps <b>Join with code</b>, enters the eight digits and taps <b>Find match</b>. Or scan the QR on the host’s screen. Confirm the invite, then the host can start.</p>
-<p>Keep both games open and connected to the internet. Only share the room code with friends. These cards open the games on any day. Each new match gets its own invite.</p>
-<button onclick="window.print()">Print game cards</button>
+<p>Keep both games open and connected to the internet. Only share the room code with friends. Keep these printed cards for future games. Each new lobby gets a fresh room code.</p>
+<button onclick="window.print()">Print this page</button>
 </main></body></html>

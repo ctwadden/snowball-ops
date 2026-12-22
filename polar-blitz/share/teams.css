@@ -1,0 +1,21 @@
+body{overscroll-behavior:none}
+#card .roster{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+#card .slot{border:1.5px solid #91caff96;background:#052957b5;color:#effaff;border-radius:14px;min-height:43px;padding:6px 3px;display:grid;place-content:center;font:15px/1.25 N,system-ui}
+#card .slot.chosen{background:#ffe26a;color:#09264d;border-color:#ffdb36;box-shadow:0 3px #df9726}
+#card .ice{background:#10698e;color:#bcfffb;border-color:#5ee7ff}
+#card .berry{background:#9b325b;color:#fff2fa;border-color:#ff9ec1}
+#card #play:disabled{background:#d8f3ff;box-shadow:none;filter:saturate(.6);font-size:1.05em}
+#card #url{height:30px;font-size:16px;padding:4px 9px}
+#card:has(#url){padding:17px 20px}
+#card:has(#url) .roster{margin:8px 0}
+#card:has(#url) p{margin:6px 0}
+#card:has(#url) .pbCode img{width:min(18vh,35vw,152px)}
+#card:has(#url) .plain{margin:3px auto}
+#score span{white-space:nowrap}
+.playerBadge{position:absolute;transform:translate(-50%,-100%);height:10px;width:65px;background:#092858;border:2px solid #fff;border-radius:9px;box-shadow:0 2px 2px #091b4666}
+.playerBadge b{display:block;height:100%;border-radius:6px}
+.playerBadge:after{content:"";position:absolute;top:11px;left:24px;border:6px solid transparent;border-top-color:#ff562f}
+.playerBadge:before{content:attr(data-name);position:absolute;bottom:10px;left:50%;transform:translateX(-50%);font:13px N;white-space:nowrap;background:#922548ed;color:white;padding:1px 6px;border-radius:9px}
+.playerBadge.friend:before{background:#004957;color:#75ffed}
+.playerBadge.friend:after{border-top-color:#3dffd2}
+@media(max-width:520px){#card .slot{font-size:13px}#score span{font-size:10px}#card:has(#url){padding:14px}}
