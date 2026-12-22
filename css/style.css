@@ -275,6 +275,7 @@ body.touch.locked #touch { display: block; position: absolute; inset: 0; z-index
 #tb-snowman { right: 120px; bottom: 186px; width: 64px; height: 64px; }
 #tb-scoop { right: 46px; bottom: 246px; }
 #tb-swap { right: 192px; bottom: 186px; }
+#tb-trap { right: 266px; bottom: 186px; }
 #tb-gunner { right: 120px; bottom: 262px; }
 #tb-drone { right: 46px; bottom: 318px; } #tb-strike { right: 120px; bottom: 334px; }
 #tb-menu, #tb-scores, #tb-callouts, #tb-chat { top: 14px; width: 50px; height: 50px; font-size: 20px; border-radius: 14px; }
@@ -356,6 +357,7 @@ body.touch #tip { top: 118px; max-width: 46vw; }
   #tb-grenade { right: calc(max(14px, env(safe-area-inset-right)) + 146px); bottom: 74px; }
   #tb-snowman { right: calc(max(14px, env(safe-area-inset-right)) + 74px); bottom: 132px; width: 50px; height: 50px; }
   #tb-swap { right: calc(max(14px, env(safe-area-inset-right)) + 130px); bottom: 130px; }
+  #tb-trap { right: calc(max(14px, env(safe-area-inset-right)) + 186px); bottom: 130px; }
   #tb-scoop { right: max(22px, calc(env(safe-area-inset-right) + 8px)); bottom: 172px; }
   #tb-gunner { right: calc(max(14px, env(safe-area-inset-right)) + 74px); bottom: 188px; }
   #tb-drone { right: max(22px, calc(env(safe-area-inset-right) + 8px)); bottom: 228px; } #tb-strike { right: calc(max(14px, env(safe-area-inset-right)) + 74px); bottom: 244px; }

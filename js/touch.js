@@ -41,10 +41,10 @@ export function touchText(t) {
 const BTNS = [
   ['fire', '❄', 'hold'], ['alt', '🎯', 'hold'], ['jump', '⤒', 'hold'], ['crouch', '⤓', 'hold'],
   ['use', '✋', 'tap'], ['snowman', '⛄', 'tap'], ['scoop', '🫳', 'hold'], ['grenade', '💣', 'hold'],
-  ['swap', '🔁', 'tap'], ['gunner', '🤖', 'tap'], ['drone', '🛸', 'tap'], ['strike', '❄5', 'tap'],
+  ['swap', '🔁', 'tap'], ['trap', '🧊', 'tap'], ['gunner', '🤖', 'tap'], ['drone', '🛸', 'tap'], ['strike', '❄5', 'tap'],
   ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['start', '▶', 'tap'], ['qr', '📱', 'tap'], ['lfire', '🎯', 'hold'], ['scope', '🔭', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
 ];
-const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN', lfire: 'SHOOT', scope: 'ZOOM' };
+const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN', lfire: 'SHOOT', scope: 'ZOOM', trap: 'ICE TRAP' };
 
 export class TouchControls {
   constructor(game, { onMenu, onStart, onQr } = {}) {
@@ -147,6 +147,7 @@ export class TouchControls {
       case 'use': g.useKey(); break;
       case 'snowman': g.buildSnowman(); break;
       case 'swap': g.swapWeapon(); break;
+      case 'trap': g.placeTrap(); break;
       case 'gunner': g.callGunner(); break;
       case 'drone': g.callIn('drone'); break;
       case 'strike': g.callIn('strike'); break;
@@ -182,7 +183,7 @@ export class TouchControls {
       fire: true, jump: g.mount < 0 && !g.inTank && !g.heliGun, crouch: !g.inTank && g.mount < 0 && !g.heliGun,
       alt: (foot && !lifting) || pilot, use: !!$('use-hint') && !$('use-hint').classList.contains('hidden') || !foot || lifting,
       snowman: foot && !lifting, scoop: foot && !lifting, grenade: foot && !lifting && g.bombs > 0,
-      swap: foot && g.blast > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
+      swap: foot && (g.blast > 0 || g.rockets > 0), trap: foot && !lifting && g.traps > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
       menu: true, scores: true, callouts: true, chat: true, talk: !!g.voice?.mic,
       start: g.isHost && g.phase !== 'play', qr: g.isHost && g.phase !== 'play',
       // Left-hand sniper buttons while carrying the Frost Scope.
@@ -196,6 +197,7 @@ export class TouchControls {
     else if (pilot) set('fire', g.heliGunner ? '🚀' : '🔫', g.heliGunner ? 'ROCKETS' : 'NOSE GUN');
     else if (g.zoom) set('fire', '🎯', 'SHOOT');
     else if (g.blast > 0 && g.weapon === 'blaster') set('fire', '🌬', 'SPRAY');
+    else if (g.rockets > 0 && g.weapon === 'rocket') set('fire', '🚀', 'ROCKET');
     else set('fire', '❄', 'THROW');
     set('alt', pilot ? '🚀' : g.snipe > 0 ? '🔭' : '🧤', pilot ? 'ROCKETS' : g.snipe > 0 ? (g.zoomHeld ? 'ZOOM OUT' : 'ZOOM') : 'JACKET');
     set('scope', '🔭', g.zoomHeld ? 'ZOOM OUT' : 'ZOOM');

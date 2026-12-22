@@ -132,7 +132,7 @@ export function makeBullseye() {
 }
 
 // ---------------- pickups ----------------
-const BEAM = { snipe: 0x7fd0ff, blaster: 0x8ff7ff, bombs: 0xff6a5a, cocoa: 0xffb347 };
+const BEAM = { snipe: 0x7fd0ff, blaster: 0x8ff7ff, bombs: 0xff6a5a, cocoa: 0xffb347, rocket: 0xff9a3a, traps: 0x7ff0ff, mind: 0xc77dff };
 export function makeBlasterModel() {
   const g = new THREE.Group();
   const body = std(0x2c7be5, { roughness: 0.35, metalness: 0.3 }), white = std(0xf2f6fb, { roughness: 0.5 }), ice = std(0xbff4ff, { emissive: 0x39c6ff, emissiveIntensity: 1.2, roughness: 0.1 });
@@ -166,12 +166,52 @@ export function makeCocoaModel() {
   for (let i = 0; i < 4; i++) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.06), std(0xfff6ea, { roughness: 1 })); m.position.set(Math.cos(i * 1.7) * 0.07, 0.14, Math.sin(i * 1.7) * 0.07); m.rotation.y = i; g.add(m); }
   return g;
 }
+// Snow rocket launcher: a green tube with a sight and grip (also the first-person model).
+export function makeLauncherModel() {
+  const g = new THREE.Group(), tube = std(0x3d6b3a, { roughness: 0.6, metalness: 0.2 }), dark = std(0x1d2128, { roughness: 0.5 }), band = std(0xffb347, { roughness: 0.5 });
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.95, 14), tube); t.rotation.x = Math.PI / 2; g.add(t);
+  for (const z of [-0.47, 0.47]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.095, 0.08, 14), dark); r.rotation.x = Math.PI / 2; r.position.z = z; g.add(r); }
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.079, 0.079, 0.06, 14), band); b.rotation.x = Math.PI / 2; b.position.z = -0.2; g.add(b);
+  const grip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.16, 0.07), dark); grip.position.set(0, -0.13, 0.08); grip.rotation.x = 0.25; g.add(grip);
+  const sight = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.07, 0.12), dark); sight.position.set(0.06, 0.1, -0.05); g.add(sight);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.16, 12), std(0xe8f4ff, { roughness: 0.3 })); tip.rotation.x = -Math.PI / 2; tip.position.z = -0.56; g.add(tip);
+  return g;
+}
+// The rocket in flight: snow-white body, orange fins, glowing tail.
+export function makeRocketModel() {
+  const g = new THREE.Group(), body = std(0xf4f9ff, { roughness: 0.35 }), fin = std(0xff8a2a, { roughness: 0.5 });
+  const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.5, 10), body); b.rotation.x = Math.PI / 2; g.add(b);
+  const n = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.2, 10), body); n.rotation.x = -Math.PI / 2; n.position.z = -0.35; g.add(n);
+  for (let i = 0; i < 4; i++) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.14, 0.14), fin); f.position.z = 0.2; f.rotation.z = i * Math.PI / 2; f.translateY(0.09); g.add(f); }
+  const fl = glow(0xffa040, 1.1); fl.position.z = 0.32; g.add(fl);
+  return g;
+}
+// Ice trap: a pale six-sided ice crystal.
+export function makeTrapModel() {
+  const g = new THREE.Group(), ice = std(0xbff4ff, { roughness: 0.05, metalness: 0.2, emissive: 0x2a9fd0, emissiveIntensity: 0.7, transparent: true, opacity: 0.85 });
+  const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), ice); c.scale.y = 1.6; g.add(c);
+  for (let i = 0; i < 6; i++) { const s = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.3, 6), ice); const a = i * Math.PI / 3; s.position.set(Math.cos(a) * 0.3, -0.2, Math.sin(a) * 0.3); s.rotation.z = Math.cos(a) * 0.9; s.rotation.x = -Math.sin(a) * 0.9; g.add(s); }
+  return g;
+}
+// Snow Mind: a glowing purple snow globe with a tiny snowman inside.
+export function makeMindModel() {
+  const g = new THREE.Group();
+  const globe = new THREE.Mesh(new THREE.SphereGeometry(0.34, 20, 16), std(0xd9b8ff, { roughness: 0.05, metalness: 0.1, emissive: 0x7b2fd0, emissiveIntensity: 0.8, transparent: true, opacity: 0.55 })); g.add(globe);
+  const snow = std(0xffffff, { roughness: 0.8 });
+  for (const [r, y] of [[0.11, -0.12], [0.08, 0.02], [0.06, 0.12]]) { const b = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), snow); b.position.y = y; g.add(b); }
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.3, 0.14, 18), std(0x4a2a6b, { roughness: 0.5 })); base.position.y = -0.36; g.add(base);
+  g.add(glow(0xc77dff, 1.6));
+  return g;
+}
 export function makePickup(kind, rifleModel) {
   const g = new THREE.Group();
   let model;
   if (kind === 'snipe') { model = rifleModel.clone(); model.visible = true; model.scale.setScalar(2.6); }
   else if (kind === 'blaster') { model = makeBlasterModel(); model.scale.setScalar(2.4); }
   else if (kind === 'bombs') { model = makeBombModel(); model.scale.setScalar(2.6); }
+  else if (kind === 'rocket') { model = makeLauncherModel(); model.scale.setScalar(1.6); model.rotation.y = Math.PI / 2; }
+  else if (kind === 'traps') { model = makeTrapModel(); model.scale.setScalar(1.4); }
+  else if (kind === 'mind') { model = makeMindModel(); model.scale.setScalar(1.2); }
   else { model = makeCocoaModel(); model.scale.setScalar(1.3); }
   g.add(model);
   const col = BEAM[kind];

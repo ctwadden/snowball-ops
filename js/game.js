@@ -1,9 +1,9 @@
 // Client side: renders the world, runs the local player, shows other players from host snapshots.
 import * as THREE from '../vendor/three.module.js';
-import { C, TEAMS, MODES, stepBall, throwVelocity, snipeVelocity, aimVelocity, bounceBall, esc, strMul, solveAim, ballHitsPlayer } from './shared.js';
-import { BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, HILLS, GYMS, CARS, nearGym, solidAt, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
+import { C, TEAMS, MODES, stepBall, throwVelocity, snipeVelocity, aimVelocity, bounceBall, esc, strMul, solveAim, ballHitsPlayer, homeRocket } from './shared.js';
+import { POND, BOXES, DYN, TREES, PILES, FLAG, FLAG_HOMES, POWER_SPOTS, TURRETS, TANK_HOME, HELI_HOME, WING, MAP, HILLS, GYMS, CARS, nearGym, solidAt, collide, groundAt, nearPile, addSnowman, removeSnowman, setVehicleBox } from './world.js';
 import { brickTextures, decorMaterials, buildSchool, buildBus, buildCars, buildGrounds, buildPortable } from './decor.js';
-import { makeFpArms, poseFpArms, makePickup, makePatrol, makeTurret, makeTank, makeBlasterModel, makeBombModel, makeHeli, snowChunk, glow, makeJet, makeDrone, makeHill, makeGymStation, makeGymSign, makeBullseye } from './extras.js';
+import { makeLauncherModel, makeRocketModel, makeTrapModel, makeFpArms, poseFpArms, makePickup, makePatrol, makeTurret, makeTank, makeBlasterModel, makeBombModel, makeHeli, snowChunk, glow, makeJet, makeDrone, makeHill, makeGymStation, makeGymSign, makeBullseye } from './extras.js';
 import { makeAvatar, animateAvatar, setFace, hitAvatar } from './avatar.js';
 import { loadImage, safeFaceData, defaultFace } from './face.js';
 import { play, initAudio } from './sfx.js';
@@ -52,6 +52,7 @@ export class Game {
     this.ammo = C.AMMO_MAX; this.charge = 0; this.charging = false; this.lastThrow = 0; this.refillAcc = 0;
     this.keys = {}; this.stick = { x: 0, y: 0 }; this.touch = false; this.tx = (t) => t; this.locked = false; this.sens = Number(localStorage.getItem('snowops.sens') || 1);
     this.netAcc = 0; this.localBallSeq = 0; this.warmth = C.WARM_MAX; this.caps = { red: 0, blue: 0 }; this.flagState = null; this.snipe = 0; this.zoomHeld = false; this.snowmen = new Map(); this.jacketT = 0;
+    this.rockets = 0; this.lastLRocket = 0; this.traps = 0; this.trapMeshes = new Map(); this.mind = null;
     this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliDriver = null; this.heliGun = false; this.heliGunner = null; this.lastRocket = 0; this.rocketHeld = false; this.aimPt = null; this.str = 0; this.reps = 0; this.lifting = -1; this.liftPh = 0; this.liftZone = 0.5; this.liftLock = 0; this.curlT = 0; this.liftAlt = false; this.lastQTip = 0; this.aimHelp = localStorage.getItem('snowops.aimhelp') !== '0'; this.hl = null; this.debris = []; this.aimingBomb = false; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = 0; this.enemyDroneUntil = 0; this.strikeFx = []; this.hz = null; this.typing = false; this.qcOpen = false; this.pings = []; this.mutedIds = new Set(); this.voice = null; this.peerIdOf = (id) => id; this.medals = 0; this.roundXp = 0; this.turretUsers = TURRETS.map(() => null); this.tankDriver = null; this.tk = null; this.mgHeat = 0; this.lastMg = 0; this.lastShell = 0; this.mouseDown = false; this.shake = 0; this.protect = false;
     this.noRender = Q.has('norender');
     this.stats = { snaps: 0, throwsSeen: 0, hitsSeen: 0, jacketsSeen: 0 };
@@ -148,8 +149,12 @@ export class Game {
 
     // Ground.
     const groundTex = this._tex('tex_snow', 26);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(220, 200), new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTex, roughness: 0.95 }));
-    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; S.add(ground);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(300, 300), new THREE.MeshStandardMaterial({ color: 0xffffff, map: groundTex, roughness: 0.95 }));
+    ground.rotation.x = -Math.PI / 2; ground.position.z = 22; ground.receiveShadow = true; S.add(ground);
+    // Back Field: the frozen pond (walkable ice) and a pine roof on each ice-fishing hut.
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(POND.r, 48), new THREE.MeshStandardMaterial({ color: 0xbfe3f5, roughness: 0.08, metalness: 0.15 }));
+    pond.rotation.x = -Math.PI / 2; pond.position.set(POND.x, 0.02, POND.z); pond.receiveShadow = true; S.add(pond);
+    for (const b of BOXES) if (b.kind === 'hut') { const r = new THREE.Mesh(new THREE.ConeGeometry(2.1, 1.1, 4), M.white); r.rotation.y = Math.PI / 4; r.position.set(b.x, b.y0 + b.h + 0.55, b.z); r.castShadow = true; S.add(r); }
     const asphalt = new THREE.Mesh(new THREE.PlaneGeometry(44, 26), new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._tex('tex_asphalt', 4), roughness: 0.95 }));
     asphalt.rotation.x = -Math.PI / 2; asphalt.position.set(10, 0.012, 0); asphalt.receiveShadow = true; S.add(asphalt);
 
@@ -353,12 +358,13 @@ export class Game {
     const bank = new THREE.SphereGeometry(1, 14, 8);
     const put = (x, z, sx, sz) => { const m = new THREE.Mesh(bank, M.white); m.scale.set(sx, 1.6, sz); m.position.set(x, -0.2, z); m.receiveShadow = true; S.add(m); };
     for (let x = MAP.minX; x <= MAP.maxX; x += 5) put(x + Math.random(), MAP.maxZ + 1.5, 3.4, 2.2);
-    for (let z = -26; z <= MAP.maxZ; z += 5) { put(MAP.minX - 1.5, z + Math.random(), 2.2, 3.4); put(MAP.maxX + 1.5, z + Math.random(), 2.2, 3.4); }
+    for (let z = MAP.minZ; z <= MAP.maxZ; z += 5) { put(MAP.minX - 1.5, z + Math.random(), 2.2, 3.4); put(MAP.maxX + 1.5, z + Math.random(), 2.2, 3.4); }
+    for (const s of [-1, 1]) for (let x = 42; x <= -MAP.minX; x += 5) put(s * x, MAP.minZ - 1.5, 3.4, 2.2);
     // Distant trees ring for depth.
     for (let i = 0; i < 40; i++) {
-      const a = (i / 40) * Math.PI * 2, r = 85 + Math.random() * 20;
+      const a = (i / 40) * Math.PI * 2, r = 105 + Math.random() * 20;
       const t = new THREE.Mesh(new THREE.ConeGeometry(3 + Math.random() * 2, 12 + Math.random() * 6, 7), this.M.pine);
-      t.position.set(Math.cos(a) * r, 6, Math.sin(a) * r); S.add(t);
+      t.position.set(Math.cos(a) * r, 6, 22 + Math.sin(a) * r); S.add(t);
     }
   }
 
@@ -398,6 +404,7 @@ export class Game {
       if (e.code === 'Digit5' && !e.repeat) this.callIn('strike');
       if (e.code === 'KeyE' && !e.repeat) this.useKey();
       if (e.code === 'KeyG' && !e.repeat) this.pressGrenade();
+      if (e.code === 'KeyI' && !e.repeat) this.placeTrap();
       if (e.code === 'KeyX' && !e.repeat) this.swapWeapon();
     };
     this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyV') this.pushToTalk(false); if (e.code === 'KeyG') this.releaseGrenade(); if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
@@ -433,6 +440,7 @@ export class Game {
     this.mouseDown = true;
     if (this.inTank || this.inHeli || this.mount >= 0) return;
     if (this.zoom) this.fireSnipe();
+    else if (this.rockets > 0 && this.weapon === 'rocket') this.fireLauncher();
     else if (this.blast > 0 && this.weapon === 'blaster') this.startBlast();
     else this.startCharge();
   }
@@ -446,7 +454,32 @@ export class Game {
   pressGrenade() { if (this.bombs > 0 && this.alive && !this.inTank && !this.inHeli && this.mount < 0) this.aimingBomb = true; else if (this.bombs < 1) { play('empty'); this.toast('No snow grenades. Grab some at a red beam.'); } }
   releaseGrenade() { if (this.aimingBomb) { this.aimingBomb = false; this.throwBomb(); } }
   callGunner() { if (!(this.inHeli && !this.heliGun)) return; if (this.heliGunner) this.toast('You already have a gunner.'); else this.send({ t: 'gunner' }); }
-  swapWeapon() { if (this.blast > 0) { this.weapon = this.weapon === 'blaster' ? 'balls' : 'blaster'; this.stopBlast(); this.updateHud(); } }
+  // X / 🔁 cycles through what you're carrying: snowballs → blaster → rocket launcher.
+  swapWeapon() {
+    const have = ['balls', ...(this.blast > 0 ? ['blaster'] : []), ...(this.rockets > 0 ? ['rocket'] : [])];
+    if (have.length < 2) return;
+    this.weapon = have[(Math.max(0, have.indexOf(this.weapon)) + 1) % have.length]; this.stopBlast(); this.updateHud();
+  }
+  // Snow rocket launcher: fires straight, then steers toward the tank or chopper.
+  fireLauncher() {
+    const now = performance.now() / 1000;
+    if (!this.alive || this.rockets < 1 || this.phase === 'end' || now - this.lastLRocket < C.LROCKET_EVERY) return;
+    this.lastLRocket = now; this.rockets--;
+    const eye = this.eyePos(), d = this.aimDir();
+    const o = eye.clone().addScaledVector(d, 0.9).add(new THREE.Vector3(Math.cos(this.yaw) * 0.18, -0.08, -Math.sin(this.yaw) * 0.18));
+    const oa = [+o.x.toFixed(3), +o.y.toFixed(3), +o.z.toFixed(3)], va = [d.x * C.LROCKET_SPEED, d.y * C.LROCKET_SPEED, d.z * C.LROCKET_SPEED].map((n) => +n.toFixed(3));
+    this.addBall('L' + this.localBallSeq++, this.myId, oa, va, 'lrocket');
+    this.send({ t: 'th', o: oa, v: va, k: 'lrocket' });
+    this.shake = Math.max(this.shake || 0, 0.3); this.burst(oa, 10, 0.5); play('cannon', 0.7);
+    if (this.rockets < 1) { this.weapon = 'balls'; this.toast('Out of rockets. Find another launcher at an orange beam.'); }
+    this.updateHud();
+  }
+  // Hide an ice trap at your feet. Your team sees it; the enemy doesn't.
+  placeTrap() {
+    if (this.traps < 1) { this.toast('No ice traps. Grab some at a light-blue beam.'); return; }
+    if (!this.alive || this.inTank || this.inHeli || this.mount >= 0 || this.phase === 'end') return;
+    this.send({ t: 'trap' }); play('pickup', 0.6);
+  }
   // Movement from the keyboard plus the on-screen stick (iPad).
   moveAxes() {
     const K = this.keys, m = this.stick || { x: 0, y: 0 };
@@ -932,6 +965,30 @@ export class Game {
     const pts = new THREE.Points(gm, new THREE.PointsMaterial({ size, map: this.flakeTex, transparent: true, opacity: 0.45, depthWrite: false }));
     this.scene.add(pts); this.particles.push({ pts, vel, life, max: life, grav: -0.15, op: 0.45 });
   }
+  // Smoke from a damaged vehicle: grey when hurt, thick black (plus sparks) when it's about to blow.
+  smoke(at, dark) {
+    if (this.noRender || !at) return;
+    const n = 3, pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { pos.set([at[0] + (Math.random() - 0.5) * 0.9, at[1] + Math.random() * 0.3, at[2] + (Math.random() - 0.5) * 0.9], i * 3); vel.push([(Math.random() - 0.5) * 0.7, 1.5 + Math.random() * 1.0, (Math.random() - 0.5) * 0.7]); }
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const size0 = dark ? 1.5 : 1.3;
+    const pts = new THREE.Points(gm, new THREE.PointsMaterial({ size: size0, map: this.flakeTex, color: dark ? 0x26262b : 0x5d636b, transparent: true, opacity: 0.6, depthWrite: false }));
+    this.scene.add(pts); this.particles.push({ pts, vel, life: dark ? 2.8 : 2.2, max: dark ? 2.8 : 2.2, grav: -0.25, op: dark ? 0.62 : 0.55, size0, grow: dark ? 3.2 : 2.6 });
+  }
+  sparks(at) {
+    if (this.noRender || !at) return;
+    const n = 4, pos = new Float32Array(n * 3), vel = [];
+    for (let i = 0; i < n; i++) { pos.set(at, i * 3); vel.push([(Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3]); }
+    const gm = new THREE.BufferGeometry(); gm.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    const pts = new THREE.Points(gm, new THREE.PointsMaterial({ size: 0.18, map: this.flakeTex, color: 0xff8a2a, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+    this.scene.add(pts); this.particles.push({ pts, vel, life: 0.6, max: 0.6, grav: 6 });
+  }
+  damageSmoke(dt, frac, at) {
+    if (!(frac < 0.6) || frac <= 0) return;
+    const dark = frac < 0.3;
+    if (Math.random() < dt * (dark ? 8 : 7)) this.smoke(at, dark);
+    if (dark && Math.random() < dt * 5) this.sparks(at);
+  }
   boomFx(at, big) {
     this.burst(at, big ? 70 : 45, big ? 1.8 : 1.4);
     if (!this.noRender) {
@@ -985,6 +1042,8 @@ export class Game {
         (msg.powers || []).forEach((on, i) => { if (this.powerMeshes[i]) this.powerMeshes[i].visible = !!on; });
         (msg.tur || []).forEach((u, i) => { this.turretUsers[i] = u; });
         this.tankDriver = msg.tank || null; this.heliDriver = msg.heli || null;
+        for (const tr of msg.traps || []) this.addTrapVisual(tr);
+        this.mind = msg.mind ? { owner: msg.mind[0], team: msg.mind[1] || null, left: msg.mind[2] } : null;
         this.onEvent('welcome', msg);
         this.updateHud();
         break;
@@ -1005,6 +1064,8 @@ export class Game {
           if (!p.seen) { p.cur.copy(p.tgt); p.seen = true; }
         }
         this.flagState = msg.fl || null;
+        { const was = this.mind; this.mind = msg.mi ? { owner: msg.mi[0], team: msg.mi[1] || null, left: msg.mi[2] } : null; if (was && !this.mind) this.updateHud(); }
+        for (const [id, x, y, z, ry] of msg.sm || []) { const m = this.snowmen.get(id); if (m) { m.tgt = [x, y, z]; m.ry = ry; m.army = true; } }
         this.hz = msg.hz || null; if (msg.cp) this.caps = msg.cp;
         (msg.pt || []).forEach(([x, y, z, ry, al, hp], i) => {
           const m = this.patrolMeshes[i]; if (!m) return;
@@ -1019,7 +1080,7 @@ export class Game {
         this.stats.throwsSeen++;
         if (msg.by === this.myId) break;
         this.addBall('H' + msg.id, msg.by, msg.o, msg.v, msg.k);
-        { const p = this.players.get(msg.by); if (p) { if (!msg.k || msg.k === 'bomb') p.av.throwT = 0.3; this.play3d({ snipe: 'snipe', mg: 'mg', shell: 'cannon' }[msg.k] || 'throw', p.cur); } }
+        { const p = this.players.get(msg.by); if (p) { if (!msg.k || msg.k === 'bomb') p.av.throwT = 0.3; this.play3d({ snipe: 'snipe', mg: 'mg', shell: 'cannon', lrocket: 'cannon' }[msg.k] || 'throw', p.cur); } }
         if (String(msg.by).startsWith('patrol')) { const m = this.patrolMeshes[+msg.by.slice(6)]; if (m) { m.armT = 0.4; this.play3d('throw', m.cur); } }
         if (msg.k === 'mg') { const i = this.turretUsers.indexOf(msg.by); if (i >= 0) this.turretMeshes[i].userData.spin = 0.25; if (msg.by === this.heliDriver) this.heliMesh.userData.spin = 0.25; }
         break;
@@ -1030,7 +1091,7 @@ export class Game {
         if (msg.k !== 'blast' || msg.fz) this.burst(msg.at, msg.k === 'mg' ? 8 : 26);
         if (msg.k !== 'blast' && msg.k !== 'bomb' && msg.k !== 'shell') this.removeBallNear(msg.at);
         const v = this.players.get(msg.v);
-        const how = { strike: '❄ BLIZZARD STRIKE', bomb: '❄ SNOW GRENADE', shell: '❄ SNOW TANK', blast: '🌬 BLIZZARD BLASTER', mg: 'SNOW GUN', snipe: '🎯 SNIPED' }[msg.k];
+        const how = { strike: '❄ BLIZZARD STRIKE', bomb: '❄ SNOW GRENADE', shell: '❄ SNOW TANK', blast: '🌬 BLIZZARD BLASTER', mg: 'SNOW GUN', snipe: '🎯 SNIPED', lrocket: '🚀 SNOW ROCKET', trap: '🧊 ICE TRAP' }[msg.k];
         if (msg.fz) this.addFeed(`${tag(msg.by)} <span class="fz">❄ froze ❄</span> ${tag(msg.v)}${how ? ` <span class="hs">${how}</span>` : msg.head ? ' <span class="hs">HEADSHOT</span>' : ''}`);
         if (msg.v === this.myId) {
           this.damageDir(msg.by);
@@ -1070,13 +1131,45 @@ export class Game {
       case 'pw':
         if (this.powerMeshes[msg.i]) this.powerMeshes[msg.i].visible = !!msg.on;
         { const k = msg.kind || POWER_SPOTS[msg.i]?.kind;
-          const label = { snipe: '<b style="color:#7fd0ff">FROST SCOPE</b> 🎯', blaster: '<b style="color:#8ff7ff">BLIZZARD BLASTER</b> 🌬', bombs: '<b style="color:#ff6a5a">SNOW GRENADES</b> ❄', cocoa: '<b style="color:#ffb347">HOT CHOCOLATE</b> ☕' }[k];
+          const label = { snipe: '<b style="color:#7fd0ff">FROST SCOPE</b> 🎯', blaster: '<b style="color:#8ff7ff">BLIZZARD BLASTER</b> 🌬', bombs: '<b style="color:#ff6a5a">SNOW GRENADES</b> ❄', cocoa: '<b style="color:#ffb347">HOT CHOCOLATE</b> ☕', rocket: '<b style="color:#ff9a3a">ROCKET LAUNCHER</b> 🚀', traps: '<b style="color:#7ff0ff">ICE TRAPS</b> 🧊', mind: '<b style="color:#c77dff">SNOW MIND</b> 🧠' }[k];
           if (!msg.on && msg.by && k !== 'cocoa') this.addFeed(`${tag(msg.by)} picked up the ${label}`);
           if (!msg.on && msg.by && k === 'cocoa') this.addFeed(`${tag(msg.by)} drank a ${label}`); }
         break;
+      case 'trap': {
+        if (msg.ev === 'set') { this.addTrapVisual(msg.tr); if (msg.tr[4] === this.myId) { this.traps = msg.left; this.toast('🧊 Ice trap hidden. Lure them over it!'); this.updateHud(); } }
+        else if (msg.ev === 'gone') this.removeTrapVisual(msg.id);
+        else if (msg.ev === 'clear') for (const id of [...this.trapMeshes.keys()]) this.removeTrapVisual(id);
+        else if (msg.ev === 'snap') {
+          this.removeTrapVisual(msg.id);
+          const at = msg.at; this.burst([at[0], at[1] + 0.5, at[2]], 60, 1.2);
+          if (!this.noRender) { const c = makeTrapModel(); c.scale.setScalar(3.2); c.position.set(at[0], at[1] + 0.9, at[2]); this.scene.add(c); setTimeout(() => this.scene.remove(c), 2500); }
+          this.play3d('frozen', new THREE.Vector3(at[0], at[1], at[2]));
+          if (msg.v === this.myId) this.toast('🧊 You stepped on a hidden ice trap!');
+          else if (msg.by === this.myId) this.medalPop('ICE TRAP!', '+100', false);
+        }
+        break;
+      }
+      case 'mind': {
+        if (msg.ev === 'on') {
+          this.mind = { owner: msg.by, team: msg.team || null, left: msg.s };
+          const mine = msg.by === this.myId || (msg.team && msg.team === this.myTeam());
+          this.toast(msg.by === this.myId ? '🧠 SNOW MIND! Your team’s snowmen and the Frosty Patrol attack the enemy for 20 seconds. Build more snowmen to grow your army!' : mine ? `🧠 ${esc(name(msg.by))} took over the snowmen! They’re fighting for your team for 20 seconds.` : `⚠ ${esc(name(msg.by))} took over the snowmen! Watch out for 20 seconds.`);
+          this.addFeed(`${tag(msg.by)} grabbed the <b style="color:#c77dff">SNOW MIND</b> 🧠`);
+          play('horn');
+        } else if (msg.ev === 'off') {
+          this.mind = null;
+          for (const sm of msg.sm || []) { const m = this.snowmen.get(sm[0]); if (m) { m.tgt = [sm[1], sm[2], sm[3]]; } }
+          for (const m of this.snowmen.values()) m.army = false;
+          this.toast('🧠 The Snow Mind wore off. The snowmen stand still again.');
+        }
+        this.updateHud();
+        break;
+      }
       case 'power':
         if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(this.touch ? `FROST SCOPE: ${msg.shots} shots. Left thumb: tap 🔭 ZOOM, then 🎯 SHOOT. Right thumb aims.` : `FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); }
         if (msg.kind === 'blaster') { this.blast = msg.fuel; if (msg.fuel > 0) { this.weapon = 'blaster'; play('jingle'); this.toast('BLIZZARD BLASTER: hold left-click to spray frost up close. X switches back to snowballs.'); } else { this.stopBlast(); this.weapon = 'balls'; } }
+        if (msg.kind === 'rocket') { this.rockets = msg.rockets; if (msg.rockets > 0) { this.weapon = 'rocket'; play('jingle'); this.toast(this.touch ? `🚀 ROCKET LAUNCHER ×${msg.rockets}: tap 🚀 FIRE. Rockets steer toward the Snow Tank and Snow Chopper. 🔁 switches back to snowballs.` : `🚀 ROCKET LAUNCHER ×${msg.rockets}: left-click fires. Rockets steer toward the Snow Tank and Snow Chopper. X switches back to snowballs.`); } }
+        if (msg.kind === 'traps') { this.traps = msg.traps; play('jingle'); this.toast(this.touch ? `🧊 ICE TRAPS ×${msg.traps}: tap 🧊 TRAP to hide one at your feet. Your team can see them; the enemy can't. Anyone who steps on one freezes solid!` : `🧊 ICE TRAPS ×${msg.traps}: press I to hide one at your feet. Your team can see them; the enemy can't. Anyone who steps on one freezes solid!`); }
         if (msg.kind === 'bombs') { this.bombs = msg.bombs; play('jingle'); this.toast(`SNOW GRENADES ×${msg.bombs}: hold G to aim (the arc shows where it bursts), let go to throw.`); }
         if (msg.kind === 'cocoa') { this.toastyUntil = performance.now() / 1000 + msg.s; this.warmth = C.WARM_MAX; play('slurp'); this.toast('☕ Hot chocolate! Fully warm, and Toasty: hits do half for 10 seconds.'); }
         this.updateHud();
@@ -1114,7 +1207,8 @@ export class Game {
       case 'gunner': if (!msg.ok) this.toast(msg.why === 'low' ? 'Fly down low first so a bot can hop on the gun.' : MODES[this.mode]?.teams ? 'No bot team mates around. Add bots from the Esc menu.' : 'No bots around. Add bots from the Esc menu.'); break;
       case 'boom': {
         this.removeBallNear(msg.at, msg.k, 64);
-        this.boomFx(msg.at, msg.k === 'bomb' || msg.k === 'strike'); if (msg.k === 'strike') this.burst(msg.at, 50, 1.6);
+        this.boomFx(msg.at, msg.k === 'bomb' || msg.k === 'strike' || msg.k === 'lrocket'); if (msg.k === 'strike' || msg.k === 'lrocket') this.burst(msg.at, 50, 1.6);
+        if (msg.k === 'lrocket') for (let i = 0; i < 6; i++) this.smoke(msg.at, true);
         break;
       }
       case 'pthit': { const m = this.patrolMeshes[msg.i]; if (m) { m.wob = 0.4; this.burst(msg.at, 18); for (let i = 0; i < 4; i++) this.chunk(msg.at, 0.07 + Math.random() * 0.08, 4); } this.removeBallNear(msg.at); break; }
@@ -1179,7 +1273,7 @@ export class Game {
         this.phase = msg.phase; this.mode = msg.mode; this.timeLeft = msg.tl; if (msg.caps) this.caps = msg.caps;
         for (const p of msg.roster) { const q = this.players.get(p.id); if (q) { Object.assign(q.info, p); this.recolor(q); } else if (p.id === this.myId) this.selfInfo = p; }
         this.applyMyColor();
-        if (msg.phase === 'play') { this.ammo = C.AMMO_MAX; this.snipe = 0; this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliGun = false; this.heliGunner = null; this.myHeli = null; this.str = 0; this.reps = 0; this.stopLift(); this.heliDriver = null; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = this.enemyDroneUntil = 0; this.medals = 0; this.roundXp = 0; this.turretUsers.fill(null); this.tankDriver = null; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
+        if (msg.phase === 'play') { this.rockets = 0; this.traps = 0; this.mind = null; this.ammo = C.AMMO_MAX; this.snipe = 0; this.blast = 0; this.blasting = false; this.weapon = 'balls'; this.bombs = 0; this.toastyUntil = 0; this.mount = -1; this.inTank = false; this.inHeli = false; this.heliGun = false; this.heliGunner = null; this.myHeli = null; this.str = 0; this.reps = 0; this.stopLift(); this.heliDriver = null; this.rewards = { drone: 0, strike: 0 }; this.streak = 0; this.droneUntil = this.enemyDroneUntil = 0; this.medals = 0; this.roundXp = 0; this.turretUsers.fill(null); this.tankDriver = null; this.balls.forEach((b) => this.scene.remove(b.mesh)); this.balls.clear(); play('horn'); }
         if (msg.phase === 'end') { play('horn'); this.awards = msg.awards || []; this.endStats = msg.stats || []; }
         this.onEvent('phase', msg); this.updateHud();
         break;
@@ -1326,6 +1420,10 @@ export class Game {
   }
 
   addBall(key, by, o, v, k) {
+    if (k === 'lrocket') {
+      const mesh = makeRocketModel(); mesh.position.set(o[0], o[1], o[2]); mesh.lookAt(o[0] + v[0], o[1] + v[1], o[2] + v[2]); this.scene.add(mesh);
+      this.balls.set(key, { by, p: o.slice(), v: v.slice(), life: 0, mesh, k, g: C.LROCKET_G }); return;
+    }
     const snipe = k === 'snipe';
     const mesh = k === 'bomb' ? this.bombProto.clone() : new THREE.Mesh(snipe ? this.icicleGeo : this.ballGeo, snipe ? this.icicleMat : this.ballMat); mesh.castShadow = true;
     if (k === 'mg') mesh.scale.setScalar(0.6);
@@ -1363,6 +1461,26 @@ export class Game {
     removeSnowman(id); this.shatter(m.g); this.scene.remove(m.g); this.snowmen.delete(id);
     this.burst([m.g.position.x, m.g.position.y + 1.0, m.g.position.z], 60, 1.4);
     this.play3d('boom', m.g.position);
+  }
+  // Ice traps: drawn only for the team that set them (or just you, in free-for-all).
+  addTrapVisual([id, x, y, z, owner, team]) {
+    if (this.trapMeshes.has(id)) return;
+    const mine = owner === this.myId || (team && team === this.myTeam());
+    const g = new THREE.Group(); g.position.set(x, y + 0.03, z); g.userData = { mine };
+    if (mine && !this.noRender) {
+      const ring = new THREE.Mesh(new THREE.RingGeometry(C.TRAP_R - 0.15, C.TRAP_R, 28), new THREE.MeshBasicMaterial({ color: 0x7ff0ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false }));
+      ring.rotation.x = -Math.PI / 2; g.add(ring);
+      const c = makeTrapModel(); c.scale.setScalar(0.6); c.position.y = 0.25; g.add(c);
+    }
+    this.scene.add(g); this.trapMeshes.set(id, g);
+  }
+  removeTrapVisual(id) { const g = this.trapMeshes.get(id); if (g) { this.scene.remove(g); this.trapMeshes.delete(id); } }
+  myTeam() { return this.selfInfo?.team || null; }
+  sameTeam(a, b) {
+    if (a === b) return true;
+    const tm = (id) => id === this.myId ? this.myTeam() : this.players.get(id)?.info.team;
+    const ta = tm(a), tb = tm(b);
+    return !!(ta && tb && ta === tb);
   }
   removeBallNear(at, kind, maxD2 = 4) {
     if (!at) return;
@@ -1447,9 +1565,12 @@ export class Game {
       if (this.snipe > 0) items.push(this.touch ? `🎯 FROST SCOPE ×${this.snipe} <small>left: 🔭 zoom · 🎯 shoot · right thumb aims</small>` : `🎯 FROST SCOPE ×${this.snipe} <small>right-click zoom · left-click fire</small>`);
       if (this.blast > 0) items.push(`🌬 BLASTER ${Math.ceil(this.blast / C.BLAST_FUEL * 100)}% <small>${this.weapon === 'blaster' ? 'hold left-click to spray · X for snowballs' : 'X to switch to the blaster'}</small>`);
       if (this.bombs > 0) items.push(`❄ SNOW GRENADE ×${this.bombs} <small>hold G to aim · let go to throw</small>`);
+      if (this.rockets > 0) items.push(this.touch ? `🚀 ROCKETS ×${this.rockets} <small>${this.weapon === 'rocket' ? 'FIRE launches · steers toward the tank & chopper · 🔁 switches' : '🔁 to switch to the launcher'}</small>` : `🚀 ROCKETS ×${this.rockets} <small>${this.weapon === 'rocket' ? 'left-click fires · steers toward the tank & chopper · X switches' : 'X to switch to the launcher'}</small>`);
+      if (this.traps > 0) items.push(this.touch ? `🧊 ICE TRAPS ×${this.traps} <small>tap 🧊 to hide one at your feet</small>` : `🧊 ICE TRAPS ×${this.traps} <small>press I to hide one at your feet</small>`);
     }
     if (this.rewards.drone) items.push(`🛸 SNOW DRONE ×${this.rewards.drone} <small>press 4: enemies show on radar</small>`);
     if (this.rewards.strike) items.push(`❄ BLIZZARD STRIKE ×${this.rewards.strike} <small>aim at the ground, press 5</small>`);
+    if (this.mind) { const mine = this.mind.owner === this.myId || (this.mind.team && this.mind.team === this.myTeam()); items.push(mine ? `🧠 SNOW MIND ${this.mind.left}s <small>your snowmen attack · build more to grow the army</small>` : `⚠ ENEMY SNOW MIND ${this.mind.left}s <small>their snowmen are coming</small>`); }
     if (this.toastyUntil > nowS) items.push(`☕ TOASTY ${Math.ceil(this.toastyUntil - nowS)}s <small>hits do half</small>`);
     if (items.length) { ph.innerHTML = this.tx(items.map((x) => `<div>${x}</div>`).join('')); ph.classList.remove('hidden'); } else ph.classList.add('hidden');
     document.body.classList.toggle('toasty', this.toastyUntil > nowS);
@@ -1552,7 +1673,15 @@ export class Game {
     // Balls.
     for (const [k, b] of this.balls) {
       const prev = b.p.slice();
+      if (b.k === 'lrocket') {
+        const tg = [], foe = (d) => !(d && (d === b.by || this.sameTeam(d, b.by)));
+        if (this.tankVis.alive && foe(this.tankDriver)) tg.push([this.tankVis.x, 1.1, this.tankVis.z]);
+        if (this.heliVis.alive && foe(this.heliDriver)) tg.push([this.heliVis.x, this.heliVis.y + 1.2, this.heliVis.z]);
+        homeRocket(b, tg, dt);
+        if (!this.noRender && Math.random() < 0.6) this.puff([b.p[0] - b.v[0] * 0.012, b.p[1] - b.v[1] * 0.012, b.p[2] - b.v[2] * 0.012], 2, 0.5, 0.9);
+      }
       const hit = stepBall(b, dt);
+      if (b.k === 'lrocket') b.mesh.lookAt(b.p[0] + b.v[0], b.p[1] + b.v[1], b.p[2] + b.v[2]);
       if (b.k === 'bomb') {
         if (hit && hit.type === 'world') bounceBall(b, prev);
         b.mesh.position.set(b.p[0], b.p[1], b.p[2]); b.mesh.rotation.x += dt * 8;
@@ -1573,7 +1702,8 @@ export class Game {
       const gr = P.grav ?? 12;
       P.vel.forEach((v, j) => { v[1] -= gr * dt; arr[j * 3] += v[0] * dt; arr[j * 3 + 1] = Math.max(0.03, arr[j * 3 + 1] + v[1] * dt); arr[j * 3 + 2] += v[2] * dt; });
       P.pts.geometry.attributes.position.needsUpdate = true; P.pts.material.opacity = Math.max(0, P.life / (P.max || 0.7)) * (P.op || 1);
-      if (P.life <= 0) { this.scene.remove(P.pts); P.pts.geometry.dispose(); this.particles.splice(i, 1); }
+      if (P.grow) P.pts.material.size = P.size0 + P.grow * ((P.max || 0.7) - P.life);
+      if (P.life <= 0) { this.scene.remove(P.pts); P.pts.geometry.dispose(); P.pts.material.dispose(); this.particles.splice(i, 1); }
     }
     // Remote players.
     for (const p of this.players.values()) {
@@ -1618,7 +1748,21 @@ export class Game {
       // Keep the sharp shadow area centred on us.
       this.sun.position.set(this.pos.x - 40, 45, this.pos.z + 30); this.sun.target.position.copy(this.pos);
       this.updateVehicles(dt, now);
-      for (const m of this.snowmen.values()) {
+      for (const [id, m] of this.snowmen) {
+        if (m.tgt) {
+          // Mind-controlled snowmen waddle after their target (host sends where they are).
+          const P = m.g.position, k = Math.min(1, dt * 8), gap = Math.hypot(m.tgt[0] - P.x, m.tgt[2] - P.z);
+          if (gap > 6) P.set(m.tgt[0], m.tgt[1], m.tgt[2]); else { P.x += (m.tgt[0] - P.x) * k; P.y += (m.tgt[1] - P.y) * k; P.z += (m.tgt[2] - P.z) * k; }
+          const d = (m.ry ?? m.g.rotation.y) - m.g.rotation.y; m.g.rotation.y += Math.atan2(Math.sin(d), Math.cos(d)) * k;
+          removeSnowman(id); addSnowman(id, P.x, P.z, P.y);
+          m.hop = gap > 0.03 ? (m.hop || 0) + dt * 9 : 0; m.g.position.y += gap > 0.03 ? Math.abs(Math.sin(m.hop)) * 0.12 * k : 0;
+          if (gap < 0.01 && !m.army) m.tgt = null;
+        }
+        if (!!m.army !== !!m.auraOn) {
+          m.auraOn = !!m.army;
+          if (m.army && !m.aura) { m.aura = glow(0xc77dff, 2.4); m.aura.position.y = 1.4; m.g.add(m.aura); }
+          if (m.aura) m.aura.visible = !!m.army;
+        }
         m.grow = Math.min(1, m.grow + dt * 3); const sc = 1 - Math.pow(1 - m.grow, 3);
         m.wobble = Math.max(0, (m.wobble || 0) - dt);
         m.g.scale.setScalar(Math.max(0.01, sc)); m.g.rotation.z = Math.sin(now * 40) * m.wobble * 0.3;
@@ -1661,6 +1805,7 @@ export class Game {
     const tm = this.tankMesh; tm.position.set(V.x, 0, V.z); tm.rotation.y = V.ry;
     tm.userData.tur.rotation.y = V.ty - V.ry; tm.userData.pitch.rotation.x = Math.max(-0.2, Math.min(0.45, V.tp));
     tm.userData.tag.visible = !this.inTank;
+    if (V.alive && this.tk) this.damageSmoke(dt, this.tk.hp / C.TANK_HP, [V.x - Math.sin(V.ry) * 0.6, 1.7, V.z - Math.cos(V.ry) * 0.6]);
     // Snow chopper.
     {
       const W = this.heliVis, H = this.inHeli && this.myHeli ? { x: this.myHeli.x, y: this.myHeli.y, z: this.myHeli.z, ry: this.myHeli.ry, tp: this.pitch, al: 1, vx: this.myHeli.vx, vz: this.myHeli.vz } : this.hl ? { x: this.hl[0], y: this.hl[1], z: this.hl[2], ry: this.hl[3], tp: this.hl[4], al: this.hl[7] } : null;
@@ -1683,6 +1828,7 @@ export class Game {
       if (gunner) { let gy = gunner.ry - W.ry; gy = Math.atan2(Math.sin(gy), Math.cos(gy)); U.gun.rotation.set(Math.max(-1.2, Math.min(0.3, gunner.rx)), gy, 0, 'YXZ'); }
       else U.gun.rotation.set(Math.max(-0.9, Math.min(0.3, W.tp)), 0, 0);
       U.tag.visible = !this.inHeli;
+      if (W.alive && this.hl) this.damageSmoke(dt, this.hl[5] / C.HELI_HP, [W.x + Math.sin(W.ry) * 1.2, W.y + 2.1, W.z + Math.cos(W.ry) * 1.2]);
       U.spin = Math.max(0, (U.spin || 0) - dt); if (U.spin > 0) U.barrels.rotation.z += dt * 30;
       if (W.rpm > 0.3 && W.alive) {
         this._rotorT = (this._rotorT || 0) - dt;
@@ -1896,10 +2042,14 @@ export class Game {
     this.curlT = Math.max(0, this.curlT - dt);
     const lift = this.lifting >= 0 ? (this.curlT > 0 ? Math.sin((1 - this.curlT / 0.45) * Math.PI) : 0.04 + Math.sin(now * 3) * 0.03) : null;
     poseFpArms(this.fpArms, { dt, now, charging: this.charging, charge: this.charge, throwT: this.fpThrowT, scoop: this.scooping, lunge: this.fpLungeT, moveK, bob, swayX: this.swayX, swayY: this.swayY, lift, liftAlt: this.liftAlt });
-    const holdingGun = this.snipe > 0 || (this.blast > 0 && this.weapon === 'blaster');
+    const rocketUp = this.rockets > 0 && this.weapon === 'rocket';
+    const holdingGun = this.snipe > 0 || (this.blast > 0 && this.weapon === 'blaster') || rocketUp;
+    if (!this.fpLauncher) { const L = makeLauncherModel(); L.visible = false; L.scale.setScalar(0.7); this.camera.add(L); this.fpLauncher = L; }
+    this.fpLauncher.visible = this.alive && rocketUp && !this.zoom;
+    if (this.fpLauncher.visible) { const kick = Math.max(0, C.LROCKET_EVERY - (performance.now() / 1000 - this.lastLRocket)) * 0.12; this.fpLauncher.position.set(0.24 - this.swayX * 0.04, -0.22 + bob * 0.6, -0.5 + kick); }
     this.fpBall.visible = this.ammo >= 1 && this.fpThrowT < 0.2 && this.lifting < 0;
     this.fpArm.visible = this.alive && !this.zoom && !holdingGun;
-    this.fpRifle.visible = this.alive && this.snipe > 0 && !this.zoom && !(this.blast > 0 && this.weapon === 'blaster');
+    this.fpRifle.visible = this.alive && this.snipe > 0 && !this.zoom && !(this.blast > 0 && this.weapon === 'blaster') && !rocketUp;
     if (this.fpRifle.visible) { this.fpRifle.position.set(0.28 - this.swayX * 0.04, -0.27 + bob * 0.6, -0.55); }
     this.fpBlaster.visible = this.alive && this.blast > 0 && this.weapon === 'blaster' && !this.zoom;
     if (this.fpBlaster.visible) { const j = this.blasting ? (Math.random() - 0.5) * 0.01 : 0; this.fpBlaster.position.set(0.2 - this.swayX * 0.04 + j, -0.2 + bob * 0.6 + j, -0.42); }

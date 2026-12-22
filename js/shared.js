@@ -18,10 +18,10 @@ export const C = {
   // Scooping snow from the ground (hold R).
   SCOOP_TIME: 0.7,
   // Snowmen shields (Q).
-  SNOWMAN_COST: 3, SNOWMAN_HP: 4, SNOWMAN_MAX: 2, SNOWMAN_BUILD: 0.6,
+  SNOWMAN_COST: 3, SNOWMAN_HP: 4, SNOWMAN_MAX: 4, SNOWMAN_BUILD: 0.6,
   // Frost Scope sniper power-up.
   SNIPE_SHOTS: 3, SNIPE_SPEED: 95, SNIPE_G: 1.5, SNIPE_FOV: 18, POWER_RESPAWN: 45, POWER_GRAB: 1.6,
-  RESPAWN_BY_KIND: { snipe: 45, blaster: 40, bombs: 30, cocoa: 25 },
+  RESPAWN_BY_KIND: { snipe: 45, blaster: 40, bombs: 30, cocoa: 25, rocket: 50, traps: 35, mind: 60 },
   // Blizzard Blaster: short-range frost spray (seconds of fuel).
   BLAST_FUEL: 6, BLAST_RANGE: 7.5, BLAST_CONE: 0.42, BLAST_DPS: 75,
   // Snow bombs (G): bounce, then burst.
@@ -36,6 +36,12 @@ export const C = {
   HELI_HP: 14, HELI_SPEED: 11, HELI_CLIMB: 5.5, HELI_MAX_Y: 22, HELI_RESPAWN: 35,
   // Two-seat chopper: pilot rockets; weight yard: reps make your arm stronger.
   ROCKET_EVERY: 2.2, ROCKET_SPEED: 42, STR_MAX: 5, STR_REPS: 5, STR_SPEED: 0.07, STR_CHARGE: 0.08, REP_MIN: 0.3, GYM_R: 2.2,
+  // Snow rocket launcher (pickup): 2 rockets that steer toward the tank or chopper. Two direct hits wreck either one.
+  LAUNCHER_ROCKETS: 2, LROCKET_SPEED: 30, LROCKET_G: 1.5, LROCKET_TURN: 2.2, LROCKET_EVERY: 0.9, LROCKET_VEH: 9, LROCKET_R: 3.4, LROCKET_NEAR: 2.6,
+  // Hidden ice traps (pickup): only your team can see them; an enemy who steps on one freezes solid.
+  TRAPS: 3, TRAP_MAX: 3, TRAP_R: 1.15, TRAP_LIFE: 150, TRAP_ARM: 1.2,
+  // Snow Mind (pickup): your team's snowmen (and the Frosty Patrol) march on the enemy and throw for MIND_TIME seconds.
+  MIND_TIME: 20, MIND_SPEED: 3.0, MIND_SIGHT: 30, MIND_EVERY: 1.5,
   TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
 };
 
@@ -116,6 +122,21 @@ export function throwVelocity(yaw, pitch, charge, str = 0) {
   const cp = Math.cos(pitch);
   // Slight upward bias so a flat throw still arcs nicely.
   return [-Math.sin(yaw) * cp * s, Math.sin(pitch) * s + 1.5, -Math.cos(yaw) * cp * s];
+}
+
+// Snow rockets steer toward the nearest vehicle ahead of them (targets: [[x,y,z], ...]).
+export function homeRocket(b, targets, dt) {
+  const sp = Math.hypot(b.v[0], b.v[1], b.v[2]); if (!sp || !targets.length) return;
+  let best = null, bd = 45;
+  for (const T of targets) {
+    const dx = T[0] - b.p[0], dy = T[1] - b.p[1], dz = T[2] - b.p[2], d = Math.hypot(dx, dy, dz);
+    if (d > 0.01 && d < bd && (dx * b.v[0] + dy * b.v[1] + dz * b.v[2]) / (d * sp) > 0.6) { bd = d; best = [dx / d, dy / d, dz / d]; }
+  }
+  if (!best) return;
+  const k = Math.min(1, C.LROCKET_TURN * dt);
+  const n = [b.v[0] / sp + (best[0] - b.v[0] / sp) * k, b.v[1] / sp + (best[1] - b.v[1] / sp) * k, b.v[2] / sp + (best[2] - b.v[2] / sp) * k];
+  const l = Math.hypot(n[0], n[1], n[2]) || 1;
+  b.v = [n[0] / l * sp, n[1] / l * sp, n[2] / l * sp];
 }
 
 export function snipeVelocity(yaw, pitch) {

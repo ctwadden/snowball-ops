@@ -45,7 +45,8 @@ await tap(pad, 'tb-qr'); await sleep(300);
 const qr = await P(pad, () => { const open = !document.getElementById('qr-big').classList.contains('hidden'); const url = document.getElementById('qr-url').textContent; document.getElementById('btn-qr-close').click(); return { open, url, svg: !!document.querySelector('#qr-big-img svg') }; });
 ok(qr.open && qr.svg && qr.url.endsWith('?code=' + code), `📱 QR TO JOIN shows the big join code (${qr.url})`);
 await P(pad, () => { window.__snow.game.lock(); }); await sleep(200);
-await tap(pad, 'tb-start'); await sleep(2500);
+await tap(pad, 'tb-start');
+for (let i = 0; i < 16; i++) { await sleep(500); if ((await Promise.all([pad, lap, phone].map((p) => P(p, () => window.__snow.game.phase)))).every((x) => x === 'play')) break; }
 const phases = [await P(pad, () => window.__snow.game.phase), await P(lap, () => window.__snow.game.phase), await P(phone, () => window.__snow.game.phase)];
 ok(phases.every((x) => x === 'play'), `▶ START ROUND starts the round for everyone (${phases.join(', ')})`);
 ok(await P(pad, () => document.getElementById('tb-start').classList.contains('gone')), 'START button hides during the round');
@@ -67,6 +68,8 @@ ok(moved > 0.5, `iPhone thumb-stick walks (${moved.toFixed(1)} m)`);
 ok(!!seen0 && !!seen1 && Math.hypot(seen1[0] - seen0[0], seen1[1] - seen0[1]) > 0.3, 'laptop sees the iPhone player move (through the iPad host)');
 // iPad host and laptop throw at each other.
 const hitsOf = (id) => P(pad, (id) => window.__snow.host.players.get(id).hits || 0, id);
+// This checks cross-device hits: take the Frosty Patrol (throws at everyone) and spawn shields out of it.
+await P(pad, () => { const h = window.__snow.host; h.patrol.length = 0; for (const p of h.players.values()) p.protectUntil = 0; });
 const padH0 = await hitsOf('HOST'), lapH0 = await hitsOf(ids.lap);
 for (let i = 0; i < 5; i++) {
   await place(pad, 0, 10, 0); await place(lap, 0, 1, Math.PI);
@@ -78,6 +81,7 @@ ok(await hitsOf('HOST') > padH0, `iPad host's snowballs hit the laptop player ($
 await pad.waitForFunction((id) => { const h = window.__snow.host; return h.players.get(id).alive && h.players.get('HOST').alive; }, ids.lap, { timeout: 15000 }).catch(() => {});
 for (let i = 0; i < 5; i++) {
   await place(pad, 0, 10, 0); await place(lap, 0, 1, Math.PI);
+  await P(pad, () => { for (const p of window.__snow.host.players.values()) p.protectUntil = 0; });
   await P(lap, async () => { const g = window.__snow.game; g.locked = true; g.pressFire(); await new Promise((r) => setTimeout(r, 500)); g.releaseFire(); });
   await sleep(1200);
 }

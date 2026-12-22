@@ -1,7 +1,8 @@
 // Map layout + collision. Shared by host simulation, bots and rendering.
 // Coordinates: x east/west, z north/south, y up. Units ~ metres.
 
-export const MAP = { minX: -46, maxX: 46, minZ: -34, maxZ: 36 };
+// The schoolyard (x -46..46, z -34..36) plus the Back Field to the south and the side yards (bigger map, Dec 2026).
+export const MAP = { minX: -64, maxX: 64, minZ: -34, maxZ: 78 };
 
 // Solid boxes: x,z = centre; w (x size), d (z size); y0 bottom, h height; m = material key.
 export const BOXES = [];
@@ -23,16 +24,22 @@ box(0, -22.2, 3.2, 0.4, 1.7, 'brick', 2.8, { kind: 'front' });
 box(0, -22.2, 24, 0.4, 0.9, 'brick', 4.5, { kind: 'front' });
 box(0, -22.2, 24, 0.4, 2.2, 'brick', 6.8, { kind: 'front' });
 for (const [a, b] of [[-12, -9], [-7, -4], [-2, 2], [4, 7], [9, 12]]) box((a + b) / 2, -22.2, b - a, 0.4, 1.4, 'brick', 5.4, { kind: 'front' });
-// Second floor (top at 4.5) with a stairwell hole along the back wall, and the roof.
-box(0, -26.9, 23.2, 9.0, 0.3, 'floor', 4.2);
-box(4.8, -32.5, 13.6, 2.2, 0.3, 'floor', 4.2);
-box(-10.8, -32.5, 1.6, 2.2, 0.3, 'floor', 4.2);
-box(0, -28, 24, 12, 0.4, 'roof', 8.6, { kind: 'school' });
-// Stairs: 12 steps rising west to east along the back wall.
-for (let i = 0; i < 12; i++) box(-10 + (i + 0.5) * (8 / 12), -32.5, 8 / 12, 2.2, (i + 1) * 0.375, 'stair');
-// Lockers downstairs, staff-room table upstairs.
-box(-11.25, -27, 0.7, 6, 2.0, 'locker');
-box(11.25, -27, 0.7, 6, 2.0, 'locker');
+// Two wide staircases you walk straight onto from the front of the room (kids on iPads could not find the old
+// corner stairs): ground → 2nd floor up the west side, 2nd floor → roof hatch up the east side.
+// Each flight: 12 steps, 0.375 m rise, 0.8 m deep, 3 m wide, climbing from the front (z -24) to the back wall.
+export const STAIRS = [{ x0: -11.6, x1: -8.4, base: 0 }, { x0: 8.4, x1: 11.6, base: 4.5 }];
+for (const S of STAIRS) for (let i = 0; i < 12; i++) box((S.x0 + S.x1) / 2, -24 - (i + 0.5) * 0.8, S.x1 - S.x0, 0.8, (i + 1) * 0.375, 'stair', S.base);
+// Second floor (top 4.5): everything except the west stairwell.
+box(1.6, -27.9, 20, 11.4, 0.3, 'floor', 4.2);
+// Roof (top 9) with a hatch over the east stairs.
+box(-1.9, -28, 20.2, 12, 0.4, 'roof', 8.6, { kind: 'school' });
+box(10.1, -23.6, 3.8, 3.2, 0.4, 'roof', 8.6, { kind: 'school' });
+// Low snow wall around the roof edge (crouch behind it to throw down at people).
+box(0, -21.9, 24, 0.5, 0.8, 'snowblock', 9);
+box(-11.75, -28, 0.5, 12, 0.8, 'snowblock', 9);
+box(-5, -30, 2.0, 1.4, 1.0, 'none', 9, { hidden: true });                 // rooftop AC unit (drawn in decor.js)
+// Lockers downstairs (east wall; the west wall has the stairs), staff-room table upstairs.
+box(11.25, -30.5, 0.7, 5, 2.0, 'locker');
 box(6, -27, 3, 1.4, 0.85, 'woodtable', 4.5);
 // Gym wing.
 box(-30, -24, 18, 8, 7, 'brick', 0, { kind: 'school' });
@@ -87,6 +94,9 @@ for (const c of CARS) box(c.x, c.z, c.van ? 4.9 : 4.4, 1.9, c.van ? 2.0 : 1.45, 
 // Trees (collide as boxes).
 export const TREES = [
   [-42, 30], [-38, 33], [40, 31], [43, 26], [-43, 12], [44, -12], [-44, -14], [14, 31], [-16, 32], [28, 32], [42, -28], [-44, 24],
+  // Back Field woods and side yards.
+  [-60, 74], [-52, 76], [-30, 75], [-12, 76], [8, 74], [24, 76], [44, 75], [60, 73], [-61, 52], [61, 58], [-62, 30], [62, 34],
+  [-60, -6], [61, -20], [-58, -28], [58, -30], [-48, 50], [48, 56], [-24, 50], [16, 62], [-8, 70], [-40, 44], [42, 40], [60, 8], [-62, 16],
 ];
 for (const [x, z] of TREES) box(x, z, 1.1, 1.1, 6, 'tree', 0, { kind: 'tree', hidden: true });
 
@@ -95,23 +105,51 @@ export const FLAG = [6, -16];
 box(FLAG[0], FLAG[1], 0.3, 0.3, 9, 'pole', 0, { hidden: true });
 
 // Snow piles: stand on/near one to refill snowballs.
-export const PILES = [[-35, -6], [35, 6], [0, 0], [-20, 20], [20, -20], [-8, -18], [26, 26], [-30, 4], [30, -14]];
+export const PILES = [[-35, -6], [35, 6], [0, 0], [-20, 20], [20, -20], [-8, -18], [26, 26], [-30, 4], [30, -14], [-20, 52], [20, 50], [0, 68], [-52, 30], [52, 18], [42, 70], [-50, 68], [-55, -14], [56, 0]];
 export const PILE_RADIUS = 2.4;
 
+// ---------- The Back Field (south of the parking lot) and side yards ----------
+// Sledding Hill (west): snow terraces you can walk up (each 0.45 m), Frost Scope on top.
+export const SLED_HILL = { x: -36, z: 58 };
+[18, 15, 12, 9.5, 7, 4.5].forEach((w, i) => box(SLED_HILL.x, SLED_HILL.z, w, w, 0.45, 'snow', i * 0.45, { kind: 'hill' }));
+// Frozen pond (east) with ice-fishing huts to hide behind.
+export const POND = { x: 30, z: 60, r: 10 };
+box(24, 55, 2.6, 2.4, 2.3, 'wood', 0, { kind: 'hut' });
+box(37, 64, 2.6, 2.4, 2.3, 'wood', 0, { kind: 'hut' });
+box(31, 52, 2.6, 2.4, 2.3, 'wood', 0, { kind: 'hut' });
+// Snow castle (middle): four walls with gaps, corner towers you can climb, Snow Mind in the middle.
+export const CASTLE = { x: 0, z: 58 };
+for (const s of [-1, 1]) {
+  box(CASTLE.x + s * 4, CASTLE.z - 7, 5, 1, 2.2, 'snowblock'); box(CASTLE.x + s * 4, CASTLE.z + 7, 5, 1, 2.2, 'snowblock');
+  box(CASTLE.x - 7, CASTLE.z + s * 4, 1, 5, 2.2, 'snowblock'); box(CASTLE.x + 7, CASTLE.z + s * 4, 1, 5, 2.2, 'snowblock');
+  for (const t of [-1, 1]) {
+    box(CASTLE.x + s * 7, CASTLE.z + t * 7, 2.2, 2.2, 3.2, 'snowblock');                      // tower
+    box(CASTLE.x + s * 5.5, CASTLE.z + t * 5.5, 1.2, 1.2, 1.2, 'snowblock');                  // step...
+    box(CASTLE.x + s * 6.3, CASTLE.z + t * 6.3, 0.9, 0.9, 2.2, 'snowblock');                  // ...and up onto the tower
+  }
+}
+// Snow walls and forts scattered around the Back Field and side yards.
+for (const [x, z, w, d] of [[-14, 46, 6, 1], [14, 46, 6, 1], [-52, 42, 1, 6], [52, 42, 1, 6], [-20, 68, 6, 1], [20, 70, 6, 1], [-54, 10, 1, 6], [54, -8, 1, 6], [-52, -22, 6, 1], [52, 24, 6, 1], [0, 44, 4, 1], [-44, 72, 6, 1], [46, 72, 6, 1]]) box(x, z, w, d, 1.25, 'snowblock');
+fort(-55, 58, false);
+fort(56, 46, true);
+
 // Boundary walls (invisible; snowbanks drawn over them).
-box(0, MAP.maxZ + 1, 100, 2, 4, 'none', 0, { hidden: true });
-box(MAP.minX - 1, 0, 2, 80, 4, 'none', 0, { hidden: true });
-box(MAP.maxX + 1, 0, 2, 80, 4, 'none', 0, { hidden: true });
+box(0, MAP.maxZ + 1, MAP.maxX - MAP.minX + 4, 2, 4, 'none', 0, { hidden: true });
+box(MAP.minX - 1, (MAP.minZ + MAP.maxZ) / 2, 2, MAP.maxZ - MAP.minZ + 4, 4, 'none', 0, { hidden: true });
+box(MAP.maxX + 1, (MAP.minZ + MAP.maxZ) / 2, 2, MAP.maxZ - MAP.minZ + 4, 4, 'none', 0, { hidden: true });
+// Behind the side yards, north of where the school ends (x beyond ±40).
+box(-52, MAP.minZ - 1, 26, 2, 4, 'none', 0, { hidden: true });
+box(52, MAP.minZ - 1, 26, 2, 4, 'none', 0, { hidden: true });
 
 // Capture-the-flag bases (inside the forts).
 // King of the Hill: the hot-cocoa zone moves between these open spots.
-export const HILLS = [[0, 0], [-22, -14], [22, 14], [10, -14]];
+export const HILLS = [[0, 0], [-22, -14], [22, 14], [10, -14], [0, 58]];
 export const FLAG_HOMES = { red: [-38, -6], blue: [38, 6] };
 
 export const SPAWNS = {
   red: [[-41, -6], [-41, -3], [-41, -9], [-43, -1], [-43, -11], [-43, -6]],
   blue: [[41, 6], [41, 3], [41, 9], [43, 1], [43, 11], [43, 6]],
-  any: [[-41, -6], [41, 6], [-30, 28], [32, 28], [-38, 24], [40, -20], [0, 18], [-20, -16], [16, -24], [24, 12], [-10, 8], [8, 26]],
+  any: [[-41, -6], [41, 6], [-32.5, 28], [32, 28], [-38, 24], [40, -20], [0, 18], [-20, -16], [16, -24], [24, 12], [-10, 8], [8, 26], [-48, 64], [44, 66], [0, 72], [-58, 30], [58, 36], [-56, -16], [56, -12]],
 };
 
 for (const b of BOXES) { b.top = b.y0 + b.h; }
@@ -132,6 +170,15 @@ export const POWER_SPOTS = [
   { kind: 'bombs', x: 18, y: 0, z: -6 },
   { kind: 'cocoa', x: 6, y: 5.35, z: -27 },    // staff room, upstairs
   { kind: 'cocoa', x: -21, y: 0.8, z: 19.5 },  // by the portable
+  { kind: 'rocket', x: -46, y: 0, z: 12 },     // one rocket launcher near each team's fort
+  { kind: 'rocket', x: 46, y: 0, z: -12 },
+  { kind: 'snipe', x: SLED_HILL.x, y: 2.7, z: SLED_HILL.z },   // top of Sledding Hill
+  { kind: 'mind', x: CASTLE.x, y: 0, z: CASTLE.z },             // inside the snow castle
+  { kind: 'traps', x: -14, y: 0, z: 40 },
+  { kind: 'traps', x: 52, y: 0, z: 30 },
+  { kind: 'traps', x: -54, y: 0, z: -4 },
+  { kind: 'bombs', x: 30, y: 0, z: 70 },
+  { kind: 'cocoa', x: 24, y: 0, z: 57.6 },     // by an ice-fishing hut
 ];
 
 // Highest surface under (x,z) that the feet at y can step onto.
@@ -169,7 +216,7 @@ export function collide(pos, r = 0.4, h = 1.8, skip = null) {
     }
   }
   pos.x = Math.max(MAP.minX + r, Math.min(MAP.maxX - r, pos.x));
-  pos.z = Math.max(MAP.minZ + 3 + r, Math.min(MAP.maxZ - r, pos.z));
+  pos.z = Math.max(MAP.minZ + r, Math.min(MAP.maxZ - r, pos.z)); // the school back wall (z -33.6) stops you; no earlier cut-off
 }
 
 // Is a point inside solid geometry (or the ground)?
