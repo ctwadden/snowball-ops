@@ -22,7 +22,7 @@ body[data-game="3"] .shift:nth-child(4){border-color:#b18cff}
 .vitals .pulseTrace{width:32%;flex:0 1 auto}.vitals strong,.compare strong{display:block;font: bold 30px ui-monospace,monospace}.vitals small{font-size:13px;white-space:nowrap}
 .erPanel{display:flex;flex-direction:column;gap:10px;background:#fbfdfd;border-radius:18px;padding:16px;color:#17384b}
 .erPanel h2,.shiftReport h2{font:clamp(22px,2.5vw,31px) Round}
-.erPanel button:not(.sun,.on,.glass,.checked){background:#f2f8fb;border:1px solid #c3dbe5;box-shadow:0 2px 1px #b9d5df}
+.erPanel button:not(.sun,.blue,.on,.glass,.checked){background:#f2f8fb;border:1px solid #c3dbe5;box-shadow:0 2px 1px #b9d5df}
 .erPanel .round{width:42px;min-height:42px;height:42px;flex:none}
 .erText{line-height:1.25;font-size:17px}
 .erText div{padding:9px 12px;border-left:4px solid #008578;background:#e0f4ed;margin-top:9px;font-size:16px;color:#005954}

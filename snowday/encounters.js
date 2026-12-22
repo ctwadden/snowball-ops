@@ -80,7 +80,7 @@ function clinicAct(t,v,p){
  s.options=shuffle([right,other,...shuffle(range(plans.length).filter(i=>![right,other].includes(i))).slice(0,s.shift>1?3:1)])
  if(emergency)taskStart(s,'call','call')
  return true}
- if(s.view==='film'&&t==='film'&&[0,1,2,3].includes(v)){let correct=s.lab>=0||[1,7].includes(m)?Math.floor((145+s.seed%195)*3/500):3;if(v!==correct)return mistake(s,'Review both bones. Look for a dark jagged line across the shaft.');s.view='report';s.score+=15;s.msg='Radiologist agrees. +15 points';return true}
+ if(s.view==='film'&&t==='film'&&[0,1,2,3].includes(v)){let correct=filmBreak(s)?Math.floor(breakPosition(s.seed)*3/500):3;if(v!==correct)return mistake(s,'Review both bones. Look for a dark jagged line across the shaft.');s.view='report';s.score+=15;s.msg='Radiologist agrees. +15 points';return true}
  if(s.view==='care'){
  if(t==='unpick'&&s.phase==='exam'){s.view='notes';s.msg='';return true}
  let ok=skillsAct(t,v,p);if(ok&&s.view==='report'&&['arm','leg'].includes(s.plan[s.step]))s.view='film';return ok;}
@@ -135,3 +135,6 @@ function clinicAct(t,v,p){
  s.view=s.queue.length?'ward':'result';s.focus=-1;s.msg='';return true}
  return false
 }
+
+function filmBreak(s){return s.lab>=0||[1,7].includes(s.mission)}
+function breakPosition(seed){return [120,234,355][seed%3]+Math.floor(seed/3)%23}

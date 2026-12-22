@@ -87,7 +87,7 @@ let ring=(p,c=blue,r=26)=>{dot(...p,r,'#ffffff6b',white,7);dot(...p,r,'#0000',c,
 let bar=(n)=>{box(55,390,390,23,navy);box(58,393,Math.max(1,384*Math.min(1,n)),17,'#45f7cb')}
 function marker(a,b,c=teal){z.setLineDash([7,10]);line(a,b,white,5);z.setLineDash([]);ring(a);ring(b,c)}
 function spot(p){return [p[0],p[1]]}
-let angle=(seed+Math.floor(Math.abs(Math.sin(seed+j*41))*97))%4,goal=145+seed%195,centre=150+seed%175
+let angle=(seed+Math.floor(Math.abs(Math.sin(seed+j*41))*97))%4,goal=breakPosition(seed),centre=150+seed%175
 let coords=[[85,121],[196,172],[381,124],[318,225],[115,270],[397,327],[226,354],[217,86],[256,256],[90,387]]
 let micro=coords.slice(0,5+h).map(([x,y])=>[x,y,1])
 let fingers=[[190,112],[219,56],[260,34],[292,52],[150,152],[261,118],[215,153],[295,156],[249,204],[201,199]]
@@ -182,8 +182,8 @@ else if(sim||type==='align'){
  if(sim){if(drag){low=Math.min(low,pt[1]);high=Math.max(high,pt[1])}beam=drag?Math.min(400,Math.max(96,pt[1])):beam;z.save();z.beginPath();z.rect(15,beam-70,470,140);z.clip()}
  box(0,0,500,500,navy);for(let i=0;i<500;i+=25){line([i,0],[i,500],'#ffffff19',1);line([0,i],[500,i],'#ffffff19',1)}
  for(let x of [247,309]){let w=x===247?40:26;line([x,79],[x,417],'#b6eeff',w);line([x,79],[x,417],'#75a5cf',w*.5);for(let y of [78,420])dot(x,y,w*.73,'#b6eeff')}
- if(sim){let x=seed%2?247:309;let jag=[[x-22,goal-8],[x-2,goal+6],[x+8,goal-7],[x+23,goal+10]];if(![13,14].includes(g.mission))for(let i=1;i<4;i++)line(jag[i-1],jag[i],navy,8);z.restore()
- line([15,beam],[485,beam],yellow,2);label('Sweep top to bottom in one stroke');hint(Math.min(100,Math.round((high-low)/3.1))+'% scanned')}
+ if(sim){let x=seed%2?247:309;let jag=[[x-22,goal-8],[x-2,goal+6],[x+8,goal-7],[x+23,goal+10]];if(filmBreak(g))for(let i=1;i<4;i++)line(jag[i-1],jag[i],navy,8);z.restore()
+ line([15,beam],[485,beam],yellow,2);label('Sweep top to bottom in one stroke');hint(Math.max(0,Math.min(100,Math.round((high-low)/3.1)))+'% scanned')}
  else{box(216,187,59,120,navy,0);let [x,y]=drag?pt:target[0];line([x,y-43],[x,y+43],'#b6eeff',40);line([x,y-43],[x,y+43],'#75a5cf',19);label('Fit the missing piece into the scan');hint('X-ray puzzle')}}
 else if(type==='cast'||type==='stitch'){
  let stitch=type==='stitch'

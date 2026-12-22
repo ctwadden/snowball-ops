@@ -53,7 +53,7 @@ function erConsult(){
  modal('<h2>Ask the nurse</h2><p>'+advice+'</p>'+btn('Thanks','dismiss()','wide blue'))
 }
 function film(s){
- const arm=s.plan[0]==='arm',hasBreak=[1,7].includes(s.mission),y=145+s.seed%195,x=s.seed%2?247:309
+ const arm=s.plan[0]==='arm',hasBreak=filmBreak(s),y=breakPosition(s.seed),x=s.seed%2?247:309
  let bones=[247,309].map((a,i)=>{
  let d=i?16:arm?20:29,f=i?1:-1
  return '<g transform="translate('+a+' 0) scale('+f+' 1)"><path d="M -'+d+' 80 C -44 20 45 20 '+d+' 100 Q '+(d-9)+' 240 '+(d+6)+' 388 C 48 451 -50 443 -'+d+' 393 Q -'+(d-10)+' 252 -'+d+' 80 Z" fill="url(#boneShade)" stroke="#ecf7ff" stroke-width="3"/><path d="M -22 67 Q 0 73 25 69 M-22 407 Q 0 402 25 408" stroke="#7995a7" stroke-width="3" fill="none"/></g>'
