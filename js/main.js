@@ -131,7 +131,8 @@ function startGame(isHost, send) {
   $('menus').classList.add('hidden'); $('hud').classList.remove('hidden');
   let queue = Promise.resolve();
   game = new Game({ container: $('world'), send, me: { name: user.name, verified: user.verified, face: face || defaultFace(user.name.length) }, isHost, quality, onEvent });
-  touchUi = new TouchControls(game, { onMenu: () => renderMenu() }); touchUi.setOn(device() === 'ipad');
+  touchUi = new TouchControls(game, { onMenu: () => renderMenu(), onStart: () => host?.handle('HOST', { t: 'start' }), onQr: () => showQr(true) });
+  keepAwake(); touchUi.setOn(device() === 'ipad');
   window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; } };
   return (msg) => { queue = queue.then(() => game.onMessage(msg)).catch((e) => console.error(e)); };
 }
@@ -193,7 +194,22 @@ function afterJoin(isHost) {
   renderMenu();
 }
 
+// Keep the screen on during a game (an iPad host that dims and locks would stop the game for everyone).
+let wake = null;
+async function keepAwake() {
+  if (!game || document.hidden || wake || !navigator.wakeLock) return;
+  try { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } catch {}
+}
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { hiddenAt = performance.now(); return; }
+  keepAwake();
+  // The host's browser runs the game: tell them what happened while they were away.
+  if (game && host && performance.now() - hiddenAt > 2000) game.toast(game.touch ? 'Welcome back! While this iPad was on another app, the game was paused for everyone.' : 'Welcome back! While this tab was hidden, the game was paused for everyone.');
+});
+
 function leave(reason) {
+  try { wake?.release(); } catch {} wake = null;
   try { touchUi?.destroy(); } catch {} touchUi = null;
   try { game?.destroy(); } catch {}
   try { host?.destroy(); } catch {}
@@ -206,7 +222,7 @@ function leave(reason) {
 
 // ---------- in-game menu ----------
 $('btn-resume').onclick = () => {
-  initAudio(); game?.lock();
+  initAudio(); game?.lock(); keepAwake();
   // On an iPad, go full screen if Safari allows it (hides the address bar).
   if (game?.touch && !document.fullscreenElement) { const r = document.documentElement; (r.requestFullscreen || r.webkitRequestFullscreen)?.call(r)?.catch?.(() => {}); }
 };
@@ -248,8 +264,10 @@ function renderMenu() {
   $('pcount').textContent = `(${rows.length})`;
   $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.me ? ' <small>(you)</small>' : ''}${!r.me && !r.isBot ? `<button class="link x" data-mute="${esc(r.id)}">${game.mutedIds.has(r.id) ? 'unmute' : 'mute'}</button>` : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
   const ph = game.phase;
-  $('lobby-state').textContent = ph === 'lobby' ? (host ? 'Warm-up: run around while people join. Click Start round when everyone is in.' : 'Warm-up: waiting for the host to start the round.')
-    : ph === 'play' ? 'Round in progress.' : 'Round over.';
+  const tapW = game.touch ? 'Tap' : 'Click';
+  $('lobby-state').textContent = (ph === 'lobby' ? (host ? `Warm-up: run around while people join. ${tapW} Start round when everyone is in.` : 'Warm-up: waiting for the host to start the round.')
+    : ph === 'play' ? 'Round in progress.' : 'Round over.')
+    + (host && game.touch ? ' You\'re hosting on this device: keep the game open and the screen on. Switching apps pauses the game for everyone.' : '');
   $('btn-start').textContent = ph === 'play' ? 'Restart round' : ph === 'end' ? 'Play again' : 'Start round';
 }
 

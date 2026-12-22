@@ -42,13 +42,13 @@ const BTNS = [
   ['fire', '❄', 'hold'], ['alt', '🎯', 'hold'], ['jump', '⤒', 'hold'], ['crouch', '⤓', 'hold'],
   ['use', '✋', 'tap'], ['snowman', '⛄', 'tap'], ['scoop', '🫳', 'hold'], ['grenade', '💣', 'hold'],
   ['swap', '🔁', 'tap'], ['gunner', '🤖', 'tap'], ['drone', '🛸', 'tap'], ['strike', '❄5', 'tap'],
-  ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
+  ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['start', '▶', 'tap'], ['qr', '📱', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
 ];
-const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK' };
+const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN' };
 
 export class TouchControls {
-  constructor(game, { onMenu } = {}) {
-    this.g = game; this.onMenu = onMenu;
+  constructor(game, { onMenu, onStart, onQr } = {}) {
+    this.g = game; this.onMenu = onMenu; this.onStart = onStart; this.onQr = onQr;
     this.root = document.createElement('div'); this.root.id = 'touch';
     this.root.innerHTML = `<div id="t-look"></div><div id="t-stick"><i></i></div>` +
       BTNS.map(([id, ic]) => `<button class="tb" id="tb-${id}" data-b="${id}"><span>${ic}</span>${LABELS[id] ? `<small>${LABELS[id]}</small>` : ''}</button>`).join('');
@@ -151,6 +151,9 @@ export class TouchControls {
       case 'chat': if (g.myId) g.openChat(false); break;
       case 'scores': { const sb = $('scoreboard'), show = !sb.classList.contains('show'); if (show) g.renderScoreboard(); sb.classList.toggle('show', show || g.phase === 'end'); break; }
       case 'menu': this.releaseAll(); g.unlock(); this.onMenu?.(); break;
+      // Host-only (e.g. hosting on an iPad): start the round and show the join QR without opening the menu.
+      case 'start': this.onStart?.(); break;
+      case 'qr': this.releaseAll(); this.onQr?.(); break;
     }
   }
   release(id) {
@@ -176,6 +179,7 @@ export class TouchControls {
       snowman: foot && !lifting, scoop: foot && !lifting, grenade: foot && !lifting && g.bombs > 0,
       swap: foot && g.blast > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
       menu: true, scores: true, callouts: true, chat: true, talk: !!g.voice?.mic,
+      start: g.isHost && g.phase !== 'play', qr: g.isHost && g.phase !== 'play',
     };
     for (const [id] of BTNS) $('tb-' + id)?.classList.toggle('gone', !vis[id]);
     const set = (id, ic, lb) => { const b = $('tb-' + id); if (!b) return; const s = b.querySelector('span'), m = b.querySelector('small'); if (s.textContent !== ic) s.textContent = ic; if (m && m.textContent !== lb) m.textContent = lb; };
@@ -189,6 +193,7 @@ export class TouchControls {
     set('alt', pilot ? '🚀' : g.snipe > 0 ? '🔭' : '🧤', pilot ? 'ROCKETS' : g.snipe > 0 ? 'ZOOM' : 'JACKET');
     set('jump', '⤒', g.inHeli ? 'UP' : 'JUMP');
     set('crouch', '⤓', g.inHeli ? 'DOWN' : 'CROUCH');
+    set('start', '▶', g.phase === 'end' ? 'PLAY AGAIN' : 'START ROUND');
     set('use', '✋', foot && !lifting ? 'USE' : 'GET OUT');
     $('tb-use')?.classList.toggle('ready', foot && !lifting && !$('use-hint').classList.contains('hidden'));
     $('tb-snowman')?.classList.toggle('off', g.ammo < C.SNOWMAN_COST);

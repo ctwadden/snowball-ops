@@ -288,9 +288,9 @@ body.touch #power-hud { bottom: 120px; max-width: 46vw; }
 body.touch #chat-log { bottom: auto; top: 330px; left: 16px; }
 body.touch #chat-box { left: 50%; transform: translateX(-50%); bottom: auto; top: 120px; z-index: 2; }
 body.touch #qc { z-index: 2; pointer-events: auto; } body.touch #qc li { padding: 6px 4px; font-size: 16px; } body.touch #qc h5 small { display: none; }
-body.touch #feed { top: 72px; }
+body.touch #feed { top: 116px; max-width: 40vw; }
 body.touch #mini { top: 14px; right: 16px; }
-body.touch #tip { top: 72px; max-width: 46vw; }
+body.touch #tip { top: 118px; max-width: 46vw; }
 @media (max-width: 900px) { body.touch #tb-callouts { left: 198px; top: 70px; } body.touch #tb-chat { left: 254px; top: 70px; } }
 
 /* ---------- Join by QR code ---------- */
@@ -326,8 +326,8 @@ body.touch #tip { top: 72px; max-width: 46vw; }
   body.touch #radar { width: 104px; height: 104px; top: 8px; left: max(10px, env(safe-area-inset-left)); }
   body.touch #timer { top: 8px; font-size: 18px; padding: 4px 12px; }
   body.touch #mini { top: 8px; right: max(10px, env(safe-area-inset-right)); font-size: 12px; min-width: 120px; padding: 6px 10px; }
-  body.touch #feed { top: 66px; font-size: 12px; }
-  body.touch #tip { top: 44px; font-size: 12px; max-width: 40vw; }
+  body.touch #feed { top: 92px; font-size: 12px; max-width: 40vw; }
+  body.touch #tip { top: 92px; font-size: 12px; max-width: 40vw; }
   #tb-menu, #tb-scores, #tb-callouts, #tb-chat { top: 8px !important; width: 40px; height: 40px; font-size: 17px; border-radius: 12px; }
   #tb-menu { left: calc(max(10px, env(safe-area-inset-left)) + 112px) !important; } #tb-scores { left: calc(max(10px, env(safe-area-inset-left)) + 158px) !important; }
   #tb-callouts { left: calc(max(10px, env(safe-area-inset-left)) + 204px) !important; } #tb-chat { left: calc(max(10px, env(safe-area-inset-left)) + 250px) !important; }
@@ -366,4 +366,15 @@ body.touch #tip { top: 72px; max-width: 46vw; }
   body.touch #scoreboard { max-height: 90vh; padding: 10px 14px; }
   #qr-big .qr-card { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; align-items: center; text-align: left; width: min(640px, 96vw); padding: 14px 18px; }
   #qr-big .qr-card h2 { grid-column: 2; font-size: 22px; } #qr-big-img { grid-row: 1 / span 5; width: min(240px, 70vh); }
+}
+
+/* Host-only touch buttons (hosting on an iPad): start the round / show the join QR, under the timer. */
+#tb-start, #tb-qr { top: 62px; height: 46px; border-radius: 99px; flex-direction: row; gap: 6px; font-size: 18px; padding: 0 16px; }
+#tb-start { left: calc(50% - 150px); width: 168px; background: rgba(46,160,90,.8); border-color: #fff; }
+#tb-qr { left: calc(50% + 26px); width: 124px; }
+#tb-start small, #tb-qr small { font-size: 11px; margin: 0; color: #fff; }
+@media (max-height: 500px) {
+  #tb-start, #tb-qr { top: 48px; height: 38px; font-size: 15px; padding: 0 10px; }
+  #tb-start { left: calc(50% - 124px); width: 140px; } #tb-qr { left: calc(50% + 22px); width: 104px; }
+  #tb-start small, #tb-qr small { font-size: 9.5px; }
 }
