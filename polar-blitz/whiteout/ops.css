@@ -37,7 +37,7 @@ input{font:14px monospace;padding:14px;width:100%;min-width:0;border:none;color:
 #notice:empty,#hint:empty,#condition:empty{display:none}
 #notice,#hint,#legend{padding:9px 14px;background:var(--panel);font:bold 14px Arial;color:white;max-width:85%;border-left:3px solid var(--orange)}
 #notice{top:18%;pointer-events:none}#hint{bottom:14%;font-size:12px}#count{top:35%;font:bold clamp(23px,5vw,70px) Arial;text-shadow:0 2px 10px #000}
-#hud{pointer-events:none;text-shadow:0 1px 4px #000}
+#hud{background:radial-gradient(ellipse at 50% 47%,transparent 48%,#0613273b 100%);pointer-events:none;text-shadow:0 1px 4px #000}
 #hud button,#pad{pointer-events:auto;background:#081520ad;border:1px solid #fff6;padding:0 12px;height:42px;justify-content:center;font-size:12px}
 #score{top:3%;display:flex;align-items:center;background:var(--panel);padding:9px 19px;gap:18px;border-bottom:2px solid var(--line)}
 strong{font:900 24px/1 Arial;color:var(--cool)}#them{color:var(--orange)}small{font-size:11px}
