@@ -12,25 +12,47 @@ function texture(name,n=1){
 }
 function landscape(s,w){
  const shadeGround=shadeAtlas(w)
- const sky=texture('range');sky.wrapS=T.MirroredRepeatWrapping;sky.repeat.x=2
+ const sky=texture('range');sky.wrapS=T.MirroredRepeatWrapping;sky.repeat.x=2;sky.wrapT=T.ClampToEdgeWrapping
  let dome=new T.Mesh(new T.SphereGeometry(1100,72,48),new T.MeshBasicMaterial({side:T.BackSide,map:sky,fog:false}))
  const uv=dome.geometry.attributes.uv
- for(let i=0;i<uv.count;i++)uv.setY(i,.45+.55*Math.tanh((uv.getY(i)-.5)*5.6))
+ for(let i=0;i<uv.count;i++)uv.setY(i,.34+.66*Math.tanh((uv.getY(i)-.5)*4.38))
  s.add(dome)
  const grid=new T.PlaneGeometry(1056,1056,352,352).rotateX(-Math.PI/2)
- const pos=grid.attributes.position,colors=[],c=new T.Color()
+ const pos=grid.attributes.position,colors=[],c=new T.Color(),stoneTint=new T.Color(0x4c5a69)
+ // Break up the skyline outside the playable boundary, leaving collision terrain intact.
+ const rim=(x,z)=>{
+  const d=Math.max(Math.abs(x),Math.abs(z))-410
+  if(d<=0)return terrain(x,z)
+  const k=clamp(d/42,0,1)
+  const strata=Math.sin(x*.038+z*.056)+.6*Math.cos(z*.081-x*.1)+.36*Math.sin(x*.19+z*.21)
+  const peak=1-Math.abs(Math.sin(x*.045-z*.033+strata*.36))
+  const scree=3*Math.sin(x*.52+z*.66)+1.9*Math.cos(x*2-z*7)
+  return terrain(x,z)*(1-k)+k*(17+.2*d+13*strata+28*peak*peak+scree)
+ }
  for(let i=0;i<pos.count;i++){
-  const x=pos.getX(i),z=pos.getZ(i),y=terrain(x,z)
+  const x=pos.getX(i),z=pos.getZ(i),y=rim(x,z)
   pos.setY(i,y)
-  const ridge=Math.abs(terrain(x+1,z)-terrain(x-1,z))+Math.abs(terrain(x,z+1)-terrain(x,z-1))
+  const ridge=Math.abs(rim(x+1,z)-rim(x-1,z))+Math.abs(rim(x,z+1)-rim(x,z-1))
   let shade=1.16+.055*Math.sin(x*.088+z*.07)+.04*Math.sin(z*.14)
-  c.set(0xeaf1ff).lerp(new T.Color(0x617486),clamp((ridge-1.38)*.55,0,.89)).multiplyScalar(shade).toArray(colors,i*3)
+  c.set(0xeaf1ff).lerp(stoneTint,clamp((ridge-1.32)*.34,0,.83)).multiplyScalar(shade).toArray(colors,i*3)
  }
  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));grid.computeVertexNormals()
  const powder=texture('snow',151)
  const snowMat=shadeGround(new T.MeshPhongMaterial({map:powder,bumpMap:powder,bumpScale:.105,shininess:32,specular:0x354656,vertexColors:true}))
- const ground=new T.Mesh(grid,snowMat)
- ground.name='snowfield';s.add(ground)
+ // Keep off-camera snowfields out of the GPU's vertex workload.
+ const index=grid.index.array
+ for(let j=0;j<4;j++)for(let i=0;i<4;i++){
+  const tile=new T.BufferGeometry(),triangles=new Uint32Array(88*88*6)
+  for(let [key,attr] of Object.entries(grid.attributes))tile.setAttribute(key,attr)
+  for(let k=0;k<88;k++){
+   const start=((j*88+k)*352+i*88)*6
+   triangles.set(index.subarray(start,start+88*6),k*88*6)
+  }
+  tile.setIndex(new T.BufferAttribute(triangles,1))
+  tile.boundingSphere=new T.Sphere(new V((i-1.5)*264,40,(j-1.5)*264),207)
+  const ground=new T.Mesh(tile,snowMat)
+  ground.name='snowfield';s.add(ground)
+ }
  const roadTex=texture('snow')
  for(const [a,b] of roads){
   const y=[],idx=[],n=Math.ceil(dist(a,b)/2),ang=Math.atan2(b.z-a.z,b.x-a.x)
@@ -113,7 +135,17 @@ function landscape(s,w){
   }
   if(k==='glass'){base(0x244052);for(let j=-2;j<=2;j++)add(0x81969e,x,y+.72,z,.09,1.45,.51,0),pieces.at(-1).x+=j*1.05;continue}
   if(k==='cargo'||k==='case'){
-   base(k==='case'?0x465c52:[0x974328,0x356170,0x495053][i])
+   if(k==='case'){
+    for(let face of [-1,1]){
+     add(ink,x,y+.18,z+face*d*.5,b,.14,.1)
+     add(ink,x,h-.2,z+face*d*.5,b,.16,.12)
+     for(let r of [-1,1]){
+      add(0x92a2a6,x+r*b*.34,h-.23,z+face*d*.5,.21,.32,.145)
+      add(0xd29a47,x+r*b*.39,y+.57,z+face*d*.5,.28,.078,.13)
+     }
+    }
+   }
+   base(k==='case'?0x60766d:[0x974328,0x356170,0x495053][i])
    for(let a=-b/2+.12;a<b/2;a+=k==='case'?1.24:.46)add(ink,x+a,y+l/2,z,.07,l,d+.11)
   }else{
    base(k==='hangar'?0x566873:0x737f85)
@@ -133,12 +165,20 @@ function landscape(s,w){
  }
  const dummy=new T.Object3D()
  function instances(geo,material,items){
-  const mesh=new T.InstancedMesh(geo,material,items.length)
-  items.forEach(({x,y,z,w,h,d,r,color},i)=>{
+  const cells=new Map()
+  for(const part of items){
+   const id=Math.round(part.x/216)*12+Math.round(part.z/216)
+   if(!cells.has(id))cells.set(id,[])
+   cells.get(id).push(part)
+  }
+  for(const parts of cells.values()){
+  const mesh=new T.InstancedMesh(geo,material,parts.length)
+  parts.forEach(({x,y,z,w,h,d,r,color},i)=>{
    dummy.position.set(x,y,z);dummy.scale.set(w,h,d);dummy.rotation.z=r||0;dummy.updateMatrix()
    mesh.setMatrixAt(i,dummy.matrix);mesh.setColorAt(i,c.set(color))
   })
   s.add(mesh)
+  }
  }
  const paint=texture('metal');paint.colorSpace=T.NoColorSpace
  instances(new T.BoxGeometry(),new T.MeshLambertMaterial({map:paint}),pieces)
@@ -179,13 +219,23 @@ export function renderer(canvas){
   const proto={}
   vehicles=g.rides.map(v=>{
    if(!proto[v.type])proto[v.type]=transport(new T.Group(),v.type)
-   const car=proto[v.type].clone();scene.add(car);return car
+   const car=proto[v.type].clone()
+   car.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:.018})})
+   scene.add(car);return car
   })
   loot=g.w.loot.map(o=>{
    let crate=group(scene,o.x,o.y,o.z)
    box(crate,0x177971,0,.43,0,1.8,.86,1.14)
    for(let f of [-1,1])box(crate,0xa2ffe1,f*.57,.47,0,.14,.95,1.2)
-   box(crate,0x1b343f,0,.74,0,1.89,.23,1.24);batch(crate)
+   box(crate,0x1b343f,0,.74,0,1.89,.23,1.24)
+   for(let side of [-1,1]){
+    box(crate,0xd7ffff,0,.36,side*.58,.115,.41,.04)
+    box(crate,0xd7ffff,0,.36,side*.58,.42,.114,.04)
+    for(let j of [-1,1])box(crate,0x1d2c3d,j*.8,.4,side*.565,.14,.86,.16)
+   }
+   batch(crate)
+   const contact=new T.Mesh(new T.PlaneGeometry(2.25,1.66),new T.MeshBasicMaterial({color:0x283a47,transparent:true,opacity:.38,depthWrite:false}))
+   contact.rotation.x=-Math.PI/2;contact.position.set(.19,.071,.16);crate.add(contact)
    const beacon=new T.Mesh(new T.CylinderGeometry(.11,.11,6),new T.MeshBasicMaterial({color:0x73ffff,transparent:true,opacity:.53}))
    beacon.position.y=3.97;crate.add(beacon);return crate
   })
