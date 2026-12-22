@@ -69,7 +69,7 @@ export class Game {
   destroy() {
     this.running = false; clearInterval(this._bg); try { this.voice?.close(); } catch {}
     window.removeEventListener('keydown', this._kd); window.removeEventListener('keyup', this._ku);
-    document.removeEventListener('mousemove', this._mm); document.removeEventListener('pointerlockchange', this._plc);
+    document.removeEventListener('mousemove', this._mm); document.removeEventListener('pointerlockchange', this._plc); if (this._ple) document.removeEventListener('pointerlockerror', this._ple);
     this.renderer?.dispose(); this.renderer?.domElement.remove();
   }
 
@@ -378,6 +378,8 @@ export class Game {
   _initInput() {
     const el = this.renderer.domElement;
     this._kd = (e) => {
+      // No mouse capture (browser blocked it): Esc brings the menu back ourselves.
+      if (e.code === 'Escape' && this.soft && this.locked && !this.qcOpen) { this.unlock(); return; }
       if (e.target && /INPUT|TEXTAREA/.test(e.target.tagName)) return;
       if (this.lifting >= 0 && e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.liftRep(); return; }
       if (this.lifting >= 0 && /^Key[WASD]$|^Arrow/.test(e.code)) this.stopLift();
@@ -408,7 +410,8 @@ export class Game {
       this.swayY = Math.max(-3, Math.min(3, (this.swayY || 0) + e.movementY * 0.02));
     };
     this._plc = () => {
-      if (this.touch) return;
+      if (this.touch || (this.soft && !document.pointerLockElement)) return;
+      this.soft = false;
       this.locked = document.pointerLockElement === el;
       this.onEvent('lock', this.locked);
       if (!this.locked) { this.charging = false; this.zoomHeld = false; this.mouseDown = false; this.stopBlast(); }
@@ -454,10 +457,21 @@ export class Game {
   setTouch(on) { this.touch = !!on; this.tx = on ? (this.touchText || ((t) => t)) : (t) => t; if (!on && this.locked && !document.pointerLockElement) this.unlock(); }
   lock() {
     if (this.touch) { if (!this.locked) { this.locked = true; this.onEvent('lock', true); } return; }
-    const p = this.renderer.domElement.requestPointerLock?.(); if (p && p.catch) p.catch(() => {});
+    const asked = performance.now();
+    const fallback = () => { if (!document.pointerLockElement && !this.locked && performance.now() - asked < 3000) this.softLock(); };
+    const p = this.renderer.domElement.requestPointerLock?.(); if (p && p.catch) p.catch(fallback);
+    if (!this._ple) { this._ple = () => fallback(); document.addEventListener('pointerlockerror', this._ple); }
+    setTimeout(fallback, 700);
+  }
+  // Some browsers (app-embedded browsers, some school setups) refuse mouse capture. Play anyway:
+  // the menu closes and moving the mouse aims; Esc opens the menu.
+  softLock() {
+    this.soft = true; this.locked = true; this.onEvent('lock', true);
+    if (!this._softTold) { this._softTold = true; this.toast('This browser won\'t capture the mouse: move the mouse to aim, Esc for the menu. Chrome or Safari play best.'); }
   }
   unlock() {
     if (document.pointerLockElement) document.exitPointerLock();
+    this.soft = false;
     if (this.locked) { this.locked = false; this.onEvent('lock', false); }
     this.charging = false; this.zoomHeld = false; this.mouseDown = false; this.rocketHeld = false; this.stopBlast(); if (this.stick) { this.stick.x = this.stick.y = 0; }
   }
