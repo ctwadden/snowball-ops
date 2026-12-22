@@ -8,6 +8,15 @@ The six- and twelve-minute settings control the storm schedule. A round can end 
 
 Release 2 defaults to eight Easy bots, with 45 seconds of protection from bot damage and 50 starting armor. Regular allows bot damage after 25 seconds. Storm damage and free-for-all PvP stay active. Drag from open space on the left or use the thumbstick. The right side aims. Either fire button accepts aim drags. Keyboard movement accepts WASD and arrows.
 
-The host sends compact snapshots using protocol 102. On guests, motion.mjs replays up to 260 ms of unconfirmed input against local cover on a temporary copy. Tests include delayed input, guest reconciliation, survival across 25 seeds at each of two bot counts, all five guest slots, and interrupted connections. Keep the live CSS and JavaScript query versions in sync with the deployed index.
+The host sends compact snapshots using protocol 103. On guests, motion.mjs replays up to 260 ms of unconfirmed input against local cover on a temporary copy. Tests include delayed input, guest reconciliation, survival across 25 seeds at each of two bot counts, all five guest slots, and interrupted connections. Keep the live CSS and JavaScript query versions in sync with the deployed index.
 
 The shared host card signs the selected game and the fresh lobby key. Keep the original /polar-blitz/whiteout/?club address and both fragment formats stable. Both games use the same club.mjs and club-ui.js. Launching via the saved guest bookmark follows the active game in the same tab. Regular one-match links remain separate. The shared QR generator lives in the repository's vendor folder.
+
+
+## Kestrel Basin update
+
+Run node expedition.mjs alongside npm test to check tower ascent and descent, squad rescues, scans, waypoints, redeployment and supply drops. Both players should refresh the game before connecting after a protocol change.
+
+Solo players and hosts can choose from ten starting areas. In free for all the host chooses their own landing and opponents are scattered. In cooperative play the squad drops together. Tap the map to mark a location for one minute. Scan (Q) shares a seven-second snapshot of contacts within 155 m, then recharges over 36 seconds. The first amber crate starts descending at 23 seconds and supplies health, 100 armor, ammo and a scan recharge. Use Ascend at a crane, tower or lift to gain height.
+
+Stay within four metres of a downed teammate for 2.5 seconds to revive them. With Second Chance enabled each human has one reserve flight during the first 60 percent of play. Avoid the storm. Storm eliminations bypass recovery.

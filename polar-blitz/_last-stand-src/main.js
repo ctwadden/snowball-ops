@@ -1,3 +1,7 @@
+import {planner} from './landing.js'
+import {sites} from './world.mjs'
+const plan={landing:0,recovery:true}
+let planning=false,feedback,turnOff=0
 import {clubUI} from './club-ui.js'
 import {prediction,packet,unpack} from './motion.mjs'
 const preview=prediction()
@@ -10,8 +14,8 @@ import {$,baseMap,hud} from './hud.js'
 let g,view,me=0,online,solo=false,paused=false,players=new Set(),coop=true,over=false,watch=0,mark,wait=false
 let sound,muted=false,third=false,touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches,last=0,acc=0,next=0,mapAt=0,recent=0,toastTimer,wipe,inviteURL=''
 let controls=[],input={},held=new Set(),pointers=new Map(),fire=new Set(),pad=null,seen=[],ping=0
-const guide=`<p>Land in Kestrel Basin. Each operator has one life. The last player or allied squad alive wins. You start with 50 armor. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
-<p><strong>Map</strong> · M or tap the radar. Tap the map to set a waypoint. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
+const guide=`<p>Land in Kestrel Basin. Choose a drop zone. Second Chance gives you one return flight during the first 60% of a round. In squads stand within 4 m of a fallen friend for 2.5 seconds to revive. The last player or allied squad alive wins. You start with 50 armor. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
+<p><strong>Map</strong> · M or tap the radar. Tap the map to share a waypoint for 60 seconds. Scan (Q) reveals nearby enemy positions for 7 seconds. Collect an amber drop for 100 armor and a fresh scan. Reach a tower or crane and use Ascend. Jump down to deploy a parachute. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
 <p><strong>Move</strong> · WASD or arrows, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
 <p><strong>Fight</strong> · Click or F to fire, right-click or Z to aim. G cycles weapons, R reloads. A Lynx headshot eliminates an exposed opponent. K changes view. P pauses solo play.</p>
 <p><strong>Touch</strong> · Drag the stick or slide your thumb on the left to move. Drag on the right to look. Either Fire button shoots. Tap the weapon to switch, then Aim with the Lynx for a scope.</p>`
@@ -38,11 +42,12 @@ function beep(f,end,duration,gain=.075,kind='sine'){
 }
 function release(){
  held.clear();fire.clear();pointers.clear();pad=null
- Object.assign(input,{s:0,m:0,run:false,fire:false,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
+ Object.assign(input,{s:0,m:0,run:false,fire:false,scan:false,mark:null,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
  resetStick();next=0
  for(let id of ['aim','run','duck'])$(id).classList.remove('live')
 }
 function home(){
+ planning=false;clearTimeout(feedback);$('impact').hidden=true
  online?.close();online=null;players.clear();over=wait=paused=false;g=null;me=0
  $('home').hidden=false;$('map').hidden=$('veil').hidden=$('hud').hidden=true;document.exitPointerLock?.();release()
  inviteURL=''
@@ -63,13 +68,14 @@ function menu(){
 }
 function toggleMap(){
  if(!g||paused||over)return
- release();$('map').hidden=!$('map').hidden
+ const chosen=input.mark;release();input.mark=chosen;$('map').hidden=!$('map').hidden
  if(!$('map').hidden)document.exitPointerLock?.();else lock()
 }
 $('chart').onclick=$('closeMap').onclick=toggleMap
 $('full').onclick=e=>{
  const b=$('full').getBoundingClientRect()
  mark={x:(e.clientX-b.left)*800/b.width-400,z:(e.clientY-b.top)*800/b.height-400}
+ input.mark=mark;next=0
  toggleMap()
 }
 $('pause').onclick=menu
@@ -83,20 +89,27 @@ function status(msg){
  else if(g&&!over&&!paused)$('veil').hidden=true
  else if(!g&&!me&&inviteURL)lobby()
 }
-const settings=()=>({seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
+const settings=()=>({landing:plan.landing,recovery:plan.recovery,seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
+function planDrop(){
+ planning=true;plan.online=!solo
+ const done=()=>{planning=false;if(solo){audio();launch(settings())}else lobby()}
+ planner(panel,plan,done,()=>{planning=false;solo?home():lobby()})
+}
+const dropButton=()=>button('pickZone',(coop?'Squad drop · ':'Host drop · ')+sites[plan.landing].name+'   ›')
 function lobby(){
+ if(planning)return
  const n=players.size+1
  if(club.unlocked){
   club.publish(inviteURL)
-  panel('Squad lobby','<p>'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · '+$('length').selectedOptions[0].text+'</p>'+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+button('start',players.size?'Deploy '+n+' players':'Waiting for players…',true)+button('lockClub','Close room & sign out'),{
-   team:()=>{coop=!coop;lobby()},start:deploy,lockClub:home
+  panel('Squad lobby','<p>'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · '+$('length').selectedOptions[0].text+'</p>'+dropButton()+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+button('start',players.size?'Deploy '+n+' players':'Waiting for players…',true)+button('lockClub','Close room & sign out'),{
+   pickZone:planDrop,team:()=>{coop=!coop;lobby()},start:deploy,lockClub:home
   })
   $('start').disabled=!players.size
   club.links()
   return
  }
- panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
-  team:()=>{coop=!coop;lobby()},copy:async()=>{try{await navigator.clipboard.writeText(inviteURL);$('copy').textContent='Copied'}catch{$('share').select();notice('Copy the selected link')}},
+ panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+dropButton()+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
+  pickZone:planDrop,team:()=>{coop=!coop;lobby()},copy:async()=>{try{await navigator.clipboard.writeText(inviteURL);$('copy').textContent='Copied'}catch{$('share').select();notice('Copy the selected link')}},
   go:deploy,quit:home
  })
  $('share').value=inviteURL
@@ -124,7 +137,7 @@ function joinMatch(key){
  solo=false;me=1;status('Looking for the host…')
  online=room(key,()=>{},receive,fail,notice,status)
 }
-function pack(){return packet(g,ack)}
+function pack(){return {...packet(g,ack),seed:g.cfg.seed}}
 function receive(m,i){
  if(m.type==='seat'){me=m.i;return}
  if(m.type==='joined'){
@@ -140,7 +153,7 @@ function receive(m,i){
  }else if(m.type==='deploy'){if(!g||m.cfg.seed!==g.cfg.seed)launch(m.cfg);else{wait=false;$('veil').hidden=true}}
  else if(m.type==='state'&&g){
   const {events}=m
-  if(m.time<g.time)return
+  if(m.seed!==g.cfg.seed||m.time<g.time)return
   const snap=unpack(g,m)
   preview.accept(m.ack?.[me])
   if(wait){wait=paused=false;$('veil').hidden=true}
@@ -151,7 +164,9 @@ function receive(m,i){
   let u=controls[i]||{}
   for(let key of ['m','s','yaw','pitch'])u[key]=Number.isFinite(m.c[key])?clamp(m.c[key],-10000,10000):0
   for(let key of ['low','run','aim','fire'])u[key]=!!m.c[key]
-  for(let key of ['use','swap','jump','reload'])u[key]||=!!m.c[key]
+  u.touch=!!m.c.touch
+  if(m.c.mark&&Number.isFinite(m.c.mark.x)&&Number.isFinite(m.c.mark.z))u.mark={x:clamp(m.c.mark.x,-396,396),z:clamp(m.c.mark.z,-396,396)}
+  for(let key of ['use','swap','jump','reload','scan'])u[key]||=!!m.c[key]
   controls[i]=u
  }
 }
@@ -167,7 +182,7 @@ const key=location.hash.match(/^#join=([0-9a-f]{32})$/)
 if(key)panel('Private invite','<p>Join your friend in Kestrel Basin. Voice is optional and shared with everyone in the room.</p>'+button('join','Join match',true)+button('quit','Back'),{
  join:()=>{audio();joinMatch(key[1])},quit:home
 })
-$('solo').onclick=()=>{audio();solo=true;me=0;launch(settings())}
+$('solo').onclick=()=>{audio();solo=true;me=0;planDrop()}
 function resize(){view?.resize(+$('detail').value)}
 addEventListener('resize',resize)
 function launch(cfg){
@@ -176,19 +191,25 @@ function launch(cfg){
   const a=g.players[me];input={yaw:a.yaw,pitch:a.pitch};release()
   view??=renderer($('world'));view.init(g);resize();baseMap(g.w)
   $('home').hidden=$('veil').hidden=$('map').hidden=true;$('hud').hidden=false;$('voice').hidden=solo
+  $('impact').hidden=true;$('direction').hidden=true
   recent=next=acc=mapAt=0;ping=last=performance.now();notice(a.name+' · '+(touch?'Slide left thumb to move · Drag right to look':'Move with WASD or arrows'))
   beep(260,730,.33);lock()
  }catch(err){console.error(err);fail('Could not open the 3D scene. Check WebGL 2 support and try refreshing.')}
 }
+function replay(){
+ if(players.size+1!==g.cfg.human){notice('Wait for your squad to reconnect or open a new lobby');return}
+ launch(settings())
+ if(g)online.send({type:'deploy',cfg:g.cfg})
+}
 function results(){
  over=true;document.exitPointerLock?.();$('map').hidden=true
  const p=g.players[me],won=p.team===g.winner,who=g.players.find(o=>o.team===g.winner)
- panel(won?'Last standing':g.winner===-2?'Whiteout':'Eliminated','<p>'+(won?'Your team held the basin.':who?who.name+' held the basin.':'No survivors.')+'<br>'+p.kills+' eliminations · '+Math.floor(p.fell??g.time)+' seconds survived</p>'+(solo?button('again','Drop again',true):'')+button('quit','Main menu'),{...(solo?{again:()=>launch(settings())}:{}),quit:home})
+ panel(won?'Last standing':g.winner===-2?'Whiteout':'Eliminated','<p>'+(won?'Your team held the basin.':who?who.name+' held the basin.':'No survivors.')+'<br>'+p.kills+' eliminations · '+Math.floor(p.fell??g.time)+' seconds survived</p>'+(solo?button('again','Drop again',true)+button('replan','Change drop'):me?'<p>Waiting for the host to start a rematch.</p>':button('again','Squad rematch',true))+button('quit','Main menu'),{...(solo?{again:()=>launch(settings()),replan:planDrop}:me?{}:{again:replay}),quit:home})
  beep(won?300:160,won?860:54,.9)
 }
 const tap=k=>input[k]=true
 const toggle=(k,id)=>$(id).classList.toggle('live',input[k]=!input[k])
-for(let [id,k] of [['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
+for(let [id,k] of [['scan','scan'],['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
 for(let [id,k] of [['run','run'],['duck','low'],['aim','aim']])$(id).onclick=()=>toggle(k,id)
 function resetStick(){
  const b=$('pad')
@@ -207,7 +228,7 @@ addEventListener('pointerdown',e=>{
  if(!active())return
  const id=e.target.closest('button')?.id
  const finger=e.pointerType==='touch'||e.pointerType==='pen'
- if(finger)touch=true
+ if(finger){touch=true;if(!id||id==='left'||id==='fire')try{e.target.setPointerCapture(e.pointerId)}catch{}}
  if(id==='left'||id==='fire'){
   fire.add(e.pointerId);input.fire=true;next=0
   if(finger)pointers.set(e.pointerId,[e.clientX,e.clientY])
@@ -251,13 +272,13 @@ addEventListener('contextmenu',e=>e.preventDefault())
 document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 addEventListener('blur',()=>{release();if(solo&&active())menu()})
 addEventListener('keydown',e=>{
- if(!g||e.repeat||over||wait)return
+ if(!g||e.repeat||over||wait||planning)return
  if(e.code==='KeyM'||e.code==='Escape'&&!$('map').hidden)return toggleMap()
  if(e.code==='KeyP'||e.code==='Escape')return paused?resume():menu()
  if(!active())return
  if(e.code.startsWith('Arrow'))e.preventDefault()
  held.add(e.code);next=0
- const k={Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
+ const k={KeyQ:'scan',Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
  if(k){e.preventDefault();tap(k)}
  if(e.code==='KeyK')$('cam').click()
  if(e.code==='KeyC')$('duck').click()
@@ -266,17 +287,31 @@ addEventListener('keydown',e=>{
 addEventListener('keyup',e=>{held.delete(e.code);next=0})
 function read(){
  const k=n=>Number(held.has(n))
- return {...input,m:input.m+k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown'),s:input.s+k('KeyD')-k('KeyA')+k('ArrowRight')-k('ArrowLeft'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
+ return {...input,touch,m:input.m+k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown'),s:input.s+k('KeyD')-k('KeyA')+k('ArrowRight')-k('ArrowLeft'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
 }
-function spend(o){o.jump=o.reload=o.swap=o.use=o.fire=false}
+function spend(o){o.mark=null;o.scan=o.jump=o.reload=o.swap=o.use=o.fire=false}
 function effects(p){
  for(const e of g.events){
   if(e.id<=recent)continue
   recent=e.id;view.burst(e)
+  if(e.k==='supply')notice('Air drop inbound · Look for amber smoke')
+  if(e.k==='gold'&&e.i===me)notice('Elite cache · 100 armor · Scan ready')
+  if(e.k==='scan'&&e.i===me)notice(e.value?e.value+' contacts · Last positions on map':'No contacts within 155 m')
+  if(e.k==='returned'&&e.i===me){release();notice('Back in the fight · Last flight')}
+  if(e.k==='revived'&&(e.i===me||e.v===me))notice('Squad rescue · '+g.players[e.v].name+' is back')
+  if(e.k==='down'&&e.i===me)notice('Downed · '+g.players[e.v].name)
+  if(e.k==='hit'&&e.v===me){
+   const o=g.players[e.i]
+   $('direction').hidden=false;turnOff=g.time+1.35
+   $('direction').style.transform='translate(-50%,-50%) rotate('+(Math.atan2(o.x-p.x,p.z-o.z)-input.yaw)+'rad)'
+  }
   if(e.k==='shot'&&dist(p,{x:e.sx,z:e.sz})<170)beep(e.tank?121:330,41,.15,e.i===me?.18:.029,'sawtooth')
   if(e.k==='blast'&&dist(p,e)<150)beep(149,25,.65,.24,'triangle')
   if(e.k==='loot'&&e.i===me){notice('Health restored · +50 armor');beep(450,960,.26)}
-  if(e.k==='hit'&&e.i===me){$('hit').style.opacity=1;clearTimeout(wipe);wipe=setTimeout(()=>$('hit').style.opacity=0,135);beep(1190,580,.13)}
+  if(e.k==='hit'&&e.i===me){
+   const node=$('impact');node.hidden=false;node.textContent=(e.head?'HEADSHOT  ':e.broken?'ARMOR BREAK  ':'')+(e.value||'HIT')
+   clearTimeout(feedback);feedback=setTimeout(()=>node.hidden=true,630)
+   $('hit').style.opacity=1;clearTimeout(wipe);wipe=setTimeout(()=>$('hit').style.opacity=0,135);beep(1190,580,.13)}
   if(e.k==='out'&&e.i===me&&!e.storm)notice((e.head?'Headshot · ':'Eliminated · ')+g.players[e.v].name)
   if(e.k==='out'&&e.v===me){if(!solo)notice('Eliminated · P for menu');document.exitPointerLock?.()}
  }
@@ -291,7 +326,7 @@ function frame(now){
   for(let i=1;i<g.cfg.human;i++)if(now-seen[i]>500)controls[i]={}
   while(acc>=1/30){
    controls[0]=read();step(g,controls,1/30);spend(input)
-   for(let i=1;i<controls.length;i++)if(controls[i]){let c=controls[i];c.use=c.jump=c.reload=c.swap=false}
+   for(let i=1;i<controls.length;i++)if(controls[i]){let c=controls[i];c.mark=null;c.scan=c.use=c.jump=c.reload=c.swap=false}
    acc-=1/30
   }
   if(online&&(now>next||g.winner!==-1)){online.send(pack());next=now+68}
@@ -305,15 +340,17 @@ function frame(now){
  }
  const mine=g.players[me]
  if(mine.dead)for(let j=0;j<g.players.length&&g.players[watch].dead;j++)watch=(watch+1)%g.players.length
+ if(g.time>turnOff)$('direction').hidden=true
+ if(!mine.dead)watch=me
  const p=render.players[watch]
  effects(p)
  view.draw(render,p,mine.dead?p:input,dt,third||mine.dead)
  if(now>mapAt){
-  hud(render,p,input,mark,mine.dead,touch)
+  hud(render,p,input,render.marks.find(o=>o.team===p.team),mine.dead,touch)
   if(online)$('voice').textContent=online.voice.state
   mapAt=now+64
  }
  if(g.winner!==-1)results()
- else if(solo&&mine.dead&&!paused&&!mine.seenDeath){mine.seenDeath=true;paused=true;$('map').hidden=true;panel('Eliminated','<p>'+mine.kills+' eliminations · '+Math.floor(mine.fell)+' seconds survived</p>'+button('again','Drop again',true)+button('watch','Spectate')+button('quit','Main menu'),{again:()=>launch(settings()),watch:resume,quit:home})}
+ else if(solo&&mine.dead&&!paused&&!mine.seenDeath){mine.seenDeath=true;paused=true;$('map').hidden=true;panel('Eliminated','<p>'+mine.kills+' eliminations · '+Math.floor(mine.fell)+' seconds survived</p>'+button('again','Drop again',true)+button('replan','Change drop')+button('watch','Spectate')+button('quit','Main menu'),{again:()=>launch(settings()),replan:planDrop,watch:resume,quit:home})}
 }
 requestAnimationFrame(frame)

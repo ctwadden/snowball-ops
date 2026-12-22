@@ -1,6 +1,6 @@
 import {move} from './match.mjs'
 // Seats, teams and vehicle models are fixed for the entire match.
-const keys='x y z yaw pitch hp shield ride gun ammo reload cd shot last hit kills drop vy walk low dead aim fired fell'.split(' ')
+const keys='x y z yaw pitch hp shield ride gun ammo reload cd shot last hit kills drop vy walk low dead aim fired fell scan guard reserve down rescue life'.split(' ')
 const vehicle='x y z yaw hp driver'.split(' ')
 const row=(a,fields)=>fields.map(k=>typeof a[k]==='number'?Math.round(a[k]*1000)/1000:a[k])
 function restore(old,data,fields){
@@ -11,8 +11,8 @@ function restore(old,data,fields){
  })
 }
 export function packet(g,ack){
- const {time,players,rides,boxes,ring,next,until,moving,winner,events}=g
- return {type:'state',time,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
+ const {time,players,rides,boxes,ring,next,until,moving,winner,events,marks,scans,cache}=g
+ return {type:'state',time,marks,scans,cache,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
 }
 export function unpack(g,m){
  const {type,events,ack,...snap}=m
@@ -29,7 +29,7 @@ export function prediction(){
   accept(time){if(Number.isFinite(time)){confirmed=time;arrived=true}},
   frame(g,me,c,now,dt){
    const auth=g.players[me]
-   if(auth.dead)return g
+   if(auth.dead||auth.down)return g
    history.push({end:now,begin:now-dt*1000,c})
    const from=Math.max(now-260,arrived?confirmed:0)
    while(history.length&&history[0].end<=from)history.shift()

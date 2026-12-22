@@ -94,8 +94,8 @@ export function operators(metal){
    body.visible=close;far.visible=!close
    root.position.set(p.x,p.y,p.z);root.rotation.order='YXZ';root.rotation.y=-p.yaw
    const death=p.dead?Math.min(1,(t-p.fell)/.74):0
-   root.rotation.x=-death*1.49
-   root.scale.y=p.low?.69:1
+   root.rotation.x=p.down?-.83+.04*Math.sin(t*3):-death*1.49
+   root.scale.y=p.down?.56:p.low?.69:1
    if(!close)return
    const [core,left,right]=body.children
    core.rotation.x=p.pitch*.58-.07-.56*p.hit-.16*death

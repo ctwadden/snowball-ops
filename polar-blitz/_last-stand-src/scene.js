@@ -1,3 +1,4 @@
+import {district,signals} from './basin.js'
 import {shadeAtlas,buildings,wing,boulder} from './winter.js'
 import {T,transport,weapon,handle,equipment,group,box,bar,orb,batch} from './gear.js'
 import {operators} from './operators.js'
@@ -86,12 +87,12 @@ function landscape(s,w){
  const pieces=[],rocks=[],ice=sites[7],plate=new T.Mesh(new T.CircleGeometry(80,72),shadeGround(new T.MeshPhongMaterial({color:0x75a7bd,shininess:62,bumpMap:texture('snow',16),bumpScale:.15})))
  plate.rotation.x=-Math.PI/2;plate.position.set(ice.x,.04,ice.z);s.add(plate)
  const add=(color,x,y,z,w,h,d,r=0)=>pieces.push({color,x,y,z,w,h,d,r})
- buildings(w,add)
+ buildings(w,add);district(s,w,add)
  const ink=0x253744,orange=0xe77537,white=0xf0f6ff
  for(let o of w.blocks){
   const {x,z,base:y,k,h,tone:i}=o,b=o.w*2,d=o.d*2,l=h-y
   const base=(c)=>add(c,x,y+l/2,z,b,l,d)
-  if(k==='tree')continue
+  if(k==='tree'||k==='platform')continue
   if(k==='rock'||k==='ice'||k==='dome'){rocks.push(o);continue}
   if(k==='mast'||k==='crane'||k==='lift'){
    for(let a of [-1,1])for(let f of [-1,1])add(ink,x+a*b*.39,y+l/2,z+f*d*.39,.38,l,.38)
@@ -191,17 +192,17 @@ export function renderer(canvas){
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const cam=new T.PerspectiveCamera(70,1,.06,1400),lens=new T.PerspectiveCamera(64,1,.02,5)
  r.autoClear=false
- let scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
+ let effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
  const metal=texture('metal');metal.colorSpace=T.NoColorSpace
  function init(g){
-  for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
+  for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
   scene=new T.Scene();hands=new T.Scene();scene.background=new T.Color(0xc6dce8)
   scene.fog=new T.FogExp2(0xc4d9ec,.0038)
   for(const world of [scene,hands]){
-   world.add(new T.HemisphereLight(0xdceeff,0x96acc9,1.69))
-   const sun=new T.DirectionalLight(0xffdfb6,2.68);sun.position.set(-278,226,-117);world.add(sun)
+   world.add(new T.HemisphereLight(0xe2efff,0x8ba0bb,1.56))
+   const sun=new T.DirectionalLight(0xffe2c1,2.84);sun.position.set(-278,226,-117);world.add(sun)
   }
-  sky=landscape(scene,g.w)
+  sky=landscape(scene,g.w);effects=signals(scene)
   wall=new T.Mesh(new T.CylinderGeometry(1,1,268,160,1,true),new T.ShaderMaterial({
    transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:{value:0}},
    vertexShader:'varying vec3 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}',
@@ -264,6 +265,7 @@ export function renderer(canvas){
    }
   }
   if(e.k==='blast'){
+   effects.blast(e)
    let m=new T.Mesh(new T.IcosahedronGeometry(1,2),new T.MeshBasicMaterial({color:0xff8822,transparent:true}))
    m.position.set(e.x,e.y,e.z);scene.add(m);fx.push({m,t:.46})
   }
@@ -278,14 +280,15 @@ export function renderer(canvas){
   r.setSize(innerWidth,innerHeight,false);lens.aspect=cam.aspect=innerWidth/innerHeight;lens.updateProjectionMatrix()
  }
  function draw(g,p,c,dt,third){
-  const t=g.time,ride=g.rides[p.ride],aim=c.aim&&!p.drop,scope=aim&&!ride&&p.gun===1
-  const yaw=c.yaw,pitch=c.pitch
-  cam.fov=scope?13:aim?43:72;cam.updateProjectionMatrix()
+  const t=g.time,ride=g.rides[p.ride],aim=c.aim&&!p.drop&&!p.down,scope=aim&&!ride&&p.gun===1
+  effects.draw(g,p,dt)
+  const yaw=c.yaw,pitch=c.pitch+(p.shot||0)*(scope?.025:p.gun===1?.12:.06)
+  cam.fov=scope?13:aim?43:p.drop?79:ride?78:72;cam.updateProjectionMatrix()
   const outside=dist(p,g.ring)>g.ring.r
-  scene.fog.density=outside?.042:scope?.00185:.00255
-  cam.rotation.set(pitch-(p.drop?.32:0),-yaw,0,'YXZ')
+  scene.fog.density=outside?.042:scope?.00185:p.drop?.00265:.00305
+  cam.rotation.set(pitch-(p.drop?.43:0),-yaw,p.down?.28:p.drop?.033*Math.sin(t*1.52):0,'YXZ')
   cam.position.set(p.x,eye(p)+(ride?.type==='tank'?.7:0),p.z)
-  const follow=(!aim&&(third||ride||p.drop))
+  const follow=(!aim&&(third||ride||p.drop||p.down))
   if(follow){
    const reach=ride?11:p.drop?8:4.6
    const off=new V(ride||p.drop?0:.72,ride?3.3:1.25,reach).applyQuaternion(cam.quaternion)
@@ -332,7 +335,7 @@ export function renderer(canvas){
     const pos=f.m.geometry.attributes.position;pos.setXYZ(0,a.x,a.y,a.z);pos.setXYZ(1,b.x,b.y,b.z);pos.needsUpdate=true
    }
    if(f.m.isPoints)f.m.scale.setScalar((.31-f.t)*4)
-   if(f.m.isMesh)f.m.scale.setScalar(1+(.46-f.t)*14)
+   if(f.m.isMesh){f.m.scale.setScalar(.4+(.46-f.t)*9);f.m.material.opacity=f.t*.9}
    return true
   })
   for(let j=0;j<3;j++){
@@ -344,6 +347,25 @@ export function renderer(canvas){
    m.rotation.set((aim?0:.056)+p.shot*.36-reload*.26,aim?0:.141+.24*reload,.018-reload*.93)
   }
   r.clear();r.render(scene,cam);r.clearDepth();r.render(hands,lens)
+  const panel=document.getElementById?.('labels')
+  if(panel&&panel.children){
+   let n=0
+   const pin=(o,y,str,gold)=>{
+    const v=new V(o.x,y,o.z).project(cam)
+    if(v.z>1||v.z<0||Math.abs(v.x)>.9||Math.abs(v.y)>.78)return
+    let el=panel.children[n++]
+    if(!el){el=document.createElement('div');panel.append(el)}
+    el.hidden=false;el.className=gold?'gold':''
+    el.style.left=(v.x*50+50)+'%';el.style.top=(50-v.y*50)+'%'
+    const text=str+' · '+Math.round(dist(p,o))+' m'
+    if(el.textContent!==text)el.textContent=text
+   }
+   for(const a of g.players)if(!a.dead&&a.i!==p.i&&a.team===p.team)pin(a,a.y+2.6,a.down?'✚ RESCUE':a.name,!!a.down)
+   const mark=g.marks.find(o=>o.team===p.team)
+   if(mark)pin(mark,terrain(mark.x,mark.z)+3,'⚑',true)
+   if(g.cache&&!scope)pin(g.cache,g.cache.y+3+Math.max(0,(g.cache.at-t)*7),'ELITE',true)
+   for(;n<panel.children.length;n++)panel.children[n].hidden=true
+  }
  }
  return {init,resize,draw,burst}
 }

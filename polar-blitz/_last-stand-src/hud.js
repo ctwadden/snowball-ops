@@ -1,13 +1,13 @@
 import {terrain,dist,sites,roads,clamp} from './world.mjs'
 import {guns,action,types,names,grace} from './match.mjs'
 export const $=id=>document.getElementById(id)
-const atlas=document.createElement('canvas')
+export const atlas=document.createElement('canvas')
 atlas.width=atlas.height=800
 export function baseMap(w){
  const x=atlas.getContext('2d')
  x.setTransform(1,0,0,1,400,400)
  for(let i=-400;i<400;i+=4)for(let j=-400;j<400;j+=4){
-  const h=terrain(i,j),c=Math.floor(14+h+Math.sin(h*.44)*3)
+  const h=terrain(i,j),diff=terrain(i+3,j+2)-h,c=clamp(Math.floor(18+1.45*h+diff*9+(h%9<.65?10:0)),8,165)
   x.fillStyle='rgb('+c+','+(c+22)+','+(c+33)+')';x.fillRect(i,j,4,4)
  }
  x.fillStyle='#296883';x.beginPath();x.arc(0,277,80,0,Math.PI*2);x.fill()
@@ -37,6 +37,13 @@ function radar(g,p,big,mark){
   if(p.team===o.team)label(o,'◆','#91f8ff',15)
   else if(g.time-o.fired<1.3&&dist(p,o)<130)label(o,'●','#ff663a',13)
  }
+ for(const o of g.w.decks)label(o,'△','#f4fbff',big?14:11)
+ if(g.cache)label(g.cache,'⬢','#ffab36',big?26:20)
+ for(const s of g.scans)if(s.team===p.team){
+  line({...s,r:clamp((7-s.until+g.time)*130,0,155)},'#69efd9')
+  for(const o of s.spots)label(o,'◆','#ff6656',16)
+ }
+ for(const o of g.players)if(o.team===p.team&&o.down)label(o,'✚','#ffb45e',24)
  if(mark)label(mark,'⚑','#ffb445',24)
  x.save();x.translate(p.x,p.z);x.rotate(p.yaw);x.fillStyle='#77efe4';x.strokeStyle='#051c2a';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-10);x.lineTo(7,8);x.lineTo(0,4);x.lineTo(-7,8);x.closePath();x.fill();x.stroke();x.restore()
 }
@@ -53,22 +60,34 @@ export function hud(g,p,input,mark,watching,touch){
  $('storm').textContent=(out>0?'IN STORM':g.moving?'CLOSING':'STORM IN')+'  '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ·  '+Math.round(g.ring.r)+' m'
  $('storm').style.color=out>0?'#ff916d':'white'
  $('heading').textContent=directions[(Math.round(p.yaw*4/Math.PI)%8+8)%8]+'   '+Math.round((p.yaw*180/Math.PI%360+360)%360)+'°'
- $('guide').textContent=watching?'Watching '+p.name+' · Tap to switch':out>0?'Safety '+way(p,g.ring):p.drop?'Steer your parachute':dist(p,g.next)>g.next.r?'Next circle '+way(p,g.next):mark?'Waypoint '+way(p,mark):''
+ const rescue=g.players.find(o=>o.team===p.team&&o!==p&&o.down)
+ const ally=g.players.filter(o=>o.team===p.team&&!o.dead&&o!==p).sort((a,b)=>dist(a,p)-dist(b,p))[0]
+ const cache=g.cache
+ const scan=g.scans.find(o=>o.team===p.team)
+ const wayHome=out>0?'Safety '+way(p,g.ring):dist(p,g.next)>g.next.r?'Next circle '+way(p,g.next):''
+ const contact=scan?.spots.slice().sort((a,b)=>dist(a,p)-dist(b,p))[0]
+ $('guide').textContent=watching?'Watching '+p.name:p.down?(p.rescue?'Rescue '+Math.floor(p.rescue*40)+'%':(p.reserve&&g.time<g.cfg.seconds*.6?'Redeploy':'Bleed out')+' · '+Math.max(0,Math.ceil(p.down-g.time))+'s'):(out>0||g.moving?wayHome:'')|| (rescue?(rescue.rescue?'Reviving '+rescue.name+' · '+Math.floor(rescue.rescue*40)+'%':'Rescue '+rescue.name+' '+way(p,rescue)):p.drop?'Steer · '+Math.max(0,Math.ceil(p.y-terrain(p.x,p.z)))+' m':mark?'Squad mark '+way(p,mark):contact?'Last contact '+way(p,contact):cache?'Elite cache '+way(p,cache):wayHome)
+ $('buddy').textContent=ally?(ally.down?'✚ ':'◆ ')+ally.name+' '+way(p,ally):''
+ $('buddy').hidden=!ally
+ $('scan').hidden=watching||!!p.down
+ $('scan').disabled=p.scan>g.time
+ $('scan').textContent=(touch?'':'Q  ')+(p.scan>g.time?'Scan '+Math.ceil(p.scan-g.time)+'s':'Scan')
+ $('returnLife').textContent=p.reserve&&g.time<g.cfg.seconds*.6?'↻  1 RETURN':''
  const protectedFor=Math.ceil(grace(g)-g.time)
- $('safe').textContent=!watching&&protectedFor>0?'Bot protection · '+protectedFor+'s':''
+ $('safe').textContent=p.guard>g.time?'Protected · '+Math.ceil(p.guard-g.time)+'s':!watching&&protectedFor>0?'Bot protection · '+protectedFor+'s':''
  $('frost').style.opacity=out>0?.92:0
  $('hurt').style.opacity=Math.min(1,p.hit*3.5)
  $('health').textContent=Math.ceil(p.hp)+' HP  /  '+p.shield+' ARMOR'
- $('life').style.width=p.hp/1.25+'%';$('armor').style.width=p.shield*2+'%'
+ $('life').style.width=p.hp/1.25+'%';$('armor').style.width=Math.min(100,p.shield*2)+'%'
  $('engine').textContent=v?types[v.type]+' · '+v.hp+' HP':''
  $('kit').textContent=v?(v.type==='tank'?'Cannon':v.type==='heli'?'Minigun':guns[p.gun].name):p.reload?'Loading…':guns[p.gun].name+'  /  '+p.ammo[p.gun]+' · '+guns[p.gun].cap
- $('scope').hidden=watching||!input.aim||v||p.gun!==1||p.drop
- $('cross').hidden=watching||p.drop
+ $('scope').hidden=!!p.down||watching||!input.aim||v||p.gun!==1||p.drop
+ $('cross').hidden=!!p.down||watching||!$('scope').hidden||p.drop
  let u=action(g,p)
  $('use').hidden=!u||watching
  if(u)$('use').textContent=(touch?'':'E  ')+u.label
  $('keys').hidden=touch||watching
- $('pad').hidden=$('touch').hidden=!touch||watching
+ $('pad').hidden=$('touch').hidden=!touch||watching||!!p.down
  $('place').textContent=sites.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b).name
  $('feed').textContent=g.events.filter(o=>o.k==='out'&&g.time-o.t<5).slice(-2).map(o=>(o.storm?'Storm':g.players[o.i].name)+'  ›  '+g.players[o.v].name).join('   /   ')
  radar(g,p,false,mark)

@@ -2,7 +2,7 @@
 const token=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('')
 export function room(invite,ready,receive,failed,notice,status=()=>{}){
  const key=invite||token(),id='ls-r1-'+key.slice(0,20),proof=key.slice(20)
- const url=location.href.split(/[?#]/)[0]+'?ice2#join='+key
+ const url=location.href.split(/[?#]/)[0]+'?basin5#join='+key
  const options={secure:true,config:{iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun.cloudflare.com:3478'}],sdpSemantics:'unified-plan'}}
  const now=()=>performance.now(), links=new Map(),tickets=new Map(),calls=new Map()
  let peer,closed=false,locked=false,announced=false,retry,deadline,signal,tries=0,timer
@@ -120,9 +120,9 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(invite||links.size===1)status('')
   }
   for(const name of ['close','error'])c.on(name,remove)
-  c.on('open',()=>{if(pendingLinks.has(c)&&!invite)c.send({type:'challenge',build:102})})
+  c.on('open',()=>{if(pendingLinks.has(c)&&!invite)c.send({type:'challenge',build:103})})
   function accept(){
-   if(c.metadata?.build!==102){c.send({type:'busy',reason:'update'});setTimeout(()=>c.close(),300);return}
+   if(c.metadata?.build!==103){c.send({type:'busy',reason:'update'});setTimeout(()=>c.close(),300);return}
    const t=c.metadata?.ticket
    if(c.metadata?.proof!==proof||typeof t!=='string'||!/^([a-f0-9]{32})$/.test(t)){c.close();return}
    const old=tickets.get(t)
@@ -141,7 +141,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(!q){
     if(!pendingLinks.has(c))return
     if(!invite){if(m.type==='accept')accept();return}
-    if(m.type==='challenge'){if(m.build!==102)return fail('Your host needs to refresh Last Stand and send a new invite.');c.send({type:'accept'});return}
+    if(m.type==='challenge'){if(m.build!==103)return fail('Refresh Last Stand on both devices, then reopen the same saved link.');c.send({type:'accept'});return}
     if(m.type==='busy'){
      if(m.reason==='update')return fail('Refresh Last Stand and reopen the latest invite.')
      if(m.reason==='retry')return schedule()
@@ -170,7 +170,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(peer!==p||closed)return
    clearTimeout(signal)
    if(invite){
-    if(!links.size&&!pendingLinks.size)try{attach(p.connect(id,{reliable:true,serialization:'json',metadata:{proof,ticket,build:102}}))}catch{schedule()}
+    if(!links.size&&!pendingLinks.size)try{attach(p.connect(id,{reliable:true,serialization:'json',metadata:{proof,ticket,build:103}}))}catch{schedule()}
    }else{
     clearTimeout(deadline);tries=0
     if(!announced){announced=true;ready(url);status('')}
@@ -192,7 +192,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
   })
  }
  timer=setInterval(()=>{
-  if(!invite)for(const c of pendingLinks)if(c.open)try{c.send({type:'challenge',build:102})}catch{}
+  if(!invite)for(const c of pendingLinks)if(c.open)try{c.send({type:'challenge',build:103})}catch{}
   for(const q of links.values()){
    const t=now()
    if(t-q.at>18000||t-q.ack>22000)drop(q)

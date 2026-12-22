@@ -79,7 +79,9 @@ export function field(){
   if(i%8===0)block(x,z,1+rand()*2,1+rand()*2,1.8+rand()*3,'rock',h)
   else{let size=6+rand()*11;trees.push({x,z,y:h,size});if(size>10)block(x,z,.38,.38,size*.6,'tree',h)}
  }
- return {blocks,bins,trees,rides,loot,homes}
+ const decks=blocks.filter(o=>['crane','mast','lift'].includes(o.k)).map(o=>({...o,top:o.h+.75}))
+ for(const d of decks)block(d.x,d.z,d.k==='lift'?3.5:4.5,2.5,.24,'platform',d.top-.24)
+ return {blocks,bins,trees,rides,loot,homes,decks}
 }
 const empty=[]
 export const nearby=(world,x,z)=>world.bins.get(bin(x,z))||empty
