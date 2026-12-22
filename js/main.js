@@ -41,8 +41,15 @@ const show = (id) => { for (const s of ['screen-signin', 'screen-face', 'screen-
 // Opened from a QR code / invite link (?code=ABCD): skip straight to joining that room.
 const invite = (Q.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
 // Permanent family/class room (?room=ABCDEF, 5–8 letters, from a printed QR): first one in hosts, everyone else joins.
-const fixedRoom = ((Q.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8)).replace(/^(.{0,4})$/, '');
-if (fixedRoom) { $('join-banner').innerHTML = `🏠 Room <b>${fixedRoom}</b>: everyone who scans this QR code plays in the same game. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
+// Room names are 5–8 letters/digits (e.g. a 6-digit cousin code), so they never clash with the 4-letter one-off codes.
+const cleanRoom = (v) => (v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+const isRoomName = (c) => c.length >= 5 && c.length <= 8;
+const showCode = (c) => (/^\d{6}$/.test(c) ? c.slice(0, 3) + ' ' + c.slice(3) : c);
+const fixedRoom = isRoomName(cleanRoom(Q.get('room'))) ? cleanRoom(Q.get('room')) : '';
+// Cousins' card (?join=1): opens straight to "type the code your cousins give you".
+const cousinJoin = !fixedRoom && Q.has('join');
+if (fixedRoom) { $('join-banner').innerHTML = `🏠 Room <b>${showCode(fixedRoom)}</b>: everyone who scans this QR code plays in the same game. Type your name to jump in.` + (/^\d+$/.test(fixedRoom) ? ` Cousins somewhere else can join by typing <b>${showCode(fixedRoom)}</b>.` : ''); $('join-banner').classList.remove('hidden'); }
+else if (cousinJoin) { $('join-banner').innerHTML = '👋 Playing with your cousins? Type your name, then the <b>6-digit code</b> they give you.'; $('join-banner').classList.remove('hidden'); }
 else if (invite.length === 4) { $('join-banner').innerHTML = `🎟 You're joining room <b>${invite}</b>. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
 const isPhone = () => /iPhone|iPod/.test(navigator.userAgent) || (/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent));
 document.body.classList.toggle('phone', isPhone());
@@ -131,7 +138,13 @@ function toPlay() {
 function applyInvite() {
   if (fixedRoom) {
     $('screen-play').classList.add('invited');
-    $('btn-join').textContent = 'Play in room ' + fixedRoom;
+    $('btn-join').textContent = 'Play in room ' + showCode(fixedRoom);
+  } else if (cousinJoin) {
+    $('screen-play').classList.add('invited', 'cousins');
+    $('code').placeholder = '123 456'; $('code').setAttribute('inputmode', 'numeric');
+    $('btn-join').textContent = 'Join my cousins';
+    $('btn-join').nextElementSibling.textContent = 'Type the 6 numbers your cousins tell you (on the phone, in a message, or read off their screen).';
+    setTimeout(() => $('code').focus(), 300);
   } else if (invite.length === 4) {
     $('code').value = invite;
     $('screen-play').classList.add('invited');
@@ -139,7 +152,7 @@ function applyInvite() {
   }
 }
 $('btn-back-face').onclick = () => show('screen-face');
-$('code').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, ''); };
+$('code').oninput = (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9 ]/g, '').slice(0, 9); };
 $('code').onkeydown = (e) => { if (e.key === 'Enter') $('btn-join').click(); };
 
 // ---------- host / join ----------
@@ -185,12 +198,12 @@ async function joinGame(c, waitMs) {
 // Permanent room: join it if someone is already in, otherwise open it (and retry if two people tap at the same moment).
 async function playRoom(r) {
   for (let i = 0; i < 6; i++) {
-    $('play-msg').textContent = 'Looking for room ' + r + '…';
+    $('play-msg').textContent = 'Looking for room ' + showCode(r) + '…';
     try { await joinGame(r, 9000); return; } catch (e) {
       if (e.type === 'timeout') continue; // someone was opening the room right then: look again
       if (e.type !== 'peer-unavailable') throw e;
     }
-    $('play-msg').textContent = 'Nobody is in room ' + r + ' yet. Opening it…';
+    $('play-msg').textContent = 'Nobody is in room ' + showCode(r) + ' yet. Opening it…';
     try { await hostGame(r); return; } catch (e) { if (e.type !== 'unavailable-id') throw e; }
     await new Promise((ok) => setTimeout(ok, 500 + Math.random() * 1000));
   }
@@ -208,17 +221,22 @@ $('btn-join').onclick = async () => {
     try { await playRoom(fixedRoom); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
     return;
   }
-  const c = $('code').value.trim().toUpperCase();
-  if (c.length !== 4) { $('play-msg').textContent = 'Room codes are 4 letters.'; return; }
+  const c = cleanRoom($('code').value);
+  if (isRoomName(c)) { // a permanent room (e.g. the cousins' 6-digit code): join it, or open it if nobody's in yet
+    initAudio(); busy(true);
+    try { await playRoom(c); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+    return;
+  }
+  if (c.length !== 4 || /\d/.test(c)) { $('play-msg').textContent = cousinJoin ? 'The code is 6 numbers. Ask your cousins for it.' : 'Room codes are 4 letters (or a 6-digit room code).'; return; }
   initAudio(); busy(true); $('play-msg').textContent = 'Joining ' + c + '…';
   try { await joinGame(c); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
 };
 
 // QR code for the room's join link (scan with an iPad/iPhone camera; no link sharing needed).
-const joinUrl = () => location.origin + location.pathname + (fixedRoom && code === fixedRoom ? '?room=' : '?code=') + code;
+const joinUrl = () => location.origin + location.pathname + (isRoomName(code) ? '?room=' : '?code=') + code;
 function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true, alt: 'QR code to join room ' + code }); }
 function showQr(on) {
-  if (on && code) { $('qr-big-img').innerHTML = qrSvg(joinUrl()); $('qr-code-txt').textContent = code; $('qr-url').textContent = joinUrl().replace(/^https?:\/\//, ''); }
+  if (on && code) { $('qr-big-img').innerHTML = qrSvg(joinUrl()); $('qr-code-txt').textContent = showCode(code); $('qr-url').textContent = joinUrl().replace(/^https?:\/\//, ''); }
   $('qr-big').classList.toggle('hidden', !on);
 }
 $('qr-mini').onclick = () => showQr(true);
@@ -226,7 +244,7 @@ $('btn-qr-close').onclick = () => showQr(false);
 $('qr-big').onclick = (e) => { if (e.target === $('qr-big')) showQr(false); };
 
 function afterJoin(isHost) {
-  $('room-code').textContent = code;
+  $('room-code').textContent = showCode(code);
   $('qr-mini-img').innerHTML = qrSvg(joinUrl());
   try {
     game.voice = new Voice(net.peer);
