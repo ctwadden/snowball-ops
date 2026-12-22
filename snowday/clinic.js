@@ -13,7 +13,7 @@ rinse:['Clean the scrape','The little scrape has stopped bleeding. Wash away all
 dress:['Cover the scrape','Drag the clean plaster from the tray to the dotted outline.','patch',0,'A clean dressing helps protect a small cut while it heals.'],
 cool:['Burn care','A grown-up is helping with a small heat burn. What can cool it safely?',['Butter','Ice cubes','Cool running water'],2,'Cool running water helps remove heat. Never put ice or butter on a burn. Always get an adult.'],
 water:['Cooling station','Move the water drops across the warm spots on the practice pad.','cool',0,'The game speeds up time. Real burns need an adult to help and decide what care is needed.'],
-splinter:['Splinter lab','On the practice pad, drag each wooden splinter along its arrow to the tray.','pull',0,'A splinter is a tiny piece of material under the skin. Ask an adult for help with a real splinter.'],
+splinter:['Splinter lab','On the practice pad, drag each splinter from its blue ring to its green ring.','pull',0,'A splinter is a tiny piece of material under the skin. Ask an adult for help with a real splinter.'],
 xray:['Imaging','Which picture helps a doctor see a break inside a bone?',['X-ray','Eye chart','Photo of the skin'],0,'An X-ray helps the doctor see the bones inside an arm or leg.'],
 arm:['Arm X-ray','Find the break in the forearm. Tap the zigzag gap on the scan.','arm',0,'A fracture means a broken bone. Leave it still and get an adult to help.'],
 leg:['Leg X-ray','Find the break in the lower leg. Tap the zigzag gap on the scan.','leg',0,'Lower legs have two long bones. The larger one is called the tibia.'],
@@ -31,7 +31,7 @@ const shifts=[
 ]
 const labs=[['Heart rate','heart pulse count'],['Ears & eyes','ear look eyes'],['Splinters','splinter'],['Cuts','rinse dress'],['Burns','cool water'],['Broken arm','xray arm cast'],['Broken leg','xray leg cast'],['Stitches','stitch'],['Surgery','op stitch']]
 function clinicInit(){return {id:3,view:'desk',shift:0,score:0,miss:0,round:0,done:0,select:-1,seed:rnd(600),lab:-1}}
-function beginTasks(list){g.list=list.split(' ');g.step=0;g.view='care';g.feedback='';g.penalty=0}
+function beginTasks(list){g.list=list.split(' ');g.step=0;g.parts=0;g.view='care';g.feedback='';g.penalty=0}
 function medResult(ok,reason){if(!ok){g.feedback=reason;g.miss++;g.penalty=Math.min(15,(g.penalty||0)+5);return true}
 g.score+=25-(g.penalty||0);g.earned=25-(g.penalty||0);g.penalty=0;g.feedback=reason;g.view='explain';return true}
 function clinicAct(t,v,p){
@@ -45,9 +45,10 @@ if(t==='room'&&s.select>=0){if(v!==s.select)return medResult(false,'Try again. L
 s.patient=s.who[v];let penalty=s.penalty||0;beginTasks(shifts[s.shift][v][1]);s.view='assigned';s.earned=25-penalty;s.score+=s.earned;s.penalty=0;return true}}
 if(t==='enter'&&s.view==='assigned'){s.view='care';return true}
 if(s.view==='care'){let item=tasks[s.list[s.step]];if(t==='try'&&Array.isArray(item[2])&&Number.isInteger(v)&&v>=0&&v<=2)return medResult(v===item[3],v===item[3]?item[4]:'Take another look. '+item[1])
+if(t==='part'&&typeof item[2]==='string'&&s.parts<12){s.parts++;return true}
 if(t==='task'&&typeof item[2]==='string')return medResult(true,item[4])
 if(t==='oops')return medResult(false,'Slow and steady. Try that part again.')}
-if(s.view==='explain'&&t==='next'){s.feedback='';s.seed=rnd(600);if(++s.step<s.list.length)s.view='care'
+if(s.view==='explain'&&t==='next'){s.feedback='';s.parts=0;s.seed=rnd(600);if(++s.step<s.list.length)s.view='care'
 else if(s.lab>=0||++s.done===3)s.view='result'
 else{s.view='triage';s.select=-1}return true}
 return false}
@@ -90,7 +91,8 @@ const defs='<defs><linearGradient id="skin" x2="0.3" y2="1"><stop stop-color="#f
 let faceMode=['pulse','ears'].includes(type)
 el.innerHTML=(faceMode?pic:'')+'<svg viewBox="0 0 500 500">'+defs+'<g id="display"></g></svg>'
 const display=$('#display')
-function next(){beep(710+step*50);point=null;down=false;if(++step>=total){finished=true;complete()}else{progress(step+' / '+total);draw()}}
+function next(){beep(710+step*50);point=null;down=false;if(++step>=total){finished=true;complete()}else if(mode==='net'){finished=true;act('part')}else{progress(step+' / '+total);draw()}}
+if(mode==='net'&&['cast','pull','stitch','ears','eyes','trace'].includes(type)){step=g.parts;if(step)progress(step+' done together')}
 if(type==='trace'||type==='eyes'){
 total=type==='eyes'?3:1+Math.floor(hard/2)
 let options=type==='eyes'?['O K V','C R T','T K O','R V C','V O R','K T C']:['M0 50H30L45 35L62 65L75 50H108L122 14L139 88L154 50H200','M0 50H38L54 10L74 85L89 50H130L142 31L164 50H200','M0 50H30L52 25L76 50L104 25L132 50L156 77L181 50H200']
@@ -98,7 +100,7 @@ function puzzle(){let correct=(seed+step*2)%options.length,answers=[correct,(cor
 let trace=i=>'<svg viewBox="0 0 200 100">'+path(options[i],'#40ffd0',4)+'</svg>'
 let visual=type==='eyes'?'<div class="eyeChart"><b>E</b><b>F P</b><b>L Z D</b><span style="font-size:'+(2.3-step*.45)+'em">'+options[correct]+'</span><small>P E C F D</small></div>':'<div class="ecg">'+trace(correct)+'</div>'
 el.innerHTML='<div class="puzzle">'+visual+'<div class="row">'+answers.map(i=>'<button class="'+(type==='eyes'?'':'ecg')+'">'+(type==='eyes'?options[i]:trace(i))+'</button>').join('')+'</div></div>'
-el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(answers[i]!==correct)return oops();beep(830);if(++step===total)complete();else{progress(step+' / '+total);puzzle()}})}
+el.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{if(answers[i]!==correct)return oops();beep(830);if(++step===total)complete();else if(mode==='net')act('part');else{progress(step+' / '+total);puzzle()}})}
 puzzle();return}
 let hit=(a,b,r=38)=>Math.hypot(a[0]-b[0],a[1]-b[1])<=r
 let isX=type==='arm'||type==='leg',gap=195+seed%112,axis=type==='leg'?208:285

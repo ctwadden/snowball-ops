@@ -35,7 +35,7 @@ g.last={from,to,k,double,c,boost};g.pos[k]=to;g.card=shuffle(range(5));g.moves++
 let seenRace
 function race(){const {turn:k,pos,last:l,won:w}=g,animate=l&&seenRace!==g.moves;seenRace=g.moves
 const active=mode==='local'||me===k
-let tiles=course.map(([x,y],i)=>'<div class="sweet" style="left:'+x+'%;top:'+y+'%;--sweet:'+(i===0||i===34?'#5a387f':candy[i%5])+'">'+(i===0?'GO':i===34?'♛':[5,12,20,27].includes(i)?'＋3':marks[i%5])+'</div>').join('')
+let tiles='<svg width="100%" height="100%" style="position:absolute;inset:0" viewBox="0 0 1000 750" preserveAspectRatio="none"><polyline points="'+course.map(([x,y])=>x*10+','+y*7.5).join(' ')+'" fill="none" stroke="#fff" stroke-width="29" stroke-linejoin="round"/><polyline points="'+course.map(([x,y])=>x*10+','+y*7.5).join(' ')+'" fill="none" stroke="#ec659c" stroke-dasharray="9 9" stroke-width="13"/></svg>'+course.map(([x,y],i)=>'<div class="sweet" style="left:'+x+'%;top:'+y+'%;--sweet:'+(i===0||i===34?'#5a387f':candy[i%5])+'">'+(i===0?'GO':i===34?'♛':[5,12,20,27].includes(i)?'＋3':marks[i%5])+'</div>').join('')
 function coords(i,j){let [x,y]=course[j];return 'left:'+(x+(i?2:-2))+'%;top:'+(y-3)+'%'}
 let pawns=pos.map((j,i)=>'<div class="pawn" id="pawn'+i+'" style="'+coords(i,animate&&i===l.k?l.from:j)+'">'+(i?'🐻‍❄️':'🦊')+'</div>').join('')
 let msg=l?'<div class="tag" style="background:'+candy[l.c]+';color:#102347">'+(l.k?'🐻‍❄️':'🦊')+' '+flavour[l.c]+(l.double?' × 2':'')+(l.boost?' +3':'')+'</div>':'<p>Draw a sweet to hop to its colour. A double skips ahead. Land on +3 for a boost!</p>'

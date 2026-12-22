@@ -22,14 +22,14 @@ const crew=()=>mode==='net'?btn(pin,'roomMenu()','sun','users-round'):btn('Play 
 function home(){app.innerHTML='<section class="home"><div class="bar homebar"><div class="row"><div id="sound">'+speaker()+'</div>'+circle('qr-code','Scan to play','qr()')+'</div>'+crew()+'</div><h1 class="logo">'+icon('snowflake')+'Snowday <span>Arcade</span>'+icon('snowflake')+'</h1><div class="cards">'+games.map((n,i)=>'<button class="card" style="--tone:'+colors[i][0]+';--shine:'+colors[i][1]+'" onclick="pick('+i+')"><img src="'+pics[i]+'.webp" alt=""><span class="caption">'+icon(symbols[i])+n+'<span class="go">'+icon('play')+'</span></span></button>').join('')+'</div>'+(mode==='net'?'<div class="tag">'+(me?'Your friend picks the game':'Friend connected • Pick a game')+'</div>':'')+'</section>'}
 function qr(){let q=qrcode(0,'M');q.addData('https://ctwadden.github.io/snowball-ops/snowday/');q.make();modal('<h2>Scan to play</h2><div class="qr">'+q.createSvgTag(6,4)+'</div><p>Open Snowday Arcade on another iPad. For a shared game, choose Play together.</p>'+btn('Done','dismiss()','blue wide'))}
 function frame(s){app.innerHTML='<section class="game"><div class="bar top">'+btn('<span class="word">Games</span>','back()','glass','house')+'<h1>'+games[g.id]+'</h1><div class="row">'+(mode==='net'?crew():'')+'<div id="sound">'+speaker()+'</div></div></div>'+s+'</section>'}
-function back(){if(me)return roomMenu();modal('<h2>Back to games?</h2><p>'+(g.id===0?'Your solo pictures save on this device.':g.id===3?'Completed case scores stay on this device.':'This round will end.')+'</p>'+btn('Back to games','start(-1)','wide blue','house')+btn('Keep playing','dismiss()','wide'))}
+function back(){if(me)return roomMenu();modal('<h2>Back to games?</h2><p>'+(g.id===0?'Your solo pictures save on this device.':g.id===3?'Completed shift scores stay on this device.':'This round will end.')+'</p>'+btn('Back to games','start(-1)','wide blue','house')+btn('Keep playing','dismiss()','wide'))}
 function pick(i){if(mode==='net'){if(me)return toast('Your friend picks the game');start(i);return}
 if(i===0||i===3)return start(i)
 modal('<h2>'+games[i]+'</h2><img class="art" src="'+pics[i]+'.webp" alt="">'+btn('Play computer','start('+i+')','wide sun','bot')+btn('Share one iPad','localGame('+i+')','wide','tablet')+btn('Play online','friends('+i+')','wide blue','users-round'))}
 function localGame(i){mode='local';start(i)}
-function start(id,arg){if(me)return;dismiss();if(id===-1&&mode==='local')mode='solo';g=[paintInit,elfInit,raceInit,clinicInit][id]?.(arg)??{id:-1};render();sync()}
+function start(id,arg){if(me)return;dismiss();if(id===-1&&mode==='local')mode='solo';g=[paintInit,elfInit,raceInit,clinicInit][id]?.(arg)??{id:-1};g.rev=0;render();sync()}
 function render(){clean();clean=()=>{};clearTimeout(job);if(g.id<0)home();else [studio,elves,race,clinic][g.id]()}
-function act(type,value){if(me){if(!conn?.open)return toast('Reconnecting…');conn.send({type,value,rev:g.rev});return}update(type,value,0)}
+function act(type,value){if(me){if(!conn?.open)return toast('Reconnecting…');conn.send({type,value,rev:g.rev??0});return}update(type,value,0)}
 function update(type,v,p){if(g.id<0||![paintAct,elfAct,raceAct,clinicAct][g.id](type,v,p))return;g.rev=(g.rev||0)+1;render();sync()}
 function sync(){if(mode!=='net'||me||!conn?.open)return;let view={...g};if(g.id===1&&!g.won)view.secret=[g.secret[0]<0?-1:99,g.secret[1]];conn.send({state:view})}
 function again(){start(g.id)}
@@ -45,7 +45,7 @@ const fail=()=>{if(peer===host)leave('Could not reach the other iPad. Check your
 function dial(){if(peer!==host||pending||conn?.open)return;pending=true;const c=host.connect(id,{reliable:true,metadata:{key}});bind(c);setTimeout(()=>{if(!c.open&&peer===host){pending=false;c.close()}},8500)}
 function bind(c){c.on('open',()=>{if(peer!==host)return c.close();if(!guest&&(conn?.open||guestKey&&guestKey!==c.metadata?.key||!c.metadata?.key))return c.close();conn=c;lastSeen=Date.now();pending=false
 if(!guest){if(guestKey){dismiss();sync()}else modal('<h2>Friend joining</h2><p>Is this the friend you shared PIN '+pin+' with?</p>'+btn('Let them in','admit()','wide sun')+btn('Close room','leave()','wide'),false)}})
-c.on('data',m=>{if(peer!==host||conn!==c||!m)return;lastSeen=Date.now();if(m.ping)return;if(guest&&m.state){mode='net';me=1;dismiss();g=m.state;render()}else if(!guest&&mode==='net'&&typeof m.type==='string'&&(m.rev===g.rev||g.id===0))update(m.type,m.value,1)})
+c.on('data',m=>{if(peer!==host||conn!==c||!m)return;lastSeen=Date.now();if(m.ping)return;if(guest&&m.state){mode='net';me=1;dismiss();g=m.state;render()}else if(!guest&&mode==='net'&&typeof m.type==='string'&&((m.rev??0)===(g.rev??0)||g.id===0))update(m.type,m.value,1)})
 function lost(){if(peer!==host)return;pending=false;if(c!==conn)return;conn=null;began=Date.now();if(mode==='net')waiting('<p>Reconnecting to your friend…</p>');else if(!guest)showCode()}
 c.on('close',lost);c.on('error',lost)}
 function showCode(){waiting('<div class="num">'+pin+'</div><p>On the other iPad choose <b>Play together</b>, then <b>Join with PIN</b>.</p>')}

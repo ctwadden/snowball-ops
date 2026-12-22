@@ -15,9 +15,9 @@ function person(x,y,u,hat,peng=false){function o(c,a,b,w,h=w){oval(c,x+a*u,y+b*u
 if(peng){o(1,-46,-10,42,21);o(1,46,-10,42,21);o(10,-80,-126,32,74);o(10,80,-126,32,74);o(10,0,-124,91,123);o(11,0,-105,68,86)}
 else{for(let j of [-1,1]){poly(9,x+72*u*j,y-128*u,x+149*u*j,y-213*u,x+160*u*j,y-198*u,x+85*u*j,y-109*u);o(hat,j*151,-210,26,33)}o(11,0,-105,112,107)}
 o(peng?10:11,0,-252,88,82);if(peng)o(11,0,-246,71,58)
-for(let j of [-1,1]){o(-1,j*33,-256,9,12);o(8,j*52,-230,12,8)}
+for(let j of [-1,1]){o(-1,j*33,-256,9,12);o(8,j*55,-230,13,10)}
 poly(1,x-14*u,y-239*u,x+(peng?14:47)*u,y-233*u,x-7*u,y-215*u)
-o(hat,0,-319,80,62);rect(2,x-90*u,y-339*u,180*u,37*u,15*u);o(12,0,-383,25)
+o(hat,0,-333,80,44);rect(2,x-90*u,y-339*u,180*u,37*u,15*u);o(12,0,-383,25)
 rect(hat,x-83*u,y-201*u,166*u,39*u,17*u);rect(hat,x+25*u,y-173*u,37*u,87*u,10*u)
 if(!peng)for(let i=0;i<3;i++)o(-1,0,-125+i*40,9)}
 function house(x,y,u,c){rect(c,x-138*u,y-204*u,276*u,204*u);rect(9,x+62*u,y-293*u,48*u,110*u);poly(0,x-165*u,y-186*u,x,y-326*u,x+165*u,y-186*u);poly(12,x-165*u,y-186*u,x,y-326*u,x+165*u,y-186*u,x+108*u,y-186*u,x,y-276*u,x-112*u,y-186*u)
@@ -46,7 +46,7 @@ for(let [x,y] of points.slice(0,2+level*4)){let p=arr.slice(2).some(o=>ctxTest.i
 return arr}
 const ctxTest=document.createElement('canvas').getContext('2d')
 function paintInit(n=-1){let old=mode==='net'?{}:read('picture'+n,{});return {id:0,n,ops:old.ops||[],redo:[],numbers:old.numbers??true}}
-let pen=0,tool='fill',size=22,zoom=1,art,labels,paintKey='',draft=null
+let stamp=null;let outlines=document.createElement('canvas');outlines.width=1350;outlines.height=975;let pen=0,tool='fill',size=22,zoom=1,art,labels,paintKey='',draft=null
 function paintAct(t,v,p){if(t==='pic'&&!p&&Number.isInteger(v)&&v>=-1&&v<12){g=paintInit(v);return true}
 if(g.n<0)return false
 if(t==='mark'){if(!v||!Number.isInteger(v.c)||v.c<0||v.c>12)return false
@@ -66,18 +66,18 @@ let a=z.getImageData(0,0,w,h).data,m=new Uint16Array(w*h),out=shapes.map(()=>({r
 for(let j=w*(h-1)-1;j>w;j--){let b=out[a[j*4]-1];if(!b)continue;let r=m[j]=Math.min(m[j],1+Math.min(m[j+1],m[j+w],m[j+w-1],m[j+w+1]));if(r>b.r)Object.assign(b,{r,x:2*(j%w),y:2*Math.floor(j/w)})}return out}
 function stroke(z,o){z.beginPath();z.lineJoin=z.lineCap='round';z.strokeStyle=ink[o.c];z.lineWidth=o.w;let a=o.pts;z.moveTo(a[0],a[1]);z.lineTo(a[0]+.01,a[1]);for(let i=2;i<a.length;i+=2)z.lineTo(a[i],a[i+1]);z.stroke()}
 function drawPage(show=true){let canvas=$('#paper'),z=canvas.getContext('2d');z.setTransform(1.5,0,0,1.5,0,0);let fills={};g.ops.forEach((o,j)=>{if(!o.pts)fills[o.i]=j})
-let todo=[];art.forEach(({c,d},i)=>{let color=g.ops[fills[i]]?.c;z.fillStyle=c<0?ink[10]:ink[color]||'#fff';z.fill(d)
+z.lineWidth=4;z.lineJoin='round';z.strokeStyle='#263655';let todo=[];art.forEach(({c,d},i)=>{let color=g.ops[fills[i]]?.c;z.fillStyle=c<0?ink[10]:ink[color]||(g.numbers&&labels[i].r<4?ink[c]:'#fff');z.fill(d);z.stroke(d)
 if(c>=0&&color!==c&&labels[i].r>=4)todo.push(i)})
 if(!g.numbers)for(let o of g.ops)if(o.pts)stroke(z,o)
 if(draft)stroke(z,draft)
-z.lineWidth=4;z.lineJoin='round';z.strokeStyle='#263655';art.forEach(a=>z.stroke(a.d))
+if(!g.numbers&&(draft||g.ops.some(o=>o.pts))){z.save();z.globalCompositeOperation='multiply';z.drawImage(outlines,0,0,900,650);z.restore()}
 if(g.numbers&&show){z.textAlign='center';z.textBaseline='middle';for(let i of todo){let {x,y,r}=labels[i],c=art[i].c,s=Math.min(17,r*1.65);z.beginPath();z.arc(x,y,s,0,7);z.fillStyle=c===pen?'#ffe885':'#ffffffdd';z.fill();z.font=(s*1.52)+'px Pop';z.fillStyle='#203559';z.fillText(c+1,x,y)}
-$('#remaining').textContent=todo.length?todo.length+' left':'Complete!';if(!todo.length&&show===true&&g.ops.length)win()}
+$('#remaining').textContent=todo.length?todo.length+' left':'Complete!';if(!todo.length&&show===true&&g.ops.length&&stamp!==g.ops){stamp=g.ops;win()}else if(todo.length)stamp=null}
 return todo}
 function swatches(){return ink.map((c,i)=>'<button title="'+paintNames[i]+'" aria-label="'+paintNames[i]+' '+(i+1)+'" class="swatch '+(i===pen?'chosen':'')+'" style="background:'+c+';color:'+([0,4,6,7,9,10].includes(i)?'white':'#122546')+'" onclick="pen='+i+';if(tool===\'erase\')tool=\'brush\';studio()">'+(g.numbers?i+1:pen===i?'✓':'')+'</button>').join('')}
 function studio(){if(g.n<0){paintKey='';frame('<div class="gallery">'+scenes.map((a,i)=>'<button class="thumb" onclick="act(\'pic\','+i+')" '+(me?'disabled':'')+'><canvas id="t'+i+'" width="450" height="325"></canvas><div>'+a+'<small>'+['Easy','Moderate','Hard'][Math.floor(i/4)]+'</small></div></button>').join('')+'</div>'+(me?'<p class="center">Your friend picks a picture.</p>':''));for(let i=0;i<12;i++){let z=$('#t'+i).getContext('2d');z.scale(.5,.5);base(z,scene(i),true)}return}
 let prev=$('.paperwrap'),sx=prev?.scrollLeft||0,sy=prev?.scrollTop||0
-if(paintKey!==g.n){paintKey=g.n;art=scene(g.n);labels=centres(art);zoom=1;pen=art[0].c;draft=null;tool='fill';sx=sy=0}
+if(paintKey!==g.n){paintKey=g.n;art=scene(g.n);labels=centres(art);let ctx=outlines.getContext('2d');ctx.setTransform(1.5,0,0,1.5,0,0);base(ctx,art);zoom=1;pen=art[0].c;draft=null;tool='fill';sx=sy=0}
 if(g.numbers&&tool!=='pan')tool='fill'
 let b=(t,i,s,off)=>btn('',s,'round '+(tool===t?'on':''),i,off).replace('<button','<button title="'+t+'" aria-label="'+t+'"')
 frame('<div class="stage paint"><div class="paperwrap"><canvas id="paper" width="1350" height="975" style="width:'+zoom*100+'%;touch-action:'+(tool==='pan'?'auto':'none')+'"></canvas></div><div class="box side col"><div class="bar">'+btn('Scenes',"act('pic',-1)",'tiny','arrow-left',!!me)+'<span id="remaining" class="tag tiny">'+(g.numbers?'':'Free paint')+'</span></div><h3>'+scenes[g.n]+'</h3><div class="row">'+btn('Numbers',"act('numbers')",g.numbers?'on':'','',g.numbers)+btn('Free paint',"act('numbers')",g.numbers?'':'on','',!g.numbers)+'</div><div class="swatches">'+swatches()+'</div><div class="wrap">'+['fill','brush','erase','pan'].map((a,i)=>b(a,['paint-bucket','paintbrush','eraser','hand'][i],"tool='"+a+"';studio()",g.numbers&&(i===1||i===2)||i===3&&zoom===1)).join('')+'</div>'+(tool==='brush'||tool==='erase'?'<div class="row">'+[9,22,44].map((v,i)=>btn(['Fine','Mid','Big'][i],'size='+v+';studio()',size===v?'on tiny':'tiny')).join('')+'</div>':'')+'<div class="wrap">'+b('undo','undo-2',"act('undo')",!g.ops.length)+b('redo','redo-2',"act('redo')",!g.redo.length)+b('zoom','zoom-'+(zoom===1?'in':'out'),"zoom=zoom===1?2.3:1;tool='fill';studio()")+b('save','download','exportPic()')+b('clear','trash-2','clearPic()')+'</div><small>'+(g.numbers?'Pick a number and tap its spaces.':'Fill a shape or draw with a brush.')+(zoom>1?' Use the hand to move.':'')+'</small></div></div>')
