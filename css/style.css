@@ -1,5 +1,8 @@
 :root { --ink: #eaf3ff; --muted: #a9bdd6; --glass: rgba(10, 22, 40, .72); --line: rgba(255,255,255,.14); --ice: #7fd0ff; --hot: #ffb547; --red: #e8483f; --blue: #2f8cff; }
 * { box-sizing: border-box; }
+/* No double-tap zoom anywhere (iOS Safari ignores user-scalable=no). */
+*, *::before, *::after { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+@media (pointer: coarse) { input, select, textarea, #chat-box input { font-size: 16px !important; } button, .tb, .btn { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; } }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #0d1828; color: var(--ink); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 #world { position: fixed; inset: 0; }
 #world canvas { display: block; }

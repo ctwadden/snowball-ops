@@ -23,15 +23,16 @@ export class HostNet {
     this.conns = new Map(); // peerId -> DataConnection
     this.onMessage = () => {}; this.onJoin = () => {}; this.onLeave = () => {}; this.onError = () => {};
   }
-  start(tries = 5) {
+  // fixed: a permanent room name (from a printed/shared QR). If someone already hosts it, fail with type 'unavailable-id'.
+  start(tries = 5, fixed = '') {
     return new Promise((resolve, reject) => {
-      const code = roomCode();
+      const code = fixed || roomCode();
       const peer = newPeer(CONFIG.PEER_PREFIX + code);
       let opened = false;
       peer.on('open', () => { opened = true; this.peer = peer; this.code = code; this._wire(); resolve(code); });
       peer.on('error', (err) => {
-        if (!opened && err.type === 'unavailable-id' && tries > 0) { peer.destroy(); this.start(tries - 1).then(resolve, reject); return; }
-        if (!opened) { peer.destroy(); reject(new Error(explain(err))); return; }
+        if (!opened && err.type === 'unavailable-id' && tries > 0 && !fixed) { peer.destroy(); this.start(tries - 1).then(resolve, reject); return; }
+        if (!opened) { peer.destroy(); reject(Object.assign(new Error(explain(err)), { type: err.type })); return; }
         this.onError(explain(err));
       });
       setTimeout(() => { if (!opened) { peer.destroy(); reject(new Error(explain({ type: 'network' }))); } }, 15000);
@@ -59,13 +60,13 @@ export class HostNet {
 
 export class ClientNet {
   constructor() { this.onMessage = () => {}; this.onClose = () => {}; }
-  connect(code) {
+  connect(code, waitMs = 20000) {
     return new Promise((resolve, reject) => {
       const peer = newPeer();
       this.peer = peer;
       let done = false;
-      const fail = (m) => { if (!done) { done = true; try { peer.destroy(); } catch {} reject(new Error(m)); } };
-      peer.on('error', (err) => { if (!done) fail(explain(err)); else if (err.type !== 'peer-unavailable') this.onClose(explain(err)); });
+      const fail = (m, type) => { if (!done) { done = true; try { peer.destroy(); } catch {} reject(Object.assign(new Error(m), { type })); } };
+      peer.on('error', (err) => { if (!done) fail(explain(err), err.type); else if (err.type !== 'peer-unavailable') this.onClose(explain(err)); });
       peer.on('open', () => {
         const conn = peer.connect(CONFIG.PEER_PREFIX + code.toUpperCase().trim(), { reliable: true, serialization: 'json' });
         this.conn = conn;
@@ -74,7 +75,7 @@ export class ClientNet {
         conn.on('close', () => this.onClose('The host left the game.'));
         conn.on('error', () => this.onClose('Lost connection to the host.'));
       });
-      setTimeout(() => fail('Timed out joining. Check the code, or run the Connection Test.'), 20000);
+      setTimeout(() => fail('Timed out joining. Check the code, or run the Connection Test.', 'timeout'), waitMs);
     });
   }
   send(msg) { if (this.conn && this.conn.open) this.conn.send(msg); }

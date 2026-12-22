@@ -18,8 +18,21 @@ if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.round
     this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r); this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath();
   };
 }
-// iOS Safari ignores user-scalable=no: block pinch-zoom while playing with touch controls.
-for (const ev of ['gesturestart', 'gesturechange']) document.addEventListener(ev, (e) => { if (document.body.classList.contains('touch')) e.preventDefault(); });
+// iOS Safari ignores user-scalable=no, so kids mashing buttons zoomed the page. Block every kind of zoom:
+// pinch (gesture events), double-tap (touch-action in CSS + this guard), and two-finger page zoom.
+const noZoom = (e) => e.preventDefault();
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(ev, noZoom, { passive: false });
+document.addEventListener('dblclick', noZoom, { passive: false });
+document.addEventListener('touchmove', (e) => { if (e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
+let lastTouchEnd = 0;
+document.addEventListener('touchend', (e) => {
+  const now = Date.now();
+  // A quick second tap on plain page (not a button or text box) is a zoom request on iOS: cancel it.
+  if (now - lastTouchEnd < 350 && !e.target.closest('button, a, input, select, textarea, label, .tb')) e.preventDefault();
+  lastTouchEnd = now;
+}, { passive: false });
+const undoZoom = () => { const vv = window.visualViewport; if (vv && vv.scale > 1.01) window.scrollTo(0, 0); };
+window.visualViewport?.addEventListener('resize', undoZoom);
 
 const $ = (id) => document.getElementById(id);
 const Q = new URLSearchParams(location.search);
@@ -27,7 +40,10 @@ const show = (id) => { for (const s of ['screen-signin', 'screen-face', 'screen-
 
 // Opened from a QR code / invite link (?code=ABCD): skip straight to joining that room.
 const invite = (Q.get('code') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 4);
-if (invite.length === 4) { $('join-banner').innerHTML = `🎟 You're joining room <b>${invite}</b>. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
+// Permanent family/class room (?room=ABCDEF, 5–8 letters, from a printed QR): first one in hosts, everyone else joins.
+const fixedRoom = ((Q.get('room') || '').toUpperCase().replace(/[^A-Z]/g, '').slice(0, 8)).replace(/^(.{0,4})$/, '');
+if (fixedRoom) { $('join-banner').innerHTML = `🏠 Room <b>${fixedRoom}</b>: everyone who scans this QR code plays in the same game. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
+else if (invite.length === 4) { $('join-banner').innerHTML = `🎟 You're joining room <b>${invite}</b>. Type your name to jump in.`; $('join-banner').classList.remove('hidden'); }
 const isPhone = () => /iPhone|iPod/.test(navigator.userAgent) || (/Android/.test(navigator.userAgent) && /Mobile/.test(navigator.userAgent));
 document.body.classList.toggle('phone', isPhone());
 
@@ -110,7 +126,13 @@ setDevice(device());
 function toPlay() {
   show('screen-play');
   $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) || isPhone() ? 'low' : 'high');
-  if (invite.length === 4) {
+  applyInvite();
+}
+function applyInvite() {
+  if (fixedRoom) {
+    $('screen-play').classList.add('invited');
+    $('btn-join').textContent = 'Play in room ' + fixedRoom;
+  } else if (invite.length === 4) {
     $('code').value = invite;
     $('screen-play').classList.add('invited');
     $('btn-join').textContent = 'Join room ' + invite;
@@ -134,43 +156,66 @@ function startGame(isHost, send) {
   touchUi = new TouchControls(game, { onMenu: () => renderMenu(), onStart: () => host?.handle('HOST', { t: 'start' }), onQr: () => showQr(true) });
   keepAwake(); touchUi.setOn(device() === 'ipad');
   window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; } };
-  return (msg) => { queue = queue.then(() => game.onMessage(msg)).catch((e) => console.error(e)); };
+  const g = game; // ignore stray messages that arrive after leaving this game
+  return (msg) => { queue = queue.then(() => { if (game === g) return g.onMessage(msg); }).catch((e) => console.error(e)); };
+}
+
+async function hostGame(fixed = '') {
+  net = new HostNet();
+  try { code = await net.start(5, fixed); } catch (e) { net = null; throw e; }
+  host = new HostGame(net, { mode: Q.get('mode') && fixed ? Q.get('mode') : $('mode').value, roundSec: +$('round').value });
+  host.hostId = 'HOST';
+  const deliver = startGame(true, (m) => host.handle('HOST', m));
+  host.toLocal = deliver;
+  if (CONFIG.REQUIRE_SCHOOL_SIGNIN) host.requireVerified = true;
+  host.handle('HOST', myHello());
+  for (let i = 0; i < (+Q.get('bots') || 0); i++) host.addBot();
+  afterJoin(true);
+}
+async function joinGame(c, waitMs) {
+  net = new ClientNet();
+  try { await net.connect(c, waitMs); } catch (e) { net = null; throw e; }
+  code = c;
+  const deliver = startGame(false, (m) => net.send(m));
+  net.onMessage = deliver;
+  net.onClose = (m) => leave(m);
+  net.send(myHello());
+  afterJoin(false);
+}
+// Permanent room: join it if someone is already in, otherwise open it (and retry if two people tap at the same moment).
+async function playRoom(r) {
+  for (let i = 0; i < 6; i++) {
+    $('play-msg').textContent = 'Looking for room ' + r + '…';
+    try { await joinGame(r, 9000); return; } catch (e) {
+      if (e.type === 'timeout') continue; // someone was opening the room right then: look again
+      if (e.type !== 'peer-unavailable') throw e;
+    }
+    $('play-msg').textContent = 'Nobody is in room ' + r + ' yet. Opening it…';
+    try { await hostGame(r); return; } catch (e) { if (e.type !== 'unavailable-id') throw e; }
+    await new Promise((ok) => setTimeout(ok, 500 + Math.random() * 1000));
+  }
+  throw new Error('Could not open room ' + r + '. Wait a few seconds and tap again.');
 }
 
 $('btn-host').onclick = async () => {
   initAudio(); busy(true); $('play-msg').textContent = 'Opening a room…';
-  try {
-    net = new HostNet();
-    code = await net.start();
-    host = new HostGame(net, { mode: $('mode').value, roundSec: +$('round').value });
-    host.hostId = 'HOST';
-    const deliver = startGame(true, (m) => host.handle('HOST', m));
-    host.toLocal = deliver;
-    if (CONFIG.REQUIRE_SCHOOL_SIGNIN) host.requireVerified = true;
-    host.handle('HOST', myHello());
-    for (let i = 0; i < (+Q.get('bots') || 0); i++) host.addBot();
-    afterJoin(true);
-  } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+  try { await hostGame(); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
 };
 
 $('btn-join').onclick = async () => {
+  if (fixedRoom) {
+    initAudio(); busy(true);
+    try { await playRoom(fixedRoom); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+    return;
+  }
   const c = $('code').value.trim().toUpperCase();
   if (c.length !== 4) { $('play-msg').textContent = 'Room codes are 4 letters.'; return; }
   initAudio(); busy(true); $('play-msg').textContent = 'Joining ' + c + '…';
-  try {
-    net = new ClientNet();
-    await net.connect(c);
-    code = c;
-    const deliver = startGame(false, (m) => net.send(m));
-    net.onMessage = deliver;
-    net.onClose = (m) => leave(m);
-    net.send(myHello());
-    afterJoin(false);
-  } catch (e) { $('play-msg').textContent = e.message; busy(false); }
+  try { await joinGame(c); } catch (e) { $('play-msg').textContent = e.message; busy(false); }
 };
 
 // QR code for the room's join link (scan with an iPad/iPhone camera; no link sharing needed).
-const joinUrl = () => location.origin + location.pathname + '?code=' + code;
+const joinUrl = () => location.origin + location.pathname + (fixedRoom && code === fixedRoom ? '?room=' : '?code=') + code;
 function qrSvg(text) { const q = qrcode(0, 'M'); q.addData(text); q.make(); return q.createSvgTag({ cellSize: 4, margin: 4, scalable: true, alt: 'QR code to join room ' + code }); }
 function showQr(on) {
   if (on && code) { $('qr-big-img').innerHTML = qrSvg(joinUrl()); $('qr-code-txt').textContent = code; $('qr-url').textContent = joinUrl().replace(/^https?:\/\//, ''); }
@@ -208,6 +253,9 @@ document.addEventListener('visibilitychange', () => {
   if (game && host && performance.now() - hiddenAt > 2000) game.toast(game.touch ? 'Welcome back! While this iPad was on another app, the game was paused for everyone.' : 'Welcome back! While this tab was hidden, the game was paused for everyone.');
 });
 
+// Closing the tab/app: hang up cleanly so the others hear at once and the room name is free to reopen.
+for (const ev of ['pagehide', 'beforeunload']) window.addEventListener(ev, () => { try { net?.close(); } catch {} });
+
 function leave(reason) {
   try { wake?.release(); } catch {} wake = null;
   try { touchUi?.destroy(); } catch {} touchUi = null;
@@ -217,7 +265,7 @@ function leave(reason) {
   if (document.pointerLockElement) document.exitPointerLock();
   game = host = net = null; showQr(false);
   $('hud').classList.add('hidden'); $('menus').classList.remove('hidden'); busy(false);
-  show('screen-play'); $('play-msg').textContent = typeof reason === 'string' ? reason : '';
+  show('screen-play'); $('play-msg').textContent = (typeof reason === 'string' ? reason : '') + (fixedRoom && typeof reason === 'string' ? ' Tap “Play in room ' + fixedRoom + '” to start a new game.' : '');
 }
 
 // ---------- in-game menu ----------
@@ -343,9 +391,10 @@ function xpHtml(rows) {
 if (Q.get('auto')) {
   user = nameUser(Q.get('name') || 'Tester'); face = null;
   $('hello-name').textContent = user.name;
-  show('screen-play');
+  show('screen-play'); applyInvite();
   if (Q.get('quality')) $('quality').value = Q.get('quality');
   if (Q.get('auto') === 'host') { $('mode').value = Q.get('mode') || 'ctf'; $('btn-host').click(); }
+  if (Q.get('auto') === 'room') $('btn-join').click();
   if (Q.get('auto') === 'join') { $('code').value = Q.get('code') || ''; $('btn-join').click(); }
   if (Q.get('autoplay')) {
     // Wander and throw like a (bad) human, to load-test the network.
