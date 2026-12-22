@@ -1,0 +1,60 @@
+body[data-game="3"]:before{background:linear-gradient(#072539db,#0a414aed),url(central.webp) center/cover}
+body:is([data-game="3"],[data-game="2"]) #weather{display:none}
+body[data-game="3"] .top h1{font:clamp(24px,3vw,38px) Round;text-shadow:none}
+body[data-game="3"] .top{padding-bottom:10px;border-bottom:1px solid #aff9fe44;margin-bottom:10px}
+.hospitalArt{background-image:url(central.webp);border:1px solid #b7e1ed}
+.shiftTitle{background:linear-gradient(transparent,#042332f7 80%);padding-top:74px}.shiftTitle small{letter-spacing:.12em;color:#9aefdf}.shiftTitle h2{margin:6px 0}
+body[data-game="3"] :is(button,.box,.roomTitle,.playArea,.wardMap,.dispatch,.hospitalArt){border-radius:14px;box-shadow:0 3px 6px #00172438}
+body[data-game="3"] button{font-family:Round}
+body[data-game="3"] :is(.blue,.on){background:#006a78}
+body[data-game="3"] .sun{background:#007462;color:white}
+body[data-game="3"] .shift{background:#f5faff;color:#123a51;border-top:6px solid #20cbad}
+body[data-game="3"] .shift:nth-child(2){border-color:#21a9df}
+body[data-game="3"] .shift:nth-child(3){border-color:#f35b73}
+body[data-game="3"] .shift:nth-child(4){border-color:#b18cff}
+.labList{grid-template-columns:repeat(10,1fr)}
+.admissions .labList button{background:#fff}.instrumentLens{display:grid;place-items:center;aspect-ratio:1;width:clamp(36px,6.5dvh,65px);font-size:27px}
+.bedside{display:grid;grid-template-columns:1fr 1.14fr;gap:18px;align-items:center;margin:auto;max-width:1100px}
+.erPatient{position:relative;overflow:hidden;border-radius:20px;box-shadow:0 10px 30px #001a2366}
+.erPatient img{width:100%;display:block}
+.erName{position:absolute;bottom:100px;left:15px;font-size:18px;background:#05334ee6;color:white;padding:8px 15px;border-radius:12px}
+.vitals{display:flex;align-items:center;justify-content:space-evenly;background:#061822;padding:10px;gap:8px;text-align:center;height:86px}
+.vitals .pulseTrace{width:32%;flex:0 1 auto}.vitals strong,.compare strong{display:block;font: bold 30px ui-monospace,monospace}.vitals small{font-size:13px;white-space:nowrap}
+.erPanel{display:flex;flex-direction:column;gap:10px;background:#fbfdfd;border-radius:18px;padding:16px;color:#17384b}
+.erPanel h2,.shiftReport h2{font:clamp(22px,2.5vw,31px) Round}
+.erPanel button:not(.sun,.on,.glass,.checked){background:#f2f8fb;border:1px solid #c3dbe5;box-shadow:0 2px 1px #b9d5df}
+.erPanel .round{width:42px;min-height:42px;height:42px;flex:none}
+.erText{line-height:1.25;font-size:17px}
+.erText div{padding:9px 12px;border-left:4px solid #008578;background:#e0f4ed;margin-top:9px;font-size:16px;color:#005954}
+.ask,.checks{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.checks{grid-template-columns:repeat(5,1fr)}
+.ask button,.checks button{font-size:15px;padding:7px 4px;min-width:0}
+.checks button{flex-direction:column;gap:4px;font-size:clamp(12px,1.4vw,15px);overflow-wrap:anywhere;min-height:68px}
+.checks .ico{color:#007786;font-size:22px}.checks button.checked{opacity:1;background:#abf0d9}
+.planPick{width:100%;display:flex;align-items:flex-start;flex-direction:column;text-align:left;gap:3px;font-size:17px;padding:7px 12px}
+.planPick small{font-size:14px}.evidence,.compare{display:flex;gap:10px;justify-content:space-evenly;align-items:center;padding:12px 6px;background:#113346;border-radius:12px;color:#71ffde;text-align:center;font-size:17px}
+.erPanel .hint,.admissions .hint{background:#fff0cf;color:#814322;padding:8px 10px;font-size:16px;border-radius:10px}
+.urgent{background:#ffe8e6;color:#9a1431}.shiftReport{width:min(500px,98%);margin:auto}.shiftReport .bar{font-size:16px}
+.chart .changeTest{font-size:14px;min-height:36px}
+@media(max-aspect-ratio:6/5){.labList{grid-template-columns:repeat(5,1fr)}.labList .instrument{width:45%}.bedside{display:flex;flex-direction:column;gap:12px}.erPatient{width:min(680px,100%);display:flex;height:clamp(155px,25dvh,300px);background:#061822}.erPatient img{width:auto;height:100%;object-fit:cover}.vitals{flex:1;flex-wrap:wrap;height:100%;padding-top:55px}.vitals .pulseTrace{width:90%;flex-basis:90%}.erName{left:auto;right:10px;top:8px;bottom:auto}.erPanel{width:min(680px,100%)}}
+@media(max-width:680px){.labList{grid-template-columns:repeat(3,1fr)}.erPatient{height:136px}.vitals{gap:4px;padding:40px 4px 8px}.vitals small{font-size:9px}.vitals strong{font-size:17px}.erName{font-size:12px;right:3px;top:4px}.vitals .pulseTrace{height:35px}.erPanel{padding:10px}.medical{font-size:13px}.erText,.erText div{font-size:15px}.checks,.ask{gap:4px}.checks button{font-size:11px}.shiftTitle small{font-size:10px}.ask button{font-size:13px}}
+body[data-game="2"]:before{background:linear-gradient(#041e2dea,#0a3e3cf5),url(town.webp) center/cover}
+.tycoon.choice{gap:12px}.tycoon .art{width:100%;height:clamp(90px,18dvh,190px);object-fit:cover;border-radius:17px}
+.market{display:grid;grid-template-columns:minmax(0,1fr) minmax(288px,31%);gap:18px;align-items:center;max-width:min(1180px,calc(145dvh - 125px));margin:auto}
+.squareTown{display:grid;grid-template:repeat(7,1fr)/repeat(7,1fr);aspect-ratio:1;container-type:inline-size;gap:.45%;background:#0a4038;border:4px solid #af833d;box-shadow:0 0 0 3px #ffe3a1,inset 0 0 0 3px #fff8;border-radius:22px;padding:6px;position:relative}
+.storeTile{position:relative;display:flex;flex-direction:column;min-width:0;min-height:0;padding:0;gap:0;box-shadow:0 2px #8a6336;border-top:1.4cqw solid var(--band);background:#fffbef;font:2.02cqw Round;line-height:1.15;border-radius:1.3cqw;color:#183e3a}
+.storeTile>span{font-size:4.1cqw;line-height:1.23}
+.storeTile small{font:1.86cqw Round;color:#605443}.here{outline:.65cqw solid #ffd558;z-index:1;background:#fff1ad}
+.tokens{position:absolute;display:flex;flex-wrap:wrap;justify-content:center;top:-1.5cqw;right:-.45cqw;width:100%;pointer-events:none;justify-content:flex-end}
+.tokens em{font:3.1cqw Round;border-radius:50%;box-shadow:0 2px 5px #17243455;border:.35cqw solid white;margin-left:-.7cqw}
+.squareArt{grid-area:2/2/7/7;background:linear-gradient(#072124bb,transparent 30%,transparent 65%,#072124c9),url(town.webp) center/cover;border-radius:2cqw;border:3px solid #ffd899;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:3cqw;font:4cqw Pop;text-shadow:0 3px 3px #342709}
+.squareArt strong{font-weight:400}.dice{display:flex;gap:2cqw;text-shadow:none}.dice span{display:flex;align-items:center;justify-content:center;font:14cqw/1 system-ui;color:#233b3a;background:#fffdf6;border-radius:2cqw;width:13cqw;height:13cqw;box-shadow:0 .7cqw #d8c395,0 1cqw 2cqw #251a11a8;animation:rollIn .27s ease-out}
+@keyframes rollIn{from{transform:rotate(-80deg) scale(.7)}}
+.marketSide{display:flex;flex-direction:column;padding:15px;gap:15px;background:#fff9ec;color:#1d423f;border-radius:20px;box-shadow:0 5px #bf9959}
+.ledger{display:grid;grid-template-columns:1.45fr 1fr 1fr;gap:5px;padding:6px;align-items:center;font:clamp(14px,1.6vw,19px) Round;border-radius:8px}
+.ledger>:not(:first-child){text-align:right}.ledger small{font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.turnNow{background:#0e6656;color:white}
+.marketActions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:10px;font-size:17px;text-align:center;background:#f4e9d3;padding:12px 8px;border-radius:15px}
+.marketActions p,.marketActions h3{width:100%}.marketActions p{font-size:16px}.marketActions button{padding:9px 10px}
+@media(max-aspect-ratio:6/5){.market{display:flex;flex-direction:column}.squareTown{width:min(94vw,65dvh)}.marketSide{display:grid;grid-template-columns:1fr 1.15fr;width:min(100%,860px);padding:10px;gap:6px}.marketActions{grid-area:1/2/3/3}.marketSide .bar{justify-content:space-evenly}}
+@media(max-width:630px){.squareTown{width:96vw;padding:3px}.marketSide{display:flex}.market{gap:12px}.marketActions{order:-1}.marketSide .bar{order:-1}.ledger{padding:4px}.marketActions h3{font-size:18px}.marketActions button.wide{width:auto}.marketActions button{font-size:15px}.storeTile{font-size:2.25cqw}.storeTile small{font-size:2.12cqw}}

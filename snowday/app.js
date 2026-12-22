@@ -1,6 +1,6 @@
 'use strict'
 const $=s=>document.querySelector(s),app=$('#app'),pop=$('#pop')
-const games=['Snow Studio','Elf Detectives','Candy Peaks','Little Hospital'],pics=['g0','g1','g2','doc'],symbols=['palette','search','sparkles','heart-pulse']
+const games=['Snow Studio','Elf Detectives','Holiday Tycoon','Little Hospital'],pics=['g0','g1','town','central'],symbols=['palette','search','sparkles','heart-pulse']
 const colors=[['#1464d1','#28a7eb'],['#05815a','#28ba73'],['#9e36bb','#eb57ad'],['#ca3053','#fa6861']]
 const rnd=n=>Math.floor(Math.random()*n),range=n=>Array.from({length:n},(_,i)=>i),shuffle=a=>{for(let i=a.length-1;i>0;i--){let j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a}
 const icon=n=>'<svg class="ico" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">'+icons[n]+'</svg>'
@@ -28,7 +28,7 @@ if(i===0||i===3)return start(i)
 modal('<h2>'+games[i]+'</h2><img class="art" src="'+pics[i]+'.webp" alt="">'+btn('Play computer','start('+i+')','wide sun','bot')+btn('Share one iPad','localGame('+i+')','wide','tablet')+btn('Play online','friends('+i+')','wide blue','users-round'))}
 function localGame(i){mode='local';start(i)}
 function start(id,arg){if(me)return;dismiss();if(id===-1&&mode==='local')mode='solo';g=[paintInit,elfInit,raceInit,clinicInit][id]?.(arg)??{id:-1};g.rev=0;render();sync()}
-function render(){clean();clean=()=>{};clearTimeout(job);if(g.id<0)home();else [studio,elves,race,clinic][g.id]()}
+function render(){document.body.dataset.game=g.id;clean();clean=()=>{};clearTimeout(job);if(g.id<0)home();else [studio,elves,race,clinic][g.id]()}
 function act(type,value){if(me){if(!conn?.open)return toast('Reconnecting…');conn.send({type,value,rev:g.rev??0});return}update(type,value,0)}
 function update(type,v,p){if(g.id<0||![paintAct,elfAct,raceAct,clinicAct][g.id](type,v,p))return;g.rev=(g.rev||0)+1;render();sync()}
 function sync(){if(mode!=='net'||me||!conn?.open)return;let view={...g};if(g.id===1&&!g.won){view.secret=[g.secret[0].map(()=>99),g.secret[1]];view.down=[[],g.down[1]];view.history=[[],g.history[1]]}conn.send({state:view})}
@@ -40,7 +40,7 @@ function joinPage(){modal('<h2>Join a room</h2><form class="wide col" onsubmit="
 function roomMenu(){modal('<h2>Room '+pin+'</h2><p>'+(me?'Your friend controls the game menu.':'Your friend is connected.')+'</p>'+btn('Keep playing','dismiss()','wide sun')+btn('Leave room','leave()','wide'))}
 function leave(msg=''){clearInterval(watch);clearTimeout(retry);let old=peer;peer=conn=null;guestKey='';me=0;mode='solo';old?.destroy();start(-1);if(msg)modal('<h2>Room closed</h2><p>'+msg+'</p>'+btn('Try again','friends()','wide blue'))}
 function waiting(s){modal('<h2>Play together</h2>'+s+btn('Cancel','leave()','wide'),false)}
-function connectRoom(code){let guest=!!code;pin=code||String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);key=crypto.randomUUID();waiting('<p>Connecting…</p>');if(!window.Peer)return leave('Room service unavailable.');const id='snowday-arcade-38-'+pin,host=peer=new Peer(guest?undefined:id,{debug:0});let opened=false,began=Date.now(),pending=false
+function connectRoom(code){let guest=!!code;pin=code||String(100000+crypto.getRandomValues(new Uint32Array(1))[0]%900000);key=crypto.randomUUID();waiting('<p>Connecting…</p>');if(!window.Peer)return leave('Room service unavailable.');const id='snowday-arcade-42-'+pin,host=peer=new Peer(guest?undefined:id,{debug:0});let opened=false,began=Date.now(),pending=false
 const fail=()=>{if(peer===host)leave('Could not reach the other iPad. Check your PIN and internet, then try again.')}
 function dial(){if(peer!==host||pending||conn?.open)return;pending=true;const c=host.connect(id,{reliable:true,metadata:{key}});bind(c);setTimeout(()=>{if(!c.open&&peer===host){pending=false;c.close()}},8500)}
 function bind(c){c.on('open',()=>{if(peer!==host)return c.close();if(!guest&&(conn?.open||guestKey&&guestKey!==c.metadata?.key||!c.metadata?.key))return c.close();conn=c;lastSeen=Date.now();pending=false
