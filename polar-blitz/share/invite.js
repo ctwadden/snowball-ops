@@ -95,6 +95,9 @@ function sync() {
   strip.innerHTML = '<img alt="Scan to join this match"><div>Room code<b aria-live="polite"></b><span>Enter in '+title+' or scan here to join.</span></div>'
   strip.querySelector('img').src = image
   input.before(strip)
+  if (!kid) import('./messages.js?v=1')
+    .then(({matchLinks}) => matchLinks(panel,input,url))
+    .catch(() => {}) // Retain the original game controls if the additional UI is offline.
   display(code)
   stop ??= hostCode(window.Peer,mode,key,display)
 }

@@ -1,0 +1,11 @@
+.sendLinks{display:flex;gap:9px;align-items:stretch}
+#panel .sendLinks button,#cards .sendLinks button{display:flex;flex:1 1 0;align-items:center;justify-content:center;min-height:46px;padding:6px 8px;margin:0;font:800 13px/1.15 system-ui,sans-serif;letter-spacing:.025em}
+#panel .sendLinks button.nativeLink{background:#99f4e6;color:#082033;border:1px solid #99f4e6}
+#panel .sendLinks{margin-top:6px}
+.sendHint{font:500 13px/1.35 system-ui,sans-serif;text-transform:none;letter-spacing:0}
+#panel .sendHint{color:#c8e8fa;margin-top:3px;text-align:center}
+#cards .sendHint{margin:7px auto 0}
+#cards .sendLinks button{background:#d3efff;color:#073e74;border:1px solid #7bb5de;font-size:14px}
+#cards .sendLinks button.nativeLink{background:#ffda60;border-color:#fcb936}
+#cards input{width:100%;font-size:16px;margin-top:8px}
+@media print{.sendLinks,.sendHint,#cards input{display:none!important}}
