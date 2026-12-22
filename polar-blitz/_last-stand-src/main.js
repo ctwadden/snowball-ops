@@ -1,3 +1,4 @@
+import {clubUI} from './club-ui.js'
 import {prediction,packet,unpack} from './motion.mjs'
 const preview=prediction()
 let ack=[],origin=null
@@ -44,6 +45,8 @@ function release(){
 function home(){
  online?.close();online=null;players.clear();over=wait=paused=false;g=null;me=0
  $('home').hidden=false;$('map').hidden=$('veil').hidden=$('hud').hidden=true;document.exitPointerLock?.();release()
+ inviteURL=''
+ if(club.active){club.entrance();return}
  if(location.hash)history.replaceState(null,'',location.pathname+location.search)
 }
 function showGuide(back){
@@ -83,11 +86,43 @@ function status(msg){
 const settings=()=>({seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
 function lobby(){
  const n=players.size+1
+ if(club.unlocked){
+  club.publish(inviteURL)
+  panel('Squad lobby','<p>'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · '+$('length').selectedOptions[0].text+'</p>'+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+button('start',players.size?'Deploy '+n+' players':'Waiting for players…',true)+button('lockClub','Close room & sign out'),{
+   team:()=>{coop=!coop;lobby()},start:deploy,lockClub:home
+  })
+  $('start').disabled=!players.size
+  club.links()
+  return
+ }
  panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
   team:()=>{coop=!coop;lobby()},copy:async()=>{try{await navigator.clipboard.writeText(inviteURL);$('copy').textContent='Copied'}catch{$('share').select();notice('Copy the selected link')}},
-  go:()=>{if(!players.size){notice('Waiting for a friend · Use Play Solo for bots only');return}online.lock();launch(settings());if(g)online.send({type:'deploy',cfg:g.cfg})},quit:home
+  go:deploy,quit:home
  })
  $('share').value=inviteURL
+}
+function deploy(){
+ if(!players.size){notice('Waiting for a friend · Use Play Solo for bots only');return}
+ audio();online.lock();launch(settings());if(g)online.send({type:'deploy',cfg:g.cfg})
+}
+function squadSetup(){
+ const settings=['bots','skill','length','detail']
+ const options=settings.map(id=>{
+  const copy=$(id).parentElement.cloneNode(true)
+  copy.querySelector('select').id='club-'+id
+  return copy.outerHTML
+ }).join('')
+ panel('Host Last Stand','<p>Kestrel Basin · 800 × 800 m<br>Keep the game open while your friends join.</p><div class="clubOptions">'+options+'</div>'+button('openClub','Open lobby',true)+button('backClub','Back'),{
+  openClub:()=>{
+   for(const id of settings)$(id).value=$('club-'+id).value
+   $('host').click()
+  },backClub:home
+ })
+ for(const id of settings)$('club-'+id).value=$(id).value
+}
+function joinMatch(key){
+ solo=false;me=1;status('Looking for the host…')
+ online=room(key,()=>{},receive,fail,notice,status)
 }
 function pack(){return packet(g,ack)}
 function receive(m,i){
@@ -125,9 +160,12 @@ $('host').onclick=()=>{
  status('Opening a private room…')
  online=room(null,url=>{wait=false;inviteURL=url;lobby()},receive,fail,notice,status)
 }
+const club=clubUI({mode:'last-stand',modal:panel,btn:(id,label,style)=>button(id,label,style==='hot'),home,setup:squadSetup,join:joinMatch,unlock:audio})
+if(club.active)club.entrance()
+addEventListener('hashchange',()=>{if(!g&&(club.active||/^#(captain|squad)=/.test(location.hash)))location.reload()})
 const key=location.hash.match(/^#join=([0-9a-f]{32})$/)
 if(key)panel('Private invite','<p>Join your friend in Kestrel Basin. Voice is optional and shared with everyone in the room.</p>'+button('join','Join match',true)+button('quit','Back'),{
- join:()=>{audio();solo=false;me=1;status('Looking for the host…');online=room(key[1],()=>{},receive,fail,notice,status)},quit:home
+ join:()=>{audio();joinMatch(key[1])},quit:home
 })
 $('solo').onclick=()=>{audio();solo=true;me=0;launch(settings())}
 function resize(){view?.resize(+$('detail').value)}
