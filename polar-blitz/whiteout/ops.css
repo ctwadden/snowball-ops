@@ -269,3 +269,9 @@ aside{right:2%;top:3%}
 
 #hud.braced :is(#pad,#duck,#dash,#use){opacity:.22;pointer-events:none}
 #hud.braced #mount{background:#0f3938;color:#95f6d6;border-color:#8af7d8}
+#jobs:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#orders #jobs button{height:clamp(32px,6vh,45px)}
+#jobs button[aria-pressed=true]{color:#071b29;background:#77f3dc;border-color:#d2ffed}
+#orders button:disabled{opacity:.45}
+#orders:has(#jobs:not([hidden])){max-height:96vh;overflow:auto}
+@media(max-height:550px){#orders:has(#jobs:not([hidden])) #fixAge,#orders:has(#jobs:not([hidden])) small{display:none}}
