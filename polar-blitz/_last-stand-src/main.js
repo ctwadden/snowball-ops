@@ -1,16 +1,19 @@
+import {prediction,packet,unpack} from './motion.mjs'
+const preview=prediction()
+let ack=[],origin=null
 import {room} from './net.js'
 import {clamp,dist} from './world.mjs'
 import {step,start,names} from './match.mjs'
 import {renderer} from './scene.js'
 import {$,baseMap,hud} from './hud.js'
 let g,view,me=0,online,solo=false,paused=false,players=new Set(),coop=true,over=false,watch=0,mark,wait=false
-let sound,muted=false,third=false,touch=navigator.maxTouchPoints>0,last=0,acc=0,next=0,mapAt=0,recent=0,toastTimer,wipe,inviteURL=''
+let sound,muted=false,third=false,touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches,last=0,acc=0,next=0,mapAt=0,recent=0,toastTimer,wipe,inviteURL=''
 let controls=[],input={},held=new Set(),pointers=new Map(),fire=new Set(),pad=null,seen=[],ping=0
-const guide=`<p>Land in Kestrel Basin. Each operator has one life. The last player or allied squad alive wins. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
+const guide=`<p>Land in Kestrel Basin. Each operator has one life. The last player or allied squad alive wins. You start with 50 armor. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
 <p><strong>Map</strong> · M or tap the radar. Tap the map to set a waypoint. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
-<p><strong>Move</strong> · WASD, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
+<p><strong>Move</strong> · WASD or arrows, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
 <p><strong>Fight</strong> · Click or F to fire, right-click or Z to aim. G cycles weapons, R reloads. A Lynx headshot eliminates an exposed opponent. K changes view. P pauses solo play.</p>
-<p><strong>Touch</strong> · Left stick to move. Drag open space to aim. Either Fire button shoots. Tap the weapon to switch, then Aim with the Lynx for a scope.</p>`
+<p><strong>Touch</strong> · Drag the stick or slide your thumb on the left to move. Drag on the right to look. Either Fire button shoots. Tap the weapon to switch, then Aim with the Lynx for a scope.</p>`
 function button(id,label,hot=false){return '<button id="'+id+'"'+(hot?' class="hot"':'')+'>'+label+'</button>'}
 function panel(title,body,actions={}){
  release();$('veil').hidden=false
@@ -35,7 +38,7 @@ function beep(f,end,duration,gain=.075,kind='sine'){
 function release(){
  held.clear();fire.clear();pointers.clear();pad=null
  Object.assign(input,{s:0,m:0,run:false,fire:false,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
- $('pad').firstElementChild.style.transform=''
+ resetStick();next=0
  for(let id of ['aim','run','duck'])$(id).classList.remove('live')
 }
 function home(){
@@ -72,24 +75,21 @@ $('voice').onclick=()=>{online?.listen();online?.toggle()}
 function fail(msg){home();panel('Connection ended','<p id="error"></p>'+button('return','Back',true),{return:home});$('error').textContent=msg}
 function status(msg){
  wait=!!msg
+ if(msg){paused=false;$('map').hidden=true}
  if(msg)panel('Connecting','<p id="retry"></p>'+button('quit','Leave'),{quit:home}),$('retry').textContent=msg
  else if(g&&!over&&!paused)$('veil').hidden=true
  else if(!g&&!me&&inviteURL)lobby()
 }
-const settings=()=>({seed:Math.floor(Math.random()*2147483646)+1,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
+const settings=()=>({seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
 function lobby(){
  const n=players.size+1
- panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
+ panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · '+$('skill').selectedOptions[0].text+' · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
   team:()=>{coop=!coop;lobby()},copy:async()=>{try{await navigator.clipboard.writeText(inviteURL);$('copy').textContent='Copied'}catch{$('share').select();notice('Copy the selected link')}},
   go:()=>{if(!players.size){notice('Waiting for a friend · Use Play Solo for bots only');return}online.lock();launch(settings());if(g)online.send({type:'deploy',cfg:g.cfg})},quit:home
  })
  $('share').value=inviteURL
 }
-function pack(){
- const {time,players,rides,boxes,ring,next,until,moving,winner,events}=g
- const state={type:'state',time,players,rides,boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.22)}
- return JSON.parse(JSON.stringify(state,(_,n)=>typeof n==='number'?Math.round(n*1000)/1000:n))
-}
+function pack(){return packet(g,ack)}
 function receive(m,i){
  if(m.type==='seat'){me=m.i;return}
  if(m.type==='joined'){
@@ -104,13 +104,15 @@ function receive(m,i){
   if(!g)panel('In the lobby','<p>You’re '+names[me]+'. Waiting for the host to deploy.</p>'+button('quit','Leave'),{quit:home})
  }else if(m.type==='deploy'){if(!g||m.cfg.seed!==g.cfg.seed)launch(m.cfg);else{wait=false;$('veil').hidden=true}}
  else if(m.type==='state'&&g){
-  const {type,events,...snap}=m
+  const {events}=m
   if(m.time<g.time)return
-  if(wait){wait=false;$('veil').hidden=paused}
-  if(g.time===0&&m.time>.1){input.yaw=m.players[me].yaw;input.pitch=m.players[me].pitch}
+  const snap=unpack(g,m)
+  preview.accept(m.ack?.[me])
+  if(wait){wait=paused=false;$('veil').hidden=true}
+  if(g.time===0&&m.time>.1){input.yaw=snap.players[me].yaw;input.pitch=snap.players[me].pitch}
   Object.assign(g,snap);g.events=g.events.filter(e=>g.time-e.t<5).concat(events.filter(e=>e.id>recent));ping=performance.now()
  }else if(m.type==='input'&&g&&m.c&&g.players[i]&&!g.players[i].bot){
-  seen[i]=performance.now()
+  seen[i]=performance.now();ack[i]=Number.isFinite(m.stamp)?m.stamp:0
   let u=controls[i]||{}
   for(let key of ['m','s','yaw','pitch'])u[key]=Number.isFinite(m.c[key])?clamp(m.c[key],-10000,10000):0
   for(let key of ['low','run','aim','fire'])u[key]=!!m.c[key]
@@ -132,11 +134,11 @@ function resize(){view?.resize(+$('detail').value)}
 addEventListener('resize',resize)
 function launch(cfg){
  try{
-  g=start(cfg);over=paused=wait=false;mark=null;watch=me;controls=[];seen=[]
+  g=start(cfg);over=paused=wait=false;mark=null;watch=me;controls=[];seen=[];ack=[];preview.reset()
   const a=g.players[me];input={yaw:a.yaw,pitch:a.pitch};release()
   view??=renderer($('world'));view.init(g);resize();baseMap(g.w)
   $('home').hidden=$('veil').hidden=$('map').hidden=true;$('hud').hidden=false;$('voice').hidden=solo
-  recent=next=acc=mapAt=0;ping=last=performance.now();notice('One life · '+cfg.count+' rivals · '+a.name)
+  recent=next=acc=mapAt=0;ping=last=performance.now();notice(a.name+' · '+(touch?'Slide left thumb to move · Drag right to look':'Move with WASD or arrows'))
   beep(260,730,.33);lock()
  }catch(err){console.error(err);fail('Could not open the 3D scene. Check WebGL 2 support and try refreshing.')}
 }
@@ -150,21 +152,40 @@ const tap=k=>input[k]=true
 const toggle=(k,id)=>$(id).classList.toggle('live',input[k]=!input[k])
 for(let [id,k] of [['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
 for(let [id,k] of [['run','run'],['duck','low'],['aim','aim']])$(id).onclick=()=>toggle(k,id)
+function resetStick(){
+ const b=$('pad')
+ b.firstElementChild.style.transform=''
+ b.style.transform=''
+ origin=null
+}
 function steer(e){
- const b=$('pad').getBoundingClientRect()
- let x=((e.clientX-b.left)/b.width-.5)*2.5,y=((e.clientY-b.top)/b.height-.5)*2.5
- const m=Math.max(1,Math.hypot(x,y))
- input.s=x/m;input.m=-y/m
+ if(!origin)return
+ let x=(e.clientX-origin.x)/origin.r,y=(e.clientY-origin.y)/origin.r
+ const len=Math.hypot(x,y),scale=len>.07?Math.min(1,(len-.07)/.93)/len:0
+ input.s=x*scale;input.m=-y*scale
  $('pad').firstElementChild.style.transform='translate('+input.s*72+'%,'+-input.m*72+'%)'
 }
 addEventListener('pointerdown',e=>{
  if(!active())return
  const id=e.target.closest('button')?.id
- if(e.pointerType==='touch')touch=true
- if(id==='left'||id==='fire'){fire.add(e.pointerId);input.fire=true;return}
+ const finger=e.pointerType==='touch'||e.pointerType==='pen'
+ if(finger)touch=true
+ if(id==='left'||id==='fire'){
+  fire.add(e.pointerId);input.fire=true;next=0
+  if(finger)pointers.set(e.pointerId,[e.clientX,e.clientY])
+  return
+ }
  if(id)return
- if(e.target.closest('#pad')){pad=e.pointerId;steer(e);return}
  if(g.players[me].dead){watch=(watch+1)%g.players.length;return}
+ const fixed=e.target.closest('#pad')
+ if(pad===null&&(fixed||finger&&e.clientX<innerWidth*.44&&e.clientY>innerHeight*.25)){
+  const el=$('pad');el.hidden=false
+  const b=el.getBoundingClientRect(),x=b.left+b.width/2,y=b.top+b.height/2
+  origin={x:fixed?x:e.clientX,y:fixed?y:e.clientY,r:clamp(b.width*.34,28,52)}
+  el.style.transform='translate('+(origin.x-x)+'px,'+(origin.y-y)+'px)'
+  pad=e.pointerId;next=0;steer(e);return
+ }
+ if(fixed)return
  if(e.button===2){input.aim=true;return}
  if(e.pointerType==='mouse'){
   if(!document.pointerLockElement){pointers.set(e.pointerId,[e.clientX,e.clientY]);lock();return}
@@ -172,7 +193,7 @@ addEventListener('pointerdown',e=>{
  }else pointers.set(e.pointerId,[e.clientX,e.clientY])
 })
 function up(e){
- if(e.pointerId===pad){pad=null;input.s=input.m=0;$('pad').firstElementChild.style.transform=''}
+ if(e.pointerId===pad){pad=null;input.s=input.m=0;resetStick();next=0}
  pointers.delete(e.pointerId);fire.delete(e.pointerId)
  if(e.button===2)input.aim=false
 }
@@ -187,25 +208,27 @@ addEventListener('pointermove',e=>{
  const speed=(touch?4.65/Math.max(innerWidth,580):.0034)*(input.aim?g.players[me].gun===1?.21:.55:1)
  input.yaw+=dx*speed;input.pitch=clamp(input.pitch-dy*speed,-1.46,1.46)
 })
-for(let k of ['pointerup','pointercancel'])addEventListener(k,up)
+for(let k of ['pointerup','pointercancel','lostpointercapture'])addEventListener(k,up)
 addEventListener('contextmenu',e=>e.preventDefault())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)release()})
 addEventListener('blur',()=>{release();if(solo&&active())menu()})
 addEventListener('keydown',e=>{
  if(!g||e.repeat||over||wait)return
  if(e.code==='KeyM'||e.code==='Escape'&&!$('map').hidden)return toggleMap()
  if(e.code==='KeyP'||e.code==='Escape')return paused?resume():menu()
  if(!active())return
- held.add(e.code)
+ if(e.code.startsWith('Arrow'))e.preventDefault()
+ held.add(e.code);next=0
  const k={Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
  if(k){e.preventDefault();tap(k)}
  if(e.code==='KeyK')$('cam').click()
  if(e.code==='KeyC')$('duck').click()
  if(e.code==='KeyZ')$('aim').click()
 })
-addEventListener('keyup',e=>held.delete(e.code))
+addEventListener('keyup',e=>{held.delete(e.code);next=0})
 function read(){
  const k=n=>Number(held.has(n))
- return {...input,m:input.m+k('KeyW')-k('KeyS'),s:input.s+k('KeyD')-k('KeyA'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
+ return {...input,m:input.m+k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown'),s:input.s+k('KeyD')-k('KeyA')+k('ArrowRight')-k('ArrowLeft'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
 }
 function spend(o){o.jump=o.reload=o.swap=o.use=o.fire=false}
 function effects(p){
@@ -224,6 +247,7 @@ function frame(now){
  requestAnimationFrame(frame)
  if(!g||over||solo&&paused)return
  let dt=clamp((now-last)*.001,0,.15);last=now
+ let render=g
  if(me===0){
   acc+=dt
   for(let i=1;i<g.cfg.human;i++)if(now-seen[i]>500)controls[i]={}
@@ -233,18 +257,21 @@ function frame(now){
    acc-=1/30
   }
   if(online&&(now>next||g.winner!==-1)){online.send(pack());next=now+68}
- }else if(online&&now>next&&!online.busy){
-  online.send({type:'input',c:read()});next=now+33;spend(input)
+ }else if(online){
+  const c=read()
+  if(now>next&&!online.busy&&online.send({type:'input',c,stamp:now})){
+   next=now+32;spend(input)
+  }
   if(now-ping>4800&&!wait)status('Waiting for host signal…')
-  if(wait&&now-ping<1000)status('')
+  if(!wait&&now-ping<700)render=preview.frame(g,me,c,now,dt)
  }
  const mine=g.players[me]
  if(mine.dead)for(let j=0;j<g.players.length&&g.players[watch].dead;j++)watch=(watch+1)%g.players.length
- const p=g.players[watch]
+ const p=render.players[watch]
  effects(p)
- view.draw(g,p,mine.dead?p:input,dt,third||mine.dead)
+ view.draw(render,p,mine.dead?p:input,dt,third||mine.dead)
  if(now>mapAt){
-  hud(g,p,input,mark,mine.dead,touch)
+  hud(render,p,input,mark,mine.dead,touch)
   if(online)$('voice').textContent=online.voice.state
   mapAt=now+64
  }

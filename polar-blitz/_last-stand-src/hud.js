@@ -1,5 +1,5 @@
 import {terrain,dist,sites,roads,clamp} from './world.mjs'
-import {guns,action,types,names} from './match.mjs'
+import {guns,action,types,names,grace} from './match.mjs'
 export const $=id=>document.getElementById(id)
 const atlas=document.createElement('canvas')
 atlas.width=atlas.height=800
@@ -54,6 +54,8 @@ export function hud(g,p,input,mark,watching,touch){
  $('storm').style.color=out>0?'#ff916d':'white'
  $('heading').textContent=directions[(Math.round(p.yaw*4/Math.PI)%8+8)%8]+'   '+Math.round((p.yaw*180/Math.PI%360+360)%360)+'°'
  $('guide').textContent=watching?'Watching '+p.name+' · Tap to switch':out>0?'Safety '+way(p,g.ring):p.drop?'Steer your parachute':dist(p,g.next)>g.next.r?'Next circle '+way(p,g.next):mark?'Waypoint '+way(p,mark):''
+ const protectedFor=Math.ceil(grace(g)-g.time)
+ $('safe').textContent=!watching&&protectedFor>0?'Bot protection · '+protectedFor+'s':''
  $('frost').style.opacity=out>0?.92:0
  $('hurt').style.opacity=Math.min(1,p.hit*3.5)
  $('health').textContent=Math.ceil(p.hp)+' HP  /  '+p.shield+' ARMOR'

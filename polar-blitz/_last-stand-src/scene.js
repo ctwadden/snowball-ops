@@ -1,3 +1,4 @@
+import {shadeAtlas,buildings,wing,boulder} from './winter.js'
 import {T,transport,weapon,handle,equipment,group,box,bar,orb,batch} from './gear.js'
 import {operators} from './operators.js'
 import {terrain,dist,roads,sites,trace,clamp} from './world.mjs'
@@ -6,29 +7,30 @@ const V=T.Vector3
 const loader=new T.TextureLoader()
 function texture(name,n=1){
  const t=loader.load('../whiteout/'+name+'.webp')
- t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(n,n)
+ t.anisotropy=4;t.colorSpace=T.SRGBColorSpace;t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(n,n)
  return t
 }
 function landscape(s,w){
+ const shadeGround=shadeAtlas(w)
  const sky=texture('range');sky.wrapS=T.MirroredRepeatWrapping;sky.repeat.x=2
  let dome=new T.Mesh(new T.SphereGeometry(1100,72,48),new T.MeshBasicMaterial({side:T.BackSide,map:sky,fog:false}))
  const uv=dome.geometry.attributes.uv
  for(let i=0;i<uv.count;i++)uv.setY(i,.45+.55*Math.tanh((uv.getY(i)-.5)*5.6))
  s.add(dome)
- const grid=new T.PlaneGeometry(1056,1056,264,264).rotateX(-Math.PI/2)
+ const grid=new T.PlaneGeometry(1056,1056,352,352).rotateX(-Math.PI/2)
  const pos=grid.attributes.position,colors=[],c=new T.Color()
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),y=terrain(x,z)
   pos.setY(i,y)
-  let shade=1.16+.043*Math.sin(x*.088+z*.07)+.027*Math.sin(z*.14)
-  for(let b of w.bins.get(Math.floor(x/16)*128+Math.floor(z/16))||[]){
-   if(Math.abs(b.x+1-x)<b.w+1.8&&Math.abs(b.z+1-z)<b.d+2){shade*=.62;break}
-  }
-  c.set(y>49?0x96a6b0:0xe0ecfc).multiplyScalar(shade).toArray(colors,i*3)
+  const ridge=Math.abs(terrain(x+1,z)-terrain(x-1,z))+Math.abs(terrain(x,z+1)-terrain(x,z-1))
+  let shade=1.16+.055*Math.sin(x*.088+z*.07)+.04*Math.sin(z*.14)
+  c.set(0xeaf1ff).lerp(new T.Color(0x617486),clamp((ridge-1.38)*.55,0,.89)).multiplyScalar(shade).toArray(colors,i*3)
  }
  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));grid.computeVertexNormals()
- const ground=new T.Mesh(grid,new T.MeshLambertMaterial({map:texture('snow',94),vertexColors:true}))
- s.add(ground)
+ const powder=texture('snow',151)
+ const snowMat=shadeGround(new T.MeshPhongMaterial({map:powder,bumpMap:powder,bumpScale:.105,shininess:32,specular:0x354656,vertexColors:true}))
+ const ground=new T.Mesh(grid,snowMat)
+ ground.name='snowfield';s.add(ground)
  const roadTex=texture('snow')
  for(const [a,b] of roads){
   const y=[],idx=[],n=Math.ceil(dist(a,b)/2),ang=Math.atan2(b.z-a.z,b.x-a.x)
@@ -41,9 +43,9 @@ function landscape(s,w){
    }
   }
   const g=new T.BufferGeometry(),col=[],uv=[]
-  for(let i=0;i<y.length/3;i++)uv.push(i%8/7,Math.floor(i/8)/4),c.set([0xc8d6e3,0x96acba,0x96acba,0x748d9e,0x748d9e,0x96acba,0x96acba,0xc8d6e3][i%8]).toArray(col,i*3)
+  for(let i=0;i<y.length/3;i++)uv.push(i%8/7,Math.floor(i/8)/4),c.set([0xf5faff,0xb7c7d2,0x6b8498,0xa2b6c4,0xa2b6c4,0x6b8498,0xb7c7d2,0xf5faff][i%8]).toArray(col,i*3)
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('position',new T.Float32BufferAttribute(y,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(idx);g.computeVertexNormals()
-  s.add(new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,map:roadTex,vertexColors:true})))
+  s.add(new T.Mesh(g,shadeGround(new T.MeshLambertMaterial({side:T.DoubleSide,map:roadTex,vertexColors:true}))))
  }
  const trees=[],tu=[],ti=[],tc=[]
  for(let {x,y,z,size:h} of w.trees){
@@ -59,9 +61,10 @@ function landscape(s,w){
  for(const [key,arr,count] of [['position',trees,3],['uv',tu,2],['color',tc,3]])pine.setAttribute(key,new T.Float32BufferAttribute(arr,count))
  pine.setIndex(ti)
  s.add(new T.Mesh(pine,new T.MeshBasicMaterial({map:texture('fir'),vertexColors:true,side:T.DoubleSide,alphaTest:.44})))
- const pieces=[],rocks=[],ice=sites[7],plate=new T.Mesh(new T.CircleGeometry(80,72),new T.MeshPhongMaterial({color:0x75a7bd,shininess:62,bumpMap:texture('snow',16),bumpScale:.15}))
+ const pieces=[],rocks=[],ice=sites[7],plate=new T.Mesh(new T.CircleGeometry(80,72),shadeGround(new T.MeshPhongMaterial({color:0x75a7bd,shininess:62,bumpMap:texture('snow',16),bumpScale:.15})))
  plate.rotation.x=-Math.PI/2;plate.position.set(ice.x,.04,ice.z);s.add(plate)
  const add=(color,x,y,z,w,h,d,r=0)=>pieces.push({color,x,y,z,w,h,d,r})
+ buildings(w,add)
  const ink=0x253744,orange=0xe77537,white=0xf0f6ff
  for(let o of w.blocks){
   const {x,z,base:y,k,h,tone:i}=o,b=o.w*2,d=o.d*2,l=h-y
@@ -71,7 +74,18 @@ function landscape(s,w){
   if(k==='mast'||k==='crane'||k==='lift'){
    for(let a of [-1,1])for(let f of [-1,1])add(ink,x+a*b*.39,y+l/2,z+f*d*.39,.38,l,.38)
    for(let j=0;j<l;j+=3)add(j%2?white:orange,x,y+j,z,b,.34,d)
-   add(orange,x,h,z,k==='lift'?7:9,1.3,5)
+   for(let j=1;j<l-2;j+=3)for(let side of [-1,1]){
+    const cross=b*.78
+    add(0x667e8c,x,y+j+1,z+side*d*.39,.16,Math.hypot(3,cross),.16,Math.atan(cross/3)*(j%2?1:-1))
+   }
+   const width=k==='lift'?7:9
+   add(orange,x,h,z,width,1.3,5)
+   add(white,x,h+.68,z,width+.15,.14,5.1)
+   for(let side of [-1,1]){
+    add(ink,x,h+1.57,z+side*2.45,width,.1,.12)
+    for(let j=-2;j<=2;j++)add(ink,x+j*width*.245,h+1.12,z+side*2.45,.09,1,.1)
+   }
+   add(0xff6022,x,h+2,z,.38,.5,.38)
    if(k==='crane'){add(orange,x-6,h+2,z,29,1.45,2);add(ink,x-19,h-4,z,.13,12,.13)}
    if(k==='mast')add(white,x,h+3,z,.32,6,.32)
    continue
@@ -103,7 +117,12 @@ function landscape(s,w){
    for(let a=-b/2+.12;a<b/2;a+=k==='case'?1.24:.46)add(ink,x+a,y+l/2,z,.07,l,d+.11)
   }else{
    base(k==='hangar'?0x566873:0x737f85)
-   if(k==='hangar')add(ink,x,y+3.5,z+d/2,15,7,.18)
+   if(k==='hangar'){
+    add(ink,x,y+3.5,z+d/2,15,7,.18)
+    for(let j=0;j<15;j++)add(0x435561,x,y+.24+j*.45,z+d/2+.12,14.3,.39,.09)
+    for(let i=-4;i<=4;i++)add(0xffc77a,x+i*1.84,y+7.83,z+d/2+.11,1.47,.79,.16)
+    for(let sign of [-1,1])for(let i=-4;i<=4;i++)add(ink,x+sign*b/2,y+4.5,z+i*3.54,.35,9,.26)
+   }
    if(k==='barrier')for(let a=-2;a<=2;a++)add(orange,x+a,y+.58,z,.42,.8,d+.04,.34)
   }
   add(white,x,h,z,b+.08,.14,d+.08)
@@ -123,33 +142,24 @@ function landscape(s,w){
  }
  const paint=texture('metal');paint.colorSpace=T.NoColorSpace
  instances(new T.BoxGeometry(),new T.MeshLambertMaterial({map:paint}),pieces)
- // Baked contact shadows on level ground keep mobile rendering to one pass.
- const shadows=[],shadowIndex=[]
- for(const o of w.blocks){
-  if(o.k==='rock'||o.k==='tree'||o.k==='ice'||o.k==='glass')continue
-  const h=Math.min(14,o.h-terrain(o.x,o.z)),dx=h*.66,dz=h*.31
-  const i=shadows.length/3
-  for(let [u,v] of [[-o.w,-o.d],[o.w,-o.d],[o.w+dx,-o.d+dz],[o.w+dx,o.d+dz],[-o.w+dx,o.d+dz],[-o.w,o.d]])shadows.push(o.x+u,terrain(o.x+u,o.z+v)+.055,o.z+v)
-  shadowIndex.push(i,i+1,i+2,i,i+2,i+3,i,i+3,i+4,i,i+4,i+5)
- }
- const sh=new T.BufferGeometry();sh.setAttribute('position',new T.Float32BufferAttribute(shadows,3));sh.setIndex(shadowIndex)
- s.add(new T.Mesh(sh,new T.MeshBasicMaterial({side:T.DoubleSide,color:0x233c56,depthWrite:false,transparent:true,opacity:.24,forceSinglePass:true})))
- instances(new T.IcosahedronGeometry(1,2),new T.MeshLambertMaterial({map:texture('stone')}),rocks.map(o=>({...o,y:o.base,h:o.h-o.base,color:o.k==='rock'?0x99a4a9:o.k==='ice'?0x9feaff:white})))
+ const stone=texture('stone')
+ instances(boulder(),new T.MeshLambertMaterial({map:stone,vertexColors:true}),rocks.filter(o=>o.k==='rock').map(o=>({...o,y:o.base,h:o.h-o.base,color:0xe8f1ff})))
+ instances(new T.IcosahedronGeometry(1,2),new T.MeshPhongMaterial({map:paint,shininess:55}),rocks.filter(o=>o.k!=='rock').map(o=>({...o,y:o.base,h:o.h-o.base,color:o.k==='ice'?0x92eaff:white})))
  return dome
 }
 export function renderer(canvas){
- const r=new T.WebGLRenderer({canvas,antialias:false,powerPreference:'high-performance'})
+ const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const cam=new T.PerspectiveCamera(70,1,.06,1400),lens=new T.PerspectiveCamera(64,1,.02,5)
  r.autoClear=false
  let scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
- const metal=texture('metal')
+ const metal=texture('metal');metal.colorSpace=T.NoColorSpace
  function init(g){
-  for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine){m.geometry.dispose();m.material.map?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
+  for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
   scene=new T.Scene();hands=new T.Scene();scene.background=new T.Color(0xc6dce8)
-  scene.fog=new T.FogExp2(0xc0d6e5,.0038)
+  scene.fog=new T.FogExp2(0xc4d9ec,.0038)
   for(const world of [scene,hands]){
-   world.add(new T.HemisphereLight(0xf3faff,0x9cabbc,1.64))
-   const sun=new T.DirectionalLight(0xffead0,2.03);sun.position.set(-230,280,-96);world.add(sun)
+   world.add(new T.HemisphereLight(0xdceeff,0x96acc9,1.69))
+   const sun=new T.DirectionalLight(0xffdfb6,2.68);sun.position.set(-278,226,-117);world.add(sun)
   }
   sky=landscape(scene,g.w)
   wall=new T.Mesh(new T.CylinderGeometry(1,1,268,160,1,true),new T.ShaderMaterial({
@@ -163,10 +173,8 @@ export function renderer(canvas){
   }));scene.add(wall)
   makeActor=operators(metal)
   actors=g.players.map(o=>{const body=makeActor(g.cfg.coop&&!o.bot);scene.add(body)
-   const chute=group(scene)
-   orb(chute,o.bot?0x985438:0x516b79,0,6,0,3.92,1.1,2.3)
-   for(let f of [-1,1])for(let j of [-1,1])bar(chute,0x424851,[.23*f,1.3,.1*j],[3.28*f,5.95,1.17*j],.032)
-   batch(chute);return {body,chute}
+   const chute=wing(scene,o.bot)
+   return {body,chute}
   })
   const proto={}
   vehicles=g.rides.map(v=>{
@@ -181,8 +189,11 @@ export function renderer(canvas){
    const beacon=new T.Mesh(new T.CylinderGeometry(.11,.11,6),new T.MeshBasicMaterial({color:0x73ffff,transparent:true,opacity:.53}))
    beacon.position.y=3.97;crate.add(beacon);return crate
   })
-  const shadow=new T.CircleGeometry(1,14).rotateX(-Math.PI/2)
-  shadows=g.players.concat(g.rides).map(()=>{let m=new T.Mesh(shadow,new T.MeshBasicMaterial({transparent:true,color:0x213847,opacity:.39,depthWrite:false}));scene.add(m);return m})
+  const shadow=new T.CircleGeometry(1,24).rotateX(-Math.PI/2)
+  const opacity=new Float32Array(shadow.attributes.position.count*4)
+  opacity.set([.05,.12,.24,.64])
+  shadow.setAttribute('color',new T.BufferAttribute(opacity,4))
+  shadows=g.players.concat(g.rides).map(()=>{let m=new T.Mesh(shadow,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false}));scene.add(m);return m})
   guns=[0,1,2].map(k=>{const m=weapon(hands,k);m.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:k===1?.43:0})});return m})
   fx=[]
   const data=new T.BufferGeometry()
@@ -192,8 +203,15 @@ export function renderer(canvas){
  function burst(e){
   if(e.k==='shot'){
    const a=new V(e.sx,e.sy,e.sz),b=new V(e.x,e.y,e.z)
-   const m=new T.Line(new T.BufferGeometry().setFromPoints([a.lerp(b,.04),b]),new T.LineBasicMaterial({color:0xffb14b,transparent:true}))
-   scene.add(m);fx.push({m,t:.1})
+   const m=new T.Line(new T.BufferGeometry().setFromPoints([a,b]),new T.LineBasicMaterial({color:0xffd28c,transparent:true,blending:T.AdditiveBlending}))
+   scene.add(m);fx.push({m,t:.13,a,b})
+   if(a.distanceTo(b)<185){
+    const sparks=new T.BufferGeometry(),pts=[]
+    for(let j=0;j<13;j++)pts.push(Math.sin(4*j)*.48,.18+Math.random()*.78,Math.cos(j*7)*.48)
+    sparks.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+    const hit=new T.Points(sparks,new T.PointsMaterial({color:e.y-terrain(e.x,e.z)<.55?0xffffff:0xffb661,size:.1,transparent:true,depthWrite:false}))
+    hit.position.copy(b);scene.add(hit);fx.push({m:hit,t:.31})
+   }
   }
   if(e.k==='blast'){
    let m=new T.Mesh(new T.IcosahedronGeometry(1,2),new T.MeshBasicMaterial({color:0xff8822,transparent:true}))
@@ -202,7 +220,11 @@ export function renderer(canvas){
  }
  function resize(quality){
   level=quality
-  r.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt([850000,1550000,2800000][quality]/(innerWidth*innerHeight))))
+  const surface=scene?.getObjectByName('snowfield')?.material
+  if(surface&&!!surface.bumpMap!==!!quality){
+   surface.bumpMap=quality?surface.map:null;surface.needsUpdate=true
+  }
+  r.setPixelRatio(Math.min(devicePixelRatio,Math.sqrt([780000,2100000,3500000][quality]/(innerWidth*innerHeight))))
   r.setSize(innerWidth,innerHeight,false);lens.aspect=cam.aspect=innerWidth/innerHeight;lens.updateProjectionMatrix()
  }
  function draw(g,p,c,dt,third){
@@ -210,7 +232,7 @@ export function renderer(canvas){
   const yaw=c.yaw,pitch=c.pitch
   cam.fov=scope?13:aim?43:72;cam.updateProjectionMatrix()
   const outside=dist(p,g.ring)>g.ring.r
-  scene.fog.density=outside?.042:scope?.002:.00335
+  scene.fog.density=outside?.042:scope?.00185:.00255
   cam.rotation.set(pitch-(p.drop?.32:0),-yaw,0,'YXZ')
   cam.position.set(p.x,eye(p)+(ride?.type==='tank'?.7:0),p.z)
   const follow=(!aim&&(third||ride||p.drop))
@@ -236,9 +258,9 @@ export function renderer(canvas){
    let v=g.players[j],d=dist(v,p)
    const visible=(v!==p||follow)&&(!v.dead||t-v.fell<4)&&v.ride<0&&d<370
    body.visible=!!visible;chute.visible=!!(visible&&v.drop)
-   if(chute.visible)chute.position.set(v.x,v.y,v.z)
+   if(chute.visible){chute.position.set(v.x,v.y,v.z);chute.rotation.set(.055*Math.sin(t*1.8),-v.yaw,.063*Math.sin(t*1.6+v.i),'YXZ')}
    if(visible)body.pose(v,d<(scope?260:[45,82,114][level]),t)
-   shade(v,j,.66,visible&&!v.drop)
+   shade(v,j,1.08,visible&&!v.drop)
   })
   vehicles.forEach((m,i)=>{
    let v=g.rides[i]
@@ -254,6 +276,12 @@ export function renderer(canvas){
    f.t-=dt
    if(f.t<0){scene.remove(f.m);f.m.geometry.dispose();f.m.material.dispose();return false}
    f.m.material.opacity=Math.min(1,f.t*8)
+   if(f.a){
+    const frac=1-f.t/.13
+    const a=f.a.clone().lerp(f.b,Math.max(.02,frac-.21)),b=f.a.clone().lerp(f.b,Math.min(1,frac+.14))
+    const pos=f.m.geometry.attributes.position;pos.setXYZ(0,a.x,a.y,a.z);pos.setXYZ(1,b.x,b.y,b.z);pos.needsUpdate=true
+   }
+   if(f.m.isPoints)f.m.scale.setScalar((.31-f.t)*4)
    if(f.m.isMesh)f.m.scale.setScalar(1+(.46-f.t)*14)
    return true
   })

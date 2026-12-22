@@ -5,3 +5,7 @@ The live game is in ../last-stand/. This folder contains its simulation, WebGL r
 Play Solo starts a private simulation. Host Match uses a separate PeerJS namespace, with up to five guests, optional room audio and no persistent match storage. The host must stay open. The host controls the simulation and win state. The network tests use simulated data channels. The host can choose cooperative humans against individual bots or free for all.
 
 The six- and twelve-minute settings control the storm schedule. A round can end earlier when one team remains. The map runs from -400 to 400 along both horizontal axes. Real devices may need Low graphics. Use the field guide on the home screen for controls.
+
+Release 2 defaults to eight Easy bots, with 45 seconds of protection from bot damage and 50 starting armor. Regular allows bot damage after 25 seconds. Storm damage and free-for-all PvP stay active. Drag from open space on the left or use the thumbstick. The right side aims. Either fire button accepts aim drags. Keyboard movement accepts WASD and arrows.
+
+The host sends compact snapshots using protocol 102. On guests, motion.mjs replays up to 260 ms of unconfirmed input against local cover on a temporary copy. Tests include delayed input, guest reconciliation, survival across 25 seeds at each of two bot counts, all five guest slots, and interrupted connections. Keep the live CSS and JavaScript query versions in sync with the deployed index.

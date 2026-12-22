@@ -6,7 +6,7 @@ export const guns=[
 export const types={heli:'Helicopter',tank:'Tank',sled:'Snowmobile'}
 export const names=['Rook','Kestrel','Echo','Finn','Wolf','Nova']
 export function start(cfg){
- const {seed,human=1,count=12,coop=false}=cfg,w=field(),random=rng(seed),players=[],circles=[]
+ const {seed,human=1,count=8,coop=false}=cfg,w=field(),random=rng(seed),players=[],circles=[]
  const order=sites.slice()
  for(let i=9;i>0;i--){let j=Math.floor(random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
  let final=order.find(o=>dist(o,{x:0,z:0})<320)
@@ -21,7 +21,7 @@ export function start(cfg){
    angle+=.68;drop=62+random()*65
   }
   const yaw=Math.atan2(site.x-x,z-site.z)
-  players.push({i,name:bot?['Scout','Ranger','Hunter','Sentry'][i%4]+' '+(i+1):names[i],bot,team:!bot&&coop?0:i,x,z,y:terrain(x,z)+44,yaw,pitch:-.021,hp:125,shield:0,ride:-1,gun:bot?i%3:0,ammo:[32,6,48],reload:0,cd:0,shot:0,last:-20,hit:0,kills:0,drop:true,vy:0,walk:0,low:false,dead:false})
+  players.push({i,name:bot?['Scout','Ranger','Hunter','Sentry'][i%4]+' '+(i+1):names[i],bot,team:!bot&&coop?0:i,x,z,y:terrain(x,z)+44,yaw,pitch:-.021,hp:125,shield:bot?0:50,ride:-1,gun:bot?i%3:0,ammo:[32,6,48],reload:0,cd:0,shot:0,last:-20,hit:0,kills:0,drop:true,vy:0,walk:0,low:false,dead:false})
  }
  return {w,cfg,players,rides:w.rides,boxes:w.loot.map(()=>true),rng:random,brains:players.map(()=>({next:0,angle:0,stuck:0})),time:0,circles,events:[],seq:0,winner:-1,...zone(circles,0)}
 }
@@ -33,8 +33,15 @@ function zone(circles,t){
 const emit=(g,k,p,data={})=>{g.events.push({id:++g.seq,k,i:p.i,t:g.time,...data});if(g.events.length>40)g.events.shift()}
 export const eye=p=>p.y+(p.low?1.04:1.57)
 export const hp=p=>p.hp+p.shield
+export const grace=g=>g.cfg.skill==='regular'?25:45
 function damage(g,v,amt,p,head=false,storm=false){
  if(v.dead||!storm&&p.team===v.team)return
+ if(!storm&&p.bot&&!v.bot){
+  if(g.time<grace(g))return
+  const easy=g.cfg.skill!=='regular'
+  if(easy&&g.time-v.last<.3)return
+  amt=Math.round(amt*(easy?.55:.82))
+ }
  let car=g.rides[v.ride]
  if(car&&!storm){
   car.hp=Math.max(0,car.hp-amt)
@@ -85,7 +92,7 @@ function floorAt(g,p){
  for(const o of g.w.homes)if(Math.abs(o.x-p.x)<6.45&&Math.abs(o.z-p.z)<5.5&&p.y>=o.top-.25)return o.top
  return terrain(p.x,p.z)
 }
-function move(g,p,c,dt){
+export function move(g,p,c,dt){
  const v=g.rides[p.ride],heli=v?.type==='heli',floor=floorAt(g,p)
  p.low=!!c.low&&!p.drop&&!v;p.aim=!!c.aim&&!p.drop
  const speed=heli?55:v?.type==='tank'?17:v?39:p.drop?14:p.low?3.6:p.aim?4.6:c.run?11.3:7.8
@@ -152,19 +159,28 @@ const signed=a=>Math.atan2(Math.sin(a),Math.cos(a))
 function think(g,p){
  const b=g.brains[p.i],rand=g.rng,t=g.time
  if(p.drop)return {}
- if(t<24&&g.players.some(o=>!o.bot&&dist(o,p)<112))return {yaw:angle(p,g.ring),m:.6}
+ const easy=g.cfg.skill!=='regular'
+ const safe=t<grace(g)
+ if(safe){
+  const human=g.players.find(o=>!o.dead&&!o.bot&&dist(o,p)<86)
+  if(human)return {yaw:angle(human,p),m:.78}
+ }
  if(t>=b.next){
   b.next=t+.22+rand()*.27
   let best=Infinity,target=null
   for(const v of g.players){
    if(v.team===p.team||v.dead||v.drop)continue
    const d=dist(v,p),urgent=b.foe===v.i&&t-p.last<4
+   if(!v.bot){
+    if(safe||d>(p.gun===1?(easy?82:110):(easy?54:72)))continue
+    if(easy&&!urgent&&g.brains.filter((r,k)=>r.enemy===v&&k!==p.i&&!g.players[k].dead).length>=2)continue
+   }
    if(d>=best||d>(p.gun===1?143:83)||!urgent&&d>40&&Math.abs(signed(angle(p,v)-p.yaw))>1.37&&v.shot<=0)continue
    const dy=eye(v)-.43-eye(p),l=Math.hypot(d,dy)
    if(trace(g.w,p.x,eye(p),p.z,(v.x-p.x)/l,dy/l,(v.z-p.z)/l,l)<l-.01)continue
    target=v;best=d
   }
-  if(target!==b.enemy)b.react=t+.58+rand()*.76
+  if(target!==b.enemy)b.react=t+(!target||target.bot?.58:easy?1.75:1.03)+rand()*.76
   b.enemy=target
   if(b.last&&dist(p,b.last)<.44)b.stuck=t+1.1
   b.last={x:p.x,z:p.z}
@@ -178,7 +194,7 @@ function think(g,p){
     if(crates.length)b.goal=crates.reduce((a,b)=>dist(p,a)<dist(p,b)?a:b)
    }
    if(role===1){
-    const noise=g.players.find(o=>!o.dead&&o.team!==p.team&&t-o.fired<5&&dist(p,o)<185)
+    const noise=g.players.find(o=>!o.dead&&o.team!==p.team&&(o.bot||!safe)&&t-o.fired<5&&dist(p,o)<(o.bot?185:85))
     if(noise)b.goal={x:noise.x,z:noise.z}
    }
   }
@@ -199,7 +215,10 @@ function think(g,p){
   if(t>=b.react&&t>=(b.pause||0)&&Math.abs(signed(a-p.yaw))<.16){
    if(p.cd<=0){
     b.error=(rand()-.5)*(.064+1.65/Math.max(8,d));b.lift=(rand()-.5)*.026
-    if(rand()<.38)b.pause=t+1.22+rand()*1.3
+    if(!v.bot){
+     b.error*=easy?1.85:1.26;b.lift*=easy?1.75:1.28
+     if(rand()<(easy?.58:.46))b.pause=t+(easy?1.8:1.4)+rand()*1.3
+    }else if(rand()<.38)b.pause=t+1.22+rand()*1.3
    }
    f=true
   }
@@ -230,7 +249,7 @@ export function step(g,controls,dt){
   if(!p.drop&&c.fire&&!p.cd&&!p.reload)fire(g,p)
   const out=dist(p,g.ring)>g.ring.r
   if(out||fraction>=1)damage(g,p,dt*(fraction>=1?72:5+fraction*12),null,false,true)
-  else if(g.time-p.last>15)p.hp=Math.min(125,p.hp+dt*2)
+  else if(g.time-p.last>(p.bot?15:7))p.hp=Math.min(125,p.hp+dt*(p.bot?2:5))
  }
  const alive=g.players.filter(p=>!p.dead)
  const teams=new Set(alive.map(p=>p.team))
