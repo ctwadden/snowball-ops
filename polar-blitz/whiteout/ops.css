@@ -261,3 +261,11 @@ aside{right:2%;top:3%}
 #hud #touch #use.ready{background:#123e41ed;border:2px solid #90f9e9;color:#bcfff2;box-shadow:0 0 13px #55fbd94d}
 @media(orientation:portrait){#hud #ascend{bottom:35%}}
 @media(max-height:540px) and (orientation:landscape){#hud #ascend{bottom:27%;height:38px}}
+
+#support #mount,#perks #skill.pilot{background:#302716ed;color:#ffdf9c;border-color:#ffb953}
+#perks #skill.pilot.inbound{background:#a52d17;color:white;border-color:#ffdc91;box-shadow:0 0 17px #ff62207a}
+#perks #skill.pilot:disabled{background:#142333dd;color:#bbd0df;border-color:#8198ad}
+#perks #skill[hidden],#support #mount[hidden],#order[hidden]{display:none}
+
+#hud.braced :is(#pad,#duck,#dash,#use){opacity:.22;pointer-events:none}
+#hud.braced #mount{background:#0f3938;color:#95f6d6;border-color:#8af7d8}
