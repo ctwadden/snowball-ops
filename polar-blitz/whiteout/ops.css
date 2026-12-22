@@ -310,3 +310,14 @@ aside{right:2%;top:3%}
  #hud #perks button,#hud #perks:has(#power:not([hidden])) button{padding:0 5px;font-size:9px;min-width:0;height:30px}
 }
 @media(orientation:portrait){#hud #support{max-width:93vw}#hud #perks{flex-wrap:wrap;justify-content:center}#hud #support button{min-width:70px;padding:0 5px}}
+
+/* Saved squad cards */
+#panel .clubFlag,#pinForm label,.clubInvite strong{font:700 13px/1.35 system-ui;color:#92efdd;text-transform:uppercase;letter-spacing:.08em}
+#pinForm{display:grid;gap:10px;border-block:1px solid #88abc13d;padding:16px 0;margin-bottom:4px}
+#veil #panel #pinEntry{font:700 26px/1.1 monospace;text-align:center;letter-spacing:.48em;text-indent:.48em;border:1px solid #84d9d3;border-radius:4px;touch-action:auto}
+#pinNote,#clubStatus{color:#ffca93;font:600 14px/1.35 system-ui}
+#panel .clubInvite{display:grid;align-items:center;grid-template-columns:min(35vw,150px) 1fr;gap:14px;border-top:1px solid #8db3cc40;padding-top:13px}
+.clubInvite img{width:100%;image-rendering:pixelated}
+.clubInvite p{font-size:14px;line-height:1.36;margin:6px 0 0}
+#panel #textClub,#panel #copyClub,#panel #lockClub{font-size:12px;padding:0 8px;letter-spacing:.04em}
+#panel #lockClub{height:40px}
