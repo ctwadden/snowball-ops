@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow"><title>Game cards · Polar Blitz</title>
+<style>
+@font-face{font-family:Blitz;src:url(../display.woff2)}
+*{box-sizing:border-box}
+body{margin:0;color:#092c50;background:linear-gradient(#c3ebff,#f3fbff 47%,#e1f4ff);min-height:100vh;font:500 16px/1.5 system-ui}
+main{max-width:1050px;margin:auto;padding:clamp(22px,5vh,55px) 22px;text-align:center}
+h1{font:clamp(34px,6vw,62px)/1.05 Blitz,system-ui;margin:0;text-transform:uppercase;color:#073c78}
+p{max-width:650px;margin:14px auto 24px}
+#cards{display:grid;grid-template-columns:repeat(3,1fr);gap:clamp(15px,3vw,38px);margin:28px auto}
+img{display:block;width:100%;height:auto;border-radius:18px;box-shadow:0 9px 24px #04336420}
+a{color:#073e74;text-underline-offset:4px;font-weight:750}
+nav{display:flex;align-items:center;justify-content:space-evenly;gap:8px;margin:16px 0}
+nav a,button{font:750 16px system-ui;padding:12px 16px}
+nav a:first-child,button{background:#073e74;color:white;border-radius:30px;text-decoration:none;border:none;min-width:40%;cursor:pointer}
+button{min-width:0;background:#ffcf43;color:#06284a;padding:14px 28px}
+h2{font-size:20px;margin:0}
+@media screen and (max-width:720px){#cards{grid-template-columns:1fr;max-width:320px;gap:30px}}
+@media print{body{background:white}main{padding:0}#cards{gap:12px}img{box-shadow:none;border-radius:0}nav,button{display:none}h1{font-size:30px}p{font-size:13px}}
+</style></head>
+<body><main>
+<h1>Polar Blitz game cards</h1>
+<p>Scan a card with the iPad Camera or tap it to play. In Safari, use <b>Share → Add to Home Screen</b> to keep the game handy.</p>
+<div id="cards">
+<article><a href="../"><img width="1200" height="1500" src="Polar-Blitz-QR.png" alt="Polar Blitz · Kids’ snowball game"></a><nav aria-label="Polar Blitz"><a href="../">Play</a><a href="Polar-Blitz-QR.png" download>Save QR</a></nav></article>
+<article><a href="../whiteout/"><img width="1200" height="1500" src="Whiteout-QR.png" alt="Whiteout Classic · Adult mode"></a><nav aria-label="Whiteout"><a href="../whiteout/">Play</a><a href="Whiteout-QR.png" download>Save QR</a></nav></article>
+<article><a href="../last-stand/"><img width="1200" height="1500" src="Last-Stand-QR.png" alt="Last Stand · Adult mode"></a><nav aria-label="Last Stand"><a href="../last-stand/">Play</a><a href="Last-Stand-QR.png" download>Save QR</a></nav></article>
+</div>
+<h2>Play together</h2>
+<p>Open the same game on both iPads. One player chooses <b>Host match</b> and creates an invite. The other taps <b>Join with code</b>, enters the eight digits and taps <b>Find match</b>. Or scan the QR on the host’s screen. Confirm the invite, then the host can start.</p>
+<p>Keep both games open and connected to the internet. Only share the room code with friends. These cards open the games on any day. Each new match gets its own invite.</p>
+<button onclick="window.print()">Print game cards</button>
+</main></body></html>
