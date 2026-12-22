@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#0c1620"><meta name="referrer" content="no-referrer"><meta name="robots" content="noindex,nofollow">
+<title>Whiteout — Last Stand</title><link rel="preload" as="image" href="ridge.webp"><link rel="stylesheet" href="arena.css?r1"></head>
+<body><canvas id="world"></canvas>
+<main id="home">
+<header><div class="brand"><svg width="47" height="31" viewBox="0 0 47 31" fill="currentColor"><path d="M0 29 17 1l9 15-4 6-5-9L7 29zm12 0 5-9 5 9zm12 0 9-15 9 15h-7l-2-4-2 4zM25 9l4-7 17 27h-2L33 11l-4 5z"/></svg> WHITEOUT</div>
+<div><a href="../whiteout/?summit19">Classic ↗</a><button id="help">Field guide</button></div></header>
+<section class="intro">
+<div class="eyebrow">BATTLE ROYALE</div>
+<h1>LAST<br>STAND<span>.</span></h1>
+<p>Outrun the storm. Be the last one standing.</p>
+<div class="actions"><button id="solo" class="hot">Play solo <i>›</i></button><button id="host">Host match <i>+</i></button></div>
+<div class="options"><label>Rivals<select id="bots"><option>12</option><option selected>16</option><option>20</option></select></label>
+<label>Storm<select id="length"><option value="360">6 min</option><option value="720">12 min</option></select></label>
+<label>Graphics<select id="detail"><option value="0">Low</option><option value="1" selected>Balanced</option><option value="2">High</option></select></label></div>
+</section>
+<footer><span><b></b> KESTREL BASIN &nbsp; / &nbsp; 800 × 800 M</span><span>01 &nbsp; // &nbsp; PRIVATE BETA</span></footer>
+</main>
+<div id="hud" hidden>
+<div id="frost"></div><div id="hurt"></div><div id="scope" hidden></div>
+<button id="chart" aria-label="Open map"><canvas id="mini" width="380" height="380"></canvas><span id="place"></span></button>
+<div id="top"><div id="heading"></div><div id="storm"></div><div id="guide"></div></div>
+<div id="right"><div id="counts"></div><div><button id="voice" hidden>Mic off</button><button id="cam">3P</button><button id="pause">Ⅱ</button></div></div>
+<div id="feed"></div><div id="labels"></div><div id="cross"></div><div id="hit"></div>
+<div id="status"><strong id="health"></strong><div class="bar"><div id="life"></div></div><div class="bar"><div id="armor"></div></div><div id="engine"></div></div>
+<button id="use" class="hot" hidden></button><button id="kit"></button>
+<div id="pad"><div></div></div>
+<div id="touch">
+<button id="run">Run</button><button class="fire" id="left">Fire</button><button class="fire" id="fire">Fire</button>
+<button id="jump">Jump</button><button id="aim">Aim</button><button id="duck">Low</button><button id="load">Load</button>
+</div>
+<div id="keys">WASD move &nbsp; Shift sprint &nbsp; Space jump &nbsp; E use &nbsp; G switch &nbsp; R reload &nbsp; M map &nbsp; P pause</div>
+</div>
+<div id="map" hidden><div><canvas width="1080" height="1080" id="full"></canvas>
+<small>▲ YOU &nbsp; ◇ VEHICLE &nbsp; + SUPPLY &nbsp; <em>● NEXT ZONE</em></small></div><button id="closeMap">Close ×</button></div>
+<div id="veil" hidden><section id="panel"></section></div>
+<div id="notice"></div><script src="../peer.js"></script><script src="arena.js?r1"></script></body></html>

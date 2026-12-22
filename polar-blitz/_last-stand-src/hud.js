@@ -1,0 +1,74 @@
+import {terrain,dist,sites,roads,clamp} from './world.mjs'
+import {guns,action,types,names} from './match.mjs'
+export const $=id=>document.getElementById(id)
+const atlas=document.createElement('canvas')
+atlas.width=atlas.height=800
+export function baseMap(w){
+ const x=atlas.getContext('2d')
+ x.setTransform(1,0,0,1,400,400)
+ for(let i=-400;i<400;i+=4)for(let j=-400;j<400;j+=4){
+  const h=terrain(i,j),c=Math.floor(14+h+Math.sin(h*.44)*3)
+  x.fillStyle='rgb('+c+','+(c+22)+','+(c+33)+')';x.fillRect(i,j,4,4)
+ }
+ x.fillStyle='#296883';x.beginPath();x.arc(0,277,80,0,Math.PI*2);x.fill()
+ x.strokeStyle='#86a7b1';x.lineWidth=4
+ for(let [a,b] of roads){x.beginPath();x.moveTo(a.x,a.z);x.lineTo(b.x,b.z);x.stroke()}
+ x.fillStyle='#112d32'
+ for(let tree of w.trees)x.fillRect(tree.x-2,tree.z-2,4,4)
+ x.fillStyle='#829eab'
+ for(let b of w.blocks)if(b.k!=='tree')x.fillRect(b.x-b.w,b.z-b.d,b.w*2,b.d*2)
+ x.lineWidth=1;x.strokeStyle='#ddf6ff21'
+ for(let n=-400;n<=400;n+=100){x.strokeRect(n,-400,.1,800);x.strokeRect(-400,n,800,.1)}
+}
+function radar(g,p,big,mark){
+ const canvas=$(big?'full':'mini'),n=canvas.width,x=canvas.getContext('2d'),scale=big?n/800:1.75
+ x.setTransform(1,0,0,1,0,0);x.fillStyle='#0c1a27';x.fillRect(0,0,n,n)
+ x.translate(n/2,n/2);x.scale(scale,scale);if(!big)x.translate(-p.x,-p.z)
+ x.drawImage(atlas,-400,-400)
+ const line=(o,c)=>{x.beginPath();x.arc(o.x,o.z,o.r,0,Math.PI*2);x.strokeStyle=c;x.lineWidth=2;x.stroke()}
+ line(g.ring,'#74d7ff');x.rect(-500,-500,1000,1000);x.fillStyle='#549dde7d';x.fill('evenodd')
+ x.setLineDash([5,3]);line(g.next,'#ffbc63');x.setLineDash([])
+ x.textAlign='center';x.textBaseline='middle'
+ const label=(o,str,c,size=14,y=0)=>{x.font='900 '+size+'px Arial';x.lineWidth=3;x.strokeStyle='#06131e';x.strokeText(str,o.x,o.z+y);x.fillStyle=c;x.fillText(str,o.x,o.z+y)}
+ if(big)for(let o of sites)label(o,o.name.toUpperCase(),'#edf8ff',13,-50)
+ for(let [i,o] of g.w.loot.entries())if(g.boxes[i])label(o,'+','#85ffd6',big?11:16)
+ for(let v of g.rides)if(v.hp&&v.driver<0)label(v,big?v.type[0].toUpperCase():'◇','#ffcc77',big?13:18)
+ for(let o of g.players)if(!o.dead&&o!==p){
+  if(p.team===o.team)label(o,'◆','#91f8ff',15)
+  else if(g.time-o.fired<1.3&&dist(p,o)<130)label(o,'●','#ff663a',13)
+ }
+ if(mark)label(mark,'⚑','#ffb445',24)
+ x.save();x.translate(p.x,p.z);x.rotate(p.yaw);x.fillStyle='#77efe4';x.strokeStyle='#051c2a';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-10);x.lineTo(7,8);x.lineTo(0,4);x.lineTo(-7,8);x.closePath();x.fill();x.stroke();x.restore()
+}
+const directions=['N','NE','E','SE','S','SW','W','NW']
+function way(p,o){
+ const a=Math.atan2(o.x-p.x,p.z-o.z)-p.yaw
+ return '↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)%8+8)%8]+' '+Math.round(dist(p,o))+' m'
+}
+export function hud(g,p,input,mark,watching,touch){
+ const v=g.rides[p.ride],alive=g.players.filter(o=>!o.dead).length
+ $('counts').textContent=alive+' ALIVE   /   '+p.kills+' KILLS'
+ const t=Math.max(0,Math.ceil(g.until*g.cfg.seconds-g.time))
+ const out=dist(p,g.ring)-g.ring.r
+ $('storm').textContent=(out>0?'IN STORM':g.moving?'CLOSING':'STORM IN')+'  '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0')+'  ·  '+Math.round(g.ring.r)+' m'
+ $('storm').style.color=out>0?'#ff916d':'white'
+ $('heading').textContent=directions[(Math.round(p.yaw*4/Math.PI)%8+8)%8]+'   '+Math.round((p.yaw*180/Math.PI%360+360)%360)+'°'
+ $('guide').textContent=watching?'Watching '+p.name+' · Tap to switch':out>0?'Safety '+way(p,g.ring):p.drop?'Steer your parachute':dist(p,g.next)>g.next.r?'Next circle '+way(p,g.next):mark?'Waypoint '+way(p,mark):''
+ $('frost').style.opacity=out>0?.92:0
+ $('hurt').style.opacity=Math.min(1,p.hit*3.5)
+ $('health').textContent=Math.ceil(p.hp)+' HP  /  '+p.shield+' ARMOR'
+ $('life').style.width=p.hp/1.25+'%';$('armor').style.width=p.shield*2+'%'
+ $('engine').textContent=v?types[v.type]+' · '+v.hp+' HP':''
+ $('kit').textContent=v?(v.type==='tank'?'Cannon':v.type==='heli'?'Minigun':guns[p.gun].name):p.reload?'Loading…':guns[p.gun].name+'  /  '+p.ammo[p.gun]+' · '+guns[p.gun].cap
+ $('scope').hidden=watching||!input.aim||v||p.gun!==1||p.drop
+ $('cross').hidden=watching||p.drop
+ let u=action(g,p)
+ $('use').hidden=!u||watching
+ if(u)$('use').textContent=(touch?'':'E  ')+u.label
+ $('keys').hidden=touch||watching
+ $('pad').hidden=$('touch').hidden=!touch||watching
+ $('place').textContent=sites.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b).name
+ $('feed').textContent=g.events.filter(o=>o.k==='out'&&g.time-o.t<5).slice(-2).map(o=>(o.storm?'Storm':g.players[o.i].name)+'  ›  '+g.players[o.v].name).join('   /   ')
+ radar(g,p,false,mark)
+ if(!$('map').hidden)radar(g,p,true,mark)
+}

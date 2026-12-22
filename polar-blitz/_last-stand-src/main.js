@@ -1,0 +1,254 @@
+import {room} from './net.js'
+import {clamp,dist} from './world.mjs'
+import {step,start,names} from './match.mjs'
+import {renderer} from './scene.js'
+import {$,baseMap,hud} from './hud.js'
+let g,view,me=0,online,solo=false,paused=false,players=new Set(),coop=true,over=false,watch=0,mark,wait=false
+let sound,muted=false,third=false,touch=navigator.maxTouchPoints>0,last=0,acc=0,next=0,mapAt=0,recent=0,toastTimer,wipe,inviteURL=''
+let controls=[],input={},held=new Set(),pointers=new Map(),fire=new Set(),pad=null,seen=[],ping=0
+const guide=`<p>Land in Kestrel Basin. Each operator has one life. The last player or allied squad alive wins. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
+<p><strong>Map</strong> · M or tap the radar. Tap the map to set a waypoint. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
+<p><strong>Move</strong> · WASD, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
+<p><strong>Fight</strong> · Click or F to fire, right-click or Z to aim. G cycles weapons, R reloads. A Lynx headshot eliminates an exposed opponent. K changes view. P pauses solo play.</p>
+<p><strong>Touch</strong> · Left stick to move. Drag open space to aim. Either Fire button shoots. Tap the weapon to switch, then Aim with the Lynx for a scope.</p>`
+function button(id,label,hot=false){return '<button id="'+id+'"'+(hot?' class="hot"':'')+'>'+label+'</button>'}
+function panel(title,body,actions={}){
+ release();$('veil').hidden=false
+ $('panel').innerHTML='<small>Whiteout &nbsp; / &nbsp; Last Stand</small><h2>'+title+'</h2>'+body
+ $('panel').scrollTop=0
+ for(let [id,fn] of Object.entries(actions))$(id).onclick=fn
+}
+function notice(msg){
+ $('notice').textContent=msg;clearTimeout(toastTimer)
+ toastTimer=setTimeout(()=>$('notice').textContent='',2900)
+}
+function audio(){
+ try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}
+}
+function beep(f,end,duration,gain=.075,kind='sine'){
+ if(!sound||muted)return
+ const o=sound.createOscillator(),vol=sound.createGain(),t=sound.currentTime
+ o.type=kind;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(end,t+duration)
+ vol.gain.setValueAtTime(gain,t);vol.gain.exponentialRampToValueAtTime(.0001,t+duration)
+ o.connect(vol).connect(sound.destination);o.start();o.stop(t+duration)
+}
+function release(){
+ held.clear();fire.clear();pointers.clear();pad=null
+ Object.assign(input,{s:0,m:0,run:false,fire:false,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
+ $('pad').firstElementChild.style.transform=''
+ for(let id of ['aim','run','duck'])$(id).classList.remove('live')
+}
+function home(){
+ online?.close();online=null;players.clear();over=wait=paused=false;g=null;me=0
+ $('home').hidden=false;$('map').hidden=$('veil').hidden=$('hud').hidden=true;document.exitPointerLock?.();release()
+ if(location.hash)history.replaceState(null,'',location.pathname+location.search)
+}
+function showGuide(back){
+ panel('Field guide',guide+button('return','Back',true),{return:back})
+}
+$('help').onclick=()=>showGuide(home)
+function active(){return !!g&&!paused&&!wait&&!over&&$('map').hidden}
+function lock(){if(!touch&&active())$('world').requestPointerLock?.()?.catch?.(()=>{})}
+function resume(){paused=false;$('veil').hidden=true;last=performance.now();lock()}
+function menu(){
+ if(!g||over||wait)return
+ paused=true;document.exitPointerLock?.()
+ panel(solo?'Paused':'Match in progress',(solo?'':'<p>The match continues while this menu is open.</p>')+button('resume','Resume',true)+button('manual','Field guide')+button('sound',muted?'Sound off':'Sound on')+button('mode','Graphics · '+$('detail').selectedOptions[0].text)+button('controls',touch?'Touch controls on':'Touch controls off')+button('leave','Leave match'),{resume,manual:()=>showGuide(menu),sound:()=>{muted=!muted;menu()},mode:()=>{$('detail').selectedIndex=($('detail').selectedIndex+1)%3;resize();menu()},controls:()=>{touch=!touch;menu()},leave:home})
+}
+function toggleMap(){
+ if(!g||paused||over)return
+ release();$('map').hidden=!$('map').hidden
+ if(!$('map').hidden)document.exitPointerLock?.();else lock()
+}
+$('chart').onclick=$('closeMap').onclick=toggleMap
+$('full').onclick=e=>{
+ const b=$('full').getBoundingClientRect()
+ mark={x:(e.clientX-b.left)*800/b.width-400,z:(e.clientY-b.top)*800/b.height-400}
+ toggleMap()
+}
+$('pause').onclick=menu
+$('cam').onclick=()=>{third=!third;$('cam').textContent=third?'1P':'3P'}
+$('voice').onclick=()=>{online?.listen();online?.toggle()}
+function fail(msg){home();panel('Connection ended','<p id="error"></p>'+button('return','Back',true),{return:home});$('error').textContent=msg}
+function status(msg){
+ wait=!!msg
+ if(msg)panel('Connecting','<p id="retry"></p>'+button('quit','Leave'),{quit:home}),$('retry').textContent=msg
+ else if(g&&!over&&!paused)$('veil').hidden=true
+ else if(!g&&!me&&inviteURL)lobby()
+}
+const settings=()=>({seed:Math.floor(Math.random()*2147483646)+1,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
+function lobby(){
+ const n=players.size+1
+ panel('Private match','<p>Share this link with up to five friends. Keep this tab open. Start once everyone has joined.</p><input id="share" readonly aria-label="Invite link">'+button('copy','Copy invite')+button('team',coop?'Squad vs bots · Switch':'Free for all · Switch')+'<p style="margin:18px 0 0">'+n+' / 6 connected · '+$('bots').value+' bots · Room voice optional</p>'+button('go','Deploy '+n+' '+(n===1?'player':'players'),true)+button('quit','Leave'),{
+  team:()=>{coop=!coop;lobby()},copy:async()=>{try{await navigator.clipboard.writeText(inviteURL);$('copy').textContent='Copied'}catch{$('share').select();notice('Copy the selected link')}},
+  go:()=>{if(!players.size){notice('Waiting for a friend · Use Play Solo for bots only');return}online.lock();launch(settings());if(g)online.send({type:'deploy',cfg:g.cfg})},quit:home
+ })
+ $('share').value=inviteURL
+}
+function pack(){
+ const {time,players,rides,boxes,ring,next,until,moving,winner,events}=g
+ const state={type:'state',time,players,rides,boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.22)}
+ return JSON.parse(JSON.stringify(state,(_,n)=>typeof n==='number'?Math.round(n*1000)/1000:n))
+}
+function receive(m,i){
+ if(m.type==='seat'){me=m.i;return}
+ if(m.type==='joined'){
+  players.add(i)
+  if(g){online.send({type:'deploy',cfg:g.cfg},i);online.send(pack(),i);notice(names[i]+' rejoined')}
+  else lobby()
+ }else if(m.type==='left'){
+  players.delete(i)
+  if(g){controls[i]={};notice(names[i]+' disconnected')}else lobby()
+ }else if(m.type==='hello'){
+  me=m.i;wait=false
+  if(!g)panel('In the lobby','<p>You’re '+names[me]+'. Waiting for the host to deploy.</p>'+button('quit','Leave'),{quit:home})
+ }else if(m.type==='deploy'){if(!g||m.cfg.seed!==g.cfg.seed)launch(m.cfg);else{wait=false;$('veil').hidden=true}}
+ else if(m.type==='state'&&g){
+  const {type,events,...snap}=m
+  if(m.time<g.time)return
+  if(wait){wait=false;$('veil').hidden=paused}
+  if(g.time===0&&m.time>.1){input.yaw=m.players[me].yaw;input.pitch=m.players[me].pitch}
+  Object.assign(g,snap);g.events=g.events.filter(e=>g.time-e.t<5).concat(events.filter(e=>e.id>recent));ping=performance.now()
+ }else if(m.type==='input'&&g&&m.c&&g.players[i]&&!g.players[i].bot){
+  seen[i]=performance.now()
+  let u=controls[i]||{}
+  for(let key of ['m','s','yaw','pitch'])u[key]=Number.isFinite(m.c[key])?clamp(m.c[key],-10000,10000):0
+  for(let key of ['low','run','aim','fire'])u[key]=!!m.c[key]
+  for(let key of ['use','swap','jump','reload'])u[key]||=!!m.c[key]
+  controls[i]=u
+ }
+}
+$('host').onclick=()=>{
+ audio();solo=false;me=0;inviteURL=''
+ status('Opening a private room…')
+ online=room(null,url=>{wait=false;inviteURL=url;lobby()},receive,fail,notice,status)
+}
+const key=location.hash.match(/^#join=([0-9a-f]{32})$/)
+if(key)panel('Private invite','<p>Join your friend in Kestrel Basin. Voice is optional and shared with everyone in the room.</p>'+button('join','Join match',true)+button('quit','Back'),{
+ join:()=>{audio();solo=false;me=1;status('Looking for the host…');online=room(key[1],()=>{},receive,fail,notice,status)},quit:home
+})
+$('solo').onclick=()=>{audio();solo=true;me=0;launch(settings())}
+function resize(){view?.resize(+$('detail').value)}
+addEventListener('resize',resize)
+function launch(cfg){
+ try{
+  g=start(cfg);over=paused=wait=false;mark=null;watch=me;controls=[];seen=[]
+  const a=g.players[me];input={yaw:a.yaw,pitch:a.pitch};release()
+  view??=renderer($('world'));view.init(g);resize();baseMap(g.w)
+  $('home').hidden=$('veil').hidden=$('map').hidden=true;$('hud').hidden=false;$('voice').hidden=solo
+  recent=next=acc=mapAt=0;ping=last=performance.now();notice('One life · '+cfg.count+' rivals · '+a.name)
+  beep(260,730,.33);lock()
+ }catch(err){console.error(err);fail('Could not open the 3D scene. Check WebGL 2 support and try refreshing.')}
+}
+function results(){
+ over=true;document.exitPointerLock?.();$('map').hidden=true
+ const p=g.players[me],won=p.team===g.winner,who=g.players.find(o=>o.team===g.winner)
+ panel(won?'Last standing':g.winner===-2?'Whiteout':'Eliminated','<p>'+(won?'Your team held the basin.':who?who.name+' held the basin.':'No survivors.')+'<br>'+p.kills+' eliminations · '+Math.floor(p.fell??g.time)+' seconds survived</p>'+(solo?button('again','Drop again',true):'')+button('quit','Main menu'),{...(solo?{again:()=>launch(settings())}:{}),quit:home})
+ beep(won?300:160,won?860:54,.9)
+}
+const tap=k=>input[k]=true
+const toggle=(k,id)=>$(id).classList.toggle('live',input[k]=!input[k])
+for(let [id,k] of [['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
+for(let [id,k] of [['run','run'],['duck','low'],['aim','aim']])$(id).onclick=()=>toggle(k,id)
+function steer(e){
+ const b=$('pad').getBoundingClientRect()
+ let x=((e.clientX-b.left)/b.width-.5)*2.5,y=((e.clientY-b.top)/b.height-.5)*2.5
+ const m=Math.max(1,Math.hypot(x,y))
+ input.s=x/m;input.m=-y/m
+ $('pad').firstElementChild.style.transform='translate('+input.s*72+'%,'+-input.m*72+'%)'
+}
+addEventListener('pointerdown',e=>{
+ if(!active())return
+ const id=e.target.closest('button')?.id
+ if(e.pointerType==='touch')touch=true
+ if(id==='left'||id==='fire'){fire.add(e.pointerId);input.fire=true;return}
+ if(id)return
+ if(e.target.closest('#pad')){pad=e.pointerId;steer(e);return}
+ if(g.players[me].dead){watch=(watch+1)%g.players.length;return}
+ if(e.button===2){input.aim=true;return}
+ if(e.pointerType==='mouse'){
+  if(!document.pointerLockElement){pointers.set(e.pointerId,[e.clientX,e.clientY]);lock();return}
+  fire.add(e.pointerId);input.fire=true
+ }else pointers.set(e.pointerId,[e.clientX,e.clientY])
+})
+function up(e){
+ if(e.pointerId===pad){pad=null;input.s=input.m=0;$('pad').firstElementChild.style.transform=''}
+ pointers.delete(e.pointerId);fire.delete(e.pointerId)
+ if(e.button===2)input.aim=false
+}
+addEventListener('pointermove',e=>{
+ if(!active())return
+ if(e.pointerId===pad)return steer(e)
+ let dx=e.movementX,dy=e.movementY
+ if(!document.pointerLockElement){
+  const prev=pointers.get(e.pointerId);if(!prev)return
+  dx=e.clientX-prev[0];dy=e.clientY-prev[1];pointers.set(e.pointerId,[e.clientX,e.clientY])
+ }
+ const speed=(touch?4.65/Math.max(innerWidth,580):.0034)*(input.aim?g.players[me].gun===1?.21:.55:1)
+ input.yaw+=dx*speed;input.pitch=clamp(input.pitch-dy*speed,-1.46,1.46)
+})
+for(let k of ['pointerup','pointercancel'])addEventListener(k,up)
+addEventListener('contextmenu',e=>e.preventDefault())
+addEventListener('blur',()=>{release();if(solo&&active())menu()})
+addEventListener('keydown',e=>{
+ if(!g||e.repeat||over||wait)return
+ if(e.code==='KeyM'||e.code==='Escape'&&!$('map').hidden)return toggleMap()
+ if(e.code==='KeyP'||e.code==='Escape')return paused?resume():menu()
+ if(!active())return
+ held.add(e.code)
+ const k={Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
+ if(k){e.preventDefault();tap(k)}
+ if(e.code==='KeyK')$('cam').click()
+ if(e.code==='KeyC')$('duck').click()
+ if(e.code==='KeyZ')$('aim').click()
+})
+addEventListener('keyup',e=>held.delete(e.code))
+function read(){
+ const k=n=>Number(held.has(n))
+ return {...input,m:input.m+k('KeyW')-k('KeyS'),s:input.s+k('KeyD')-k('KeyA'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
+}
+function spend(o){o.jump=o.reload=o.swap=o.use=o.fire=false}
+function effects(p){
+ for(const e of g.events){
+  if(e.id<=recent)continue
+  recent=e.id;view.burst(e)
+  if(e.k==='shot'&&dist(p,{x:e.sx,z:e.sz})<170)beep(e.tank?121:330,41,.15,e.i===me?.18:.029,'sawtooth')
+  if(e.k==='blast'&&dist(p,e)<150)beep(149,25,.65,.24,'triangle')
+  if(e.k==='loot'&&e.i===me){notice('Health restored · +50 armor');beep(450,960,.26)}
+  if(e.k==='hit'&&e.i===me){$('hit').style.opacity=1;clearTimeout(wipe);wipe=setTimeout(()=>$('hit').style.opacity=0,135);beep(1190,580,.13)}
+  if(e.k==='out'&&e.i===me&&!e.storm)notice((e.head?'Headshot · ':'Eliminated · ')+g.players[e.v].name)
+  if(e.k==='out'&&e.v===me){if(!solo)notice('Eliminated · P for menu');document.exitPointerLock?.()}
+ }
+}
+function frame(now){
+ requestAnimationFrame(frame)
+ if(!g||over||solo&&paused)return
+ let dt=clamp((now-last)*.001,0,.15);last=now
+ if(me===0){
+  acc+=dt
+  for(let i=1;i<g.cfg.human;i++)if(now-seen[i]>500)controls[i]={}
+  while(acc>=1/30){
+   controls[0]=read();step(g,controls,1/30);spend(input)
+   for(let i=1;i<controls.length;i++)if(controls[i]){let c=controls[i];c.use=c.jump=c.reload=c.swap=false}
+   acc-=1/30
+  }
+  if(online&&(now>next||g.winner!==-1)){online.send(pack());next=now+68}
+ }else if(online&&now>next&&!online.busy){
+  online.send({type:'input',c:read()});next=now+33;spend(input)
+  if(now-ping>4800&&!wait)status('Waiting for host signal…')
+  if(wait&&now-ping<1000)status('')
+ }
+ const mine=g.players[me]
+ if(mine.dead)for(let j=0;j<g.players.length&&g.players[watch].dead;j++)watch=(watch+1)%g.players.length
+ const p=g.players[watch]
+ effects(p)
+ view.draw(g,p,mine.dead?p:input,dt,third||mine.dead)
+ if(now>mapAt){
+  hud(g,p,input,mark,mine.dead,touch)
+  if(online)$('voice').textContent=online.voice.state
+  mapAt=now+64
+ }
+ if(g.winner!==-1)results()
+ else if(solo&&mine.dead&&!paused&&!mine.seenDeath){mine.seenDeath=true;paused=true;$('map').hidden=true;panel('Eliminated','<p>'+mine.kills+' eliminations · '+Math.floor(mine.fell)+' seconds survived</p>'+button('again','Drop again',true)+button('watch','Spectate')+button('quit','Main menu'),{again:()=>launch(settings()),watch:resume,quit:home})}
+}
+requestAnimationFrame(frame)
