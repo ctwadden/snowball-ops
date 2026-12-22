@@ -280,6 +280,11 @@ body.touch.locked #touch { display: block; position: absolute; inset: 0; z-index
 #tb-menu, #tb-scores, #tb-callouts, #tb-chat { top: 14px; width: 50px; height: 50px; font-size: 20px; border-radius: 14px; }
 #tb-menu { left: 198px; } #tb-scores { left: 254px; } #tb-callouts { left: 310px; } #tb-chat { left: 366px; }
 #tb-talk { left: max(24px, env(safe-area-inset-left)); bottom: 250px; width: 64px; height: 64px; }
+/* Frost Scope: left-thumb SHOOT + ZOOM toggle, so the right thumb only aims. */
+#tb-lfire { left: calc(max(24px, env(safe-area-inset-left)) + 86px); bottom: 232px; width: 100px; height: 100px; font-size: 38px; background: rgba(232,72,63,.6); border-color: #fff; }
+#tb-lfire small { font-size: 11px; color: #fff; }
+#tb-scope { left: calc(max(24px, env(safe-area-inset-left)) + 200px); bottom: 262px; width: 72px; height: 72px; font-size: 28px; }
+.tb.on { background: rgba(127,208,255,.6); border-color: #fff; box-shadow: 0 0 14px rgba(127,208,255,.8); }
 /* Move HUD pieces out from under the thumbs. */
 body.touch #dock { display: none !important; }
 body.touch #warmth { bottom: auto; top: 196px; left: 16px; padding: 6px 10px; } body.touch #warmth .bar { width: 110px; }
@@ -355,6 +360,8 @@ body.touch #tip { top: 118px; max-width: 46vw; }
   #tb-gunner { right: calc(max(14px, env(safe-area-inset-right)) + 74px); bottom: 188px; }
   #tb-drone { right: max(22px, calc(env(safe-area-inset-right) + 8px)); bottom: 228px; } #tb-strike { right: calc(max(14px, env(safe-area-inset-right)) + 74px); bottom: 244px; }
   #tb-talk { left: max(14px, env(safe-area-inset-left)); bottom: 136px; width: 48px; height: 48px; }
+  #tb-lfire { left: calc(max(14px, env(safe-area-inset-left)) + 150px); bottom: 118px; width: 76px; height: 76px; font-size: 30px; }
+  #tb-scope { left: calc(max(14px, env(safe-area-inset-left)) + 236px); bottom: 140px; width: 54px; height: 54px; font-size: 22px; }
   #t-stick { left: 96px; top: calc(100% - 96px); width: 104px; height: 104px; margin: -52px 0 0 -52px; } #t-stick i { width: 46px; height: 46px; }
   body.touch #warmth { top: 120px; left: max(10px, env(safe-area-inset-left)); padding: 4px 8px; font-size: 11px; } body.touch #warmth .bar { width: 80px; }
   body.touch #str-badge { top: 154px; left: max(10px, env(safe-area-inset-left)); font-size: 11px; }

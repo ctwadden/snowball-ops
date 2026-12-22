@@ -42,9 +42,9 @@ const BTNS = [
   ['fire', '❄', 'hold'], ['alt', '🎯', 'hold'], ['jump', '⤒', 'hold'], ['crouch', '⤓', 'hold'],
   ['use', '✋', 'tap'], ['snowman', '⛄', 'tap'], ['scoop', '🫳', 'hold'], ['grenade', '💣', 'hold'],
   ['swap', '🔁', 'tap'], ['gunner', '🤖', 'tap'], ['drone', '🛸', 'tap'], ['strike', '❄5', 'tap'],
-  ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['start', '▶', 'tap'], ['qr', '📱', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
+  ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['start', '▶', 'tap'], ['qr', '📱', 'tap'], ['lfire', '🎯', 'hold'], ['scope', '🔭', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
 ];
-const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN' };
+const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN', lfire: 'SHOOT', scope: 'ZOOM' };
 
 export class TouchControls {
   constructor(game, { onMenu, onStart, onQr } = {}) {
@@ -135,7 +135,10 @@ export class TouchControls {
     if (id === 'fire' || id === 'alt') this.look.set(e.pointerId, { x: e.clientX, y: e.clientY });
     switch (id) {
       case 'fire': g.pressFire(); break;
-      case 'alt': g.pressAlt(); break;
+      // Frost Scope on touch: 🔭 is a tap on/off (no holding), so one thumb aims and the other shoots.
+      case 'alt': if (g.snipe > 0 && !(g.inHeli && !g.heliGun)) { g.zoomHeld = !g.zoomHeld; this.refresh(); } else g.pressAlt(); break;
+      case 'scope': if (g.snipe > 0) { g.zoomHeld = !g.zoomHeld; this.refresh(); } break;
+      case 'lfire': g.pressFire(); break;
       case 'jump': g.keys.Space = true; if (g.lifting >= 0) g.liftRep(); break;
       case 'crouch': g.keys.KeyC = true; break;
       case 'scoop': g.keys.KeyR = true; break;
@@ -160,7 +163,8 @@ export class TouchControls {
     const g = this.g; $('tb-' + id)?.classList.remove('down');
     switch (id) {
       case 'fire': g.releaseFire(); break;
-      case 'alt': g.releaseAlt(); break;
+      case 'alt': if (!(g.snipe > 0 && !(g.inHeli && !g.heliGun))) g.releaseAlt(); else g.rocketHeld = false; break;
+      case 'lfire': g.releaseFire(); break;
       case 'jump': g.keys.Space = false; break;
       case 'crouch': g.keys.KeyC = false; break;
       case 'scoop': g.keys.KeyR = false; break;
@@ -173,6 +177,7 @@ export class TouchControls {
   refresh() {
     if (!this.on || !this.root) return;
     const g = this.g, foot = g.alive && !g.inTank && !g.inHeli && g.mount < 0, lifting = g.lifting >= 0, pilot = g.inHeli && !g.heliGun;
+    if (g.zoomHeld && (!g.alive || g.snipe < 1)) g.zoomHeld = false; // frozen or out of shots: back to normal view
     const vis = {
       fire: true, jump: g.mount < 0 && !g.inTank && !g.heliGun, crouch: !g.inTank && g.mount < 0 && !g.heliGun,
       alt: (foot && !lifting) || pilot, use: !!$('use-hint') && !$('use-hint').classList.contains('hidden') || !foot || lifting,
@@ -180,6 +185,8 @@ export class TouchControls {
       swap: foot && g.blast > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
       menu: true, scores: true, callouts: true, chat: true, talk: !!g.voice?.mic,
       start: g.isHost && g.phase !== 'play', qr: g.isHost && g.phase !== 'play',
+      // Left-hand sniper buttons while carrying the Frost Scope.
+      lfire: foot && !lifting && g.snipe > 0, scope: foot && !lifting && g.snipe > 0,
     };
     for (const [id] of BTNS) $('tb-' + id)?.classList.toggle('gone', !vis[id]);
     const set = (id, ic, lb) => { const b = $('tb-' + id); if (!b) return; const s = b.querySelector('span'), m = b.querySelector('small'); if (s.textContent !== ic) s.textContent = ic; if (m && m.textContent !== lb) m.textContent = lb; };
@@ -190,7 +197,10 @@ export class TouchControls {
     else if (g.zoom) set('fire', '🎯', 'SHOOT');
     else if (g.blast > 0 && g.weapon === 'blaster') set('fire', '🌬', 'SPRAY');
     else set('fire', '❄', 'THROW');
-    set('alt', pilot ? '🚀' : g.snipe > 0 ? '🔭' : '🧤', pilot ? 'ROCKETS' : g.snipe > 0 ? 'ZOOM' : 'JACKET');
+    set('alt', pilot ? '🚀' : g.snipe > 0 ? '🔭' : '🧤', pilot ? 'ROCKETS' : g.snipe > 0 ? (g.zoomHeld ? 'ZOOM OUT' : 'ZOOM') : 'JACKET');
+    set('scope', '🔭', g.zoomHeld ? 'ZOOM OUT' : 'ZOOM');
+    set('lfire', '🎯', g.zoomHeld ? 'SHOOT' : 'SHOOT');
+    $('tb-scope')?.classList.toggle('on', !!g.zoomHeld); $('tb-alt')?.classList.toggle('on', g.snipe > 0 && !!g.zoomHeld);
     set('jump', '⤒', g.inHeli ? 'UP' : 'JUMP');
     set('crouch', '⤓', g.inHeli ? 'DOWN' : 'CROUCH');
     set('start', '▶', g.phase === 'end' ? 'PLAY AGAIN' : 'START ROUND');

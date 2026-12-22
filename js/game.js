@@ -1075,7 +1075,7 @@ export class Game {
           if (!msg.on && msg.by && k === 'cocoa') this.addFeed(`${tag(msg.by)} drank a ${label}`); }
         break;
       case 'power':
-        if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(`FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); }
+        if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(this.touch ? `FROST SCOPE: ${msg.shots} shots. Left thumb: tap 🔭 ZOOM, then 🎯 SHOOT. Right thumb aims.` : `FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); }
         if (msg.kind === 'blaster') { this.blast = msg.fuel; if (msg.fuel > 0) { this.weapon = 'blaster'; play('jingle'); this.toast('BLIZZARD BLASTER: hold left-click to spray frost up close. X switches back to snowballs.'); } else { this.stopBlast(); this.weapon = 'balls'; } }
         if (msg.kind === 'bombs') { this.bombs = msg.bombs; play('jingle'); this.toast(`SNOW GRENADES ×${msg.bombs}: hold G to aim (the arc shows where it bursts), let go to throw.`); }
         if (msg.kind === 'cocoa') { this.toastyUntil = performance.now() / 1000 + msg.s; this.warmth = C.WARM_MAX; play('slurp'); this.toast('☕ Hot chocolate! Fully warm, and Toasty: hits do half for 10 seconds.'); }
@@ -1444,7 +1444,7 @@ export class Game {
     else if (this.inTank) items.push(`❄ SNOW TANK <small>W/S drive · A/D turn · left-click fire · E climb out</small>`);
     else if (this.mount >= 0) items.push(`SNOW GUN <small>hold left-click · don’t overheat · E get off</small>`);
     else {
-      if (this.snipe > 0) items.push(`🎯 FROST SCOPE ×${this.snipe} <small>right-click zoom · left-click fire</small>`);
+      if (this.snipe > 0) items.push(this.touch ? `🎯 FROST SCOPE ×${this.snipe} <small>left: 🔭 zoom · 🎯 shoot · right thumb aims</small>` : `🎯 FROST SCOPE ×${this.snipe} <small>right-click zoom · left-click fire</small>`);
       if (this.blast > 0) items.push(`🌬 BLASTER ${Math.ceil(this.blast / C.BLAST_FUEL * 100)}% <small>${this.weapon === 'blaster' ? 'hold left-click to spray · X for snowballs' : 'X to switch to the blaster'}</small>`);
       if (this.bombs > 0) items.push(`❄ SNOW GRENADE ×${this.bombs} <small>hold G to aim · let go to throw</small>`);
     }

@@ -74,6 +74,8 @@ for (let i = 0; i < 5; i++) {
   await sleep(1200);
 }
 ok(await hitsOf('HOST') > padH0, `iPad host's snowballs hit the laptop player (${(await hitsOf('HOST')) - padH0} hits)`);
+// The laptop player may still be frozen from the iPad's hits: wait for both to thaw first.
+await pad.waitForFunction((id) => { const h = window.__snow.host; return h.players.get(id).alive && h.players.get('HOST').alive; }, ids.lap, { timeout: 15000 }).catch(() => {});
 for (let i = 0; i < 5; i++) {
   await place(pad, 0, 10, 0); await place(lap, 0, 1, Math.PI);
   await P(lap, async () => { const g = window.__snow.game; g.locked = true; g.pressFire(); await new Promise((r) => setTimeout(r, 500)); g.releaseFire(); });
