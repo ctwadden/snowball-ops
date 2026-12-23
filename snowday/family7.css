@@ -40,3 +40,16 @@
 }
 @media(max-height:600px) and (min-aspect-ratio:6/5){.guided{max-width:100%}.kidRack{width:100%}.kidQuestion{min-height:54px;font-size:18px}.kidPanel{gap:8px;padding:10px}}
 body[data-viewer=true]:is([data-game="0"],[data-game="3"]) .game > :not(.top){pointer-events:none}body[data-viewer=true] .game>.top .sun{font-size:16px}
+.kidRack .flipper{overflow:hidden;perspective:none}
+.kidRack .flipper.folded .tilefront{transform:scaleY(.025);opacity:0}
+.kidRack .hinge{bottom:0}
+.kidPanel p:empty{display:none}
+@media(min-aspect-ratio:6/5){
+.kidPanel{gap:clamp(7px,1.3dvh,13px);padding:clamp(10px,2dvh,20px)}
+.kidQuestion,.kidFound{font-size:clamp(20px,min(2.45vw,3.15dvh),28px);min-height:clamp(63px,9.6dvh,95px);padding:9px 11px}
+.kidAnswer{font-size:clamp(18px,2.65dvh,23px);padding:7px}
+.kidStats{margin-bottom:10px}
+}
+@media(max-aspect-ratio:6/5){.kidRack{width:min(93vw,59dvh)}.kidPanel p{grid-column:1/-1}.kidPanel .kidQuestion{padding:6px}.kidStats>div{gap:6px}}
+@media(max-height:720px) and (min-aspect-ratio:6/5){.kidRack{width:min(100%,calc(105dvh - 145px))}.kidPanel{gap:8px}.kidLeft{display:none}.kidPanel h2{font-size:26px}.kidPanel p,.otherClue{font-size:18px}.kidActions{gap:10px}}
+.passing .otherClue{font-size:17px;color:#36516b}.passing .kidLeft{display:none}

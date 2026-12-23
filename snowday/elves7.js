@@ -113,16 +113,16 @@ function easyScreen(){
  let line=watching?(done?'One elf left!':'Watch the cards flip.'):active?done?'Tap '+names[ids[0]]+' to win!':'Tap one question.':mode==='solo'?'Wait for the computer.':'Wait for your turn.'
  let instruction=active&&!done?'I’ll flip the wrong cards for you.':watching?'You can watch every turn.':hot?'Only one elf fits all your clues.':'Your cards are safe.'
  let qs=choicesFor(ids).slice(0,3)
- let answer=last?'<div class="kidAnswer '+(last[1]?'yes':'no')+'"><b>'+(last[1]?'Yes!':'No!')+'</b> '+kidQuestions[last[0]]+'</div>':''
+ let answer=last?'<div class="kidAnswer '+(last[1]?'yes':'no')+'">'+kidQuestions[last[0]]+' <b>'+(last[1]?'Yes!':'No!')+'</b></div>':''
  let other=s.last>=0&&s.last!==v?s.history[s.last].at(-1):null
- let past=other?'<div class="otherClue">'+guideName(s.last)+' asked “'+kidQuestions[other[0]]+'” <b>'+(other[1]?'Yes':'No')+'</b></div>':''
+ let past=other&&(!active||local)?'<div class="otherClue">'+guideName(s.last)+' asked “'+kidQuestions[other[0]]+'” <b>'+(other[1]?'Yes':'No')+'</b></div>':''
  let actions=active?(done?btn('Found '+names[ids[0]]+'!',"act('found',"+ids[0]+")",'kidFound sun wide','check'):qs.map(q=>btn('<span aria-hidden="true">'+kidSymbols[q]+'</span>'+kidQuestions[q],"act('clue',"+q+")",'kidQuestion')).join('')):''
  let track=range(s.total).map(i=>'<span class="'+(k===i?'turnKid':'')+'">'+(mode==='solo'?(i?'🤖':'🦊'):faces[i])+' '+(mode==='solo'?guideName(i):seatName(i))+' · '+standing(s,i).length+'</span>').join('')
  let board=s.order.map(i=>{
  let up=ids.includes(i)
  return '<button class="flipper '+(up?'':'folded')+(up&&hot?' finalKid':'')+'" aria-label="'+names[i]+(up?'':' out')+'" '+(hot&&up?'onclick="act(\'found\','+i+')"':'disabled')+'><span class="tilefront">'+face(i)+'<span>'+names[i]+'</span></span><span class="hinge"></span></button>'
  }).join('')
- let pane='<div class="kidPanel box" aria-live="polite"><div class="guideTitle">'+lead+'</div><h2>'+line+'</h2><p>'+instruction+'</p>'+answer+'<div class="kidActions">'+actions+'</div>'+past+'<div class="kidLeft">'+left+' '+(done?'elf':'elves')+' left</div></div>'
+ let pane='<div class="kidPanel box'+(local?' passing':'')+'" aria-live="polite"><div class="guideTitle">'+lead+'</div><h2>'+line+'</h2><p>'+(active&&last&&!done?'':instruction)+'</p>'+answer+'<div class="kidActions">'+actions+'</div>'+past+'<div class="kidLeft">'+left+' '+(done?'elf':'elves')+' left</div></div>'
  let hand=local&&s.last<0?'Start with '+token(0):local&&s.last>=0&&s.last!==k?'Pass to '+token(k):!local&&!watching&&mode==='net'?'You are '+token(me):'Find your secret elf'
  frame('<div class="guided"><div class="kidStats"><b>'+hand+'</b><div>'+track+'</div></div><div class="kidMain">'+pane+'<div class="rack kidRack">'+board+'</div></div></div>')
  if(mode==='solo'&&k===1)job=setTimeout(()=>{let a=standing(g,1),opts=choicesFor(a);if(a.length===1)act('found',a[0]);else act('clue',opts.at(-1))},1550)
