@@ -92,16 +92,17 @@ export function operators(metal){
   root.add(body,far)
   root.pose=(p,close,t)=>{
    body.visible=close;far.visible=!close
-   root.position.set(p.x,p.y,p.z);root.rotation.order='YXZ';root.rotation.y=-p.yaw
+   root.position.set(p.x,p.y+(p.dead?.27:0),p.z);root.rotation.order='YXZ';root.rotation.y=-p.yaw
    const death=p.dead?Math.min(1,(t-p.fell)/.74):0
-   root.rotation.x=p.down?-.83+.04*Math.sin(t*3):-death*1.49
+   root.rotation.x=p.down?-.83+.04*Math.sin(t*3):-death*1.54
+   root.rotation.z=death*(p.i%2?.11:-.11)+Math.sin(17*t)*p.hit*.26
    root.scale.y=p.down?.56:p.low?.69:1
    if(!close)return
    const [core,left,right]=body.children
    core.rotation.x=p.pitch*.58-.07-.56*p.hit-.16*death
    core.position.y=.86+Math.sin(t*2.4)*.005
    for(let [s,leg] of [[-1,left],[1,right]]){
-    const swing=s*Math.sin(p.walk)
+    const swing=death?s*.46:s*Math.sin(p.walk)
     leg.rotation.x=swing*.5+.09;leg.children[1].rotation.x=.1+Math.max(0,-swing)*.52
    }
   }

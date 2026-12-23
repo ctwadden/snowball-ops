@@ -79,6 +79,16 @@ export function field(){
   if(i%8===0)block(x,z,1+rand()*2,1+rand()*2,1.8+rand()*3,'rock',h)
   else{let size=6+rand()*11;trees.push({x,z,y:h,size});if(size>10)block(x,z,.38,.38,size*.6,'tree',h)}
  }
+ // Rooftop stashes, arrival kits and roadside resupply.
+ for(const o of homes)loot.push({x:o.x-3,y:o.top,z:o.z})
+ for(const o of sites)for(const [a,b] of [[2,36],[-33,-7],[10,-39]]){
+  const x=o.x+a,z=o.z+b,y=terrain(x,z)
+  if(!blocks.some(q=>Math.abs(q.x-x)<q.w+1.6&&Math.abs(q.z-z)<q.d+1.6))loot.push({x,y,z})
+ }
+ for(const [a,b] of roads){
+  const x=(a.x+b.x)/2+(a.z===b.z?0:6),z=(a.z+b.z)/2+(a.z===b.z?6:0)
+  if(!blocks.some(q=>Math.abs(q.x-x)<q.w+1.6&&Math.abs(q.z-z)<q.d+1.6))loot.push({x,z,y:terrain(x,z)})
+ }
  const decks=blocks.filter(o=>['crane','mast','lift'].includes(o.k)).map(o=>({...o,top:o.h+.75}))
  for(const d of decks)block(d.x,d.z,d.k==='lift'?3.5:4.5,2.5,.24,'platform',d.top-.24)
  return {blocks,bins,trees,rides,loot,homes,decks}

@@ -212,8 +212,8 @@ function dress(g,k){
  }
  return g
 }
-function handle(m,k,a,dt,inside){
- const p=a.reload?clamp(1-a.reload/arsenal[k].load,0,1):0
+function handle(m,k,a,dt,inside,load){
+ const p=a.reload?clamp(1-a.reload/load,0,1):0
  const reach=smooth(p/.24)*(1-smooth((p-.76)/.24))
  const pull=Math.pow(Math.max(0,Math.sin(pi*(p-.24)/.52)),2)
  const loose=k===5||k===3
@@ -309,7 +309,7 @@ function weapon(p,k){
  }else{
   for(let j of [-1,1])edge(g,rubber,j*.06,.17,-.238,.018,.114,.069,0,0,j*.12)
   edge(g,black,0,.225,-.238,.129,.018,.069)
-  edge(g,0xd62515,0,.174,-.228,.006,.006,.005)
+ 
   edge(g,steel,0,.109,-.155,.121,.058,.014)
   edge(g,rubber,0,.109,-.147,.11,.051,.009)
   for(let j of [-1,1]){
@@ -365,4 +365,4 @@ export function equipment(mat,metal,wrap){
  }
 }
 export {T,group,batch,box,orb,edge,bar,cyl,weapon,transport,handle}
-const clamp=(x,a,b)=>Math.min(b,Math.max(x,a)),arsenal=[{load:2},{load:2.7},{load:1.6}]
+const clamp=(x,a,b)=>Math.min(b,Math.max(x,a))

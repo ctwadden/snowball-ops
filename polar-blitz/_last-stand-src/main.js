@@ -1,7 +1,11 @@
+import {preload,playEffect} from './sound.js'
+import {packPanel,orderPanel} from './fieldkit.js'
+import {zoom,guns,describe} from './armory.mjs'
+import {orders} from './unit.mjs'
 import {planner} from './landing.js'
 import {sites} from './world.mjs'
 const plan={landing:0,recovery:true}
-let planning=false,feedback,turnOff=0
+let clickOrigin=null,rideId=-1,planning=false,feedback,turnOff=0
 import {clubUI} from './club-ui.js'
 import {prediction,packet,unpack} from './motion.mjs'
 const preview=prediction()
@@ -14,7 +18,9 @@ import {$,baseMap,hud} from './hud.js'
 let g,view,me=0,online,solo=false,paused=false,players=new Set(),coop=true,over=false,watch=0,mark,wait=false
 let sound,muted=false,third=false,touch=navigator.maxTouchPoints>0||matchMedia("(pointer:coarse)").matches,last=0,acc=0,next=0,mapAt=0,recent=0,toastTimer,wipe,inviteURL=''
 let controls=[],input={},held=new Set(),pointers=new Map(),fire=new Set(),pad=null,seen=[],ping=0
-const guide=`<p>Land in Kestrel Basin. Choose a drop zone. Second Chance gives you one return flight during the first 60% of a round. In squads stand within 4 m of a fallen friend for 2.5 seconds to revive. The last player or allied squad alive wins. You start with 50 armor. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
+const guide=`<p><strong>Loot</strong> · Use E or tap the prompt near green crates and fallen players. Everything goes into Pack (B). Select a weapon, customize its sight, muzzle, magazine and rounds, then Equip. Only one player can claim a pack.</p>
+<p><strong>Orders</strong> · Tap Orders (V) to drop a medic, raider and gunner. Mark the map first to direct Attack or Cover. Use Protect to regroup. A team shares one unit. Online matches continue while menus are open.</p>
+<p><strong>Drive</strong> · Steer with the stick relative to the camera. Release to coast. Low (C) toggles brakes, Run (Shift) boosts a sled. Helicopters climb on Jump (Space) and descend on Low (C). Aim switches to the gun sight.</p><p>Land in Kestrel Basin. Choose a drop zone. Second Chance gives you one return flight during the first 60% of a round. In squads stand within 4 m of a fallen friend for 2.5 seconds to revive. The last player or allied squad alive wins. You start with 50 armor. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
 <p><strong>Map</strong> · M or tap the radar. Tap the map to share a waypoint for 60 seconds. Scan (Q) reveals nearby enemy positions for 7 seconds. Collect an amber drop for 100 armor and a fresh scan. Reach a tower or crane and use Ascend. Jump down to deploy a parachute. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
 <p><strong>Move</strong> · WASD or arrows, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
 <p><strong>Fight</strong> · Click or F to fire, right-click or Z to aim. G cycles weapons, R reloads. A Lynx headshot eliminates an exposed opponent. K changes view. P pauses solo play.</p>
@@ -31,7 +37,7 @@ function notice(msg){
  toastTimer=setTimeout(()=>$('notice').textContent='',2900)
 }
 function audio(){
- try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume()}catch{}
+ try{sound??=new (window.AudioContext||window.webkitAudioContext)();sound.resume();preload(sound)}catch{}
 }
 function beep(f,end,duration,gain=.075,kind='sine'){
  if(!sound||muted)return
@@ -41,8 +47,8 @@ function beep(f,end,duration,gain=.075,kind='sine'){
  o.connect(vol).connect(sound.destination);o.start();o.stop(t+duration)
 }
 function release(){
- held.clear();fire.clear();pointers.clear();pad=null
- Object.assign(input,{s:0,m:0,run:false,fire:false,scan:false,mark:null,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
+ clickOrigin=null;held.clear();fire.clear();pointers.clear();pad=null
+ Object.assign(input,{config:null,trigger:false,order:null,s:0,m:0,run:false,fire:false,scan:false,mark:null,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
  resetStick();next=0
  for(let id of ['aim','run','duck'])$(id).classList.remove('live')
 }
@@ -89,7 +95,7 @@ function status(msg){
  else if(g&&!over&&!paused)$('veil').hidden=true
  else if(!g&&!me&&inviteURL)lobby()
 }
-const settings=()=>({landing:plan.landing,recovery:plan.recovery,seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
+const settings=()=>({support:true,landing:plan.landing,recovery:plan.recovery,seed:Math.floor(Math.random()*2147483646)+1,skill:$('skill').value,count:+$('bots').value,seconds:+$('length').value,human:solo?1:players.size+1,coop:!solo&&coop})
 function planDrop(){
  planning=true;plan.online=!solo
  const done=()=>{planning=false;if(solo){audio();launch(settings())}else lobby()}
@@ -165,6 +171,9 @@ function receive(m,i){
   for(let key of ['m','s','yaw','pitch'])u[key]=Number.isFinite(m.c[key])?clamp(m.c[key],-10000,10000):0
   for(let key of ['low','run','aim','fire'])u[key]=!!m.c[key]
   u.touch=!!m.c.touch
+  u.trigger||=!!m.c.trigger
+  if(Number.isInteger(m.c.order)&&orders[m.c.order])u.order=m.c.order
+  if(m.c.config&&Array.isArray(m.c.config.builds)&&m.c.config.builds.length===guns.length)u.config=m.c.config
   if(m.c.mark&&Number.isFinite(m.c.mark.x)&&Number.isFinite(m.c.mark.z))u.mark={x:clamp(m.c.mark.x,-396,396),z:clamp(m.c.mark.z,-396,396)}
   for(let key of ['use','swap','jump','reload','scan'])u[key]||=!!m.c[key]
   controls[i]=u
@@ -207,7 +216,15 @@ function results(){
  panel(won?'Last standing':g.winner===-2?'Whiteout':'Eliminated','<p>'+(won?'Your team held the basin.':who?who.name+' held the basin.':'No survivors.')+'<br>'+p.kills+' eliminations · '+Math.floor(p.fell??g.time)+' seconds survived</p>'+(solo?button('again','Drop again',true)+button('replan','Change drop'):me?'<p>Waiting for the host to start a rematch.</p>':button('again','Squad rematch',true))+button('quit','Main menu'),{...(solo?{again:()=>launch(settings()),replan:planDrop}:me?{}:{again:replay}),quit:home})
  beep(won?300:160,won?860:54,.9)
 }
-const tap=k=>input[k]=true
+function fieldPanel(ordersMode){
+ if(!active()||g.players[me].dead||g.players[me].down)return
+ paused=true;document.exitPointerLock?.()
+ if(ordersMode)orderPanel(g,g.players[me],panel,k=>{resume();input.order=k;next=0},resume,()=>{resume();toggleMap()})
+ else packPanel(g.players[me],panel,config=>{resume();input.config=config;next=0},resume)
+}
+$('pack').onclick=()=>fieldPanel(false)
+$('orders').onclick=()=>fieldPanel(true)
+const tap=k=>{input[k]=true;next=0}
 const toggle=(k,id)=>$(id).classList.toggle('live',input[k]=!input[k])
 for(let [id,k] of [['scan','scan'],['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
 for(let [id,k] of [['run','run'],['duck','low'],['aim','aim']])$(id).onclick=()=>toggle(k,id)
@@ -230,7 +247,7 @@ addEventListener('pointerdown',e=>{
  const finger=e.pointerType==='touch'||e.pointerType==='pen'
  if(finger){touch=true;if(!id||id==='left'||id==='fire')try{e.target.setPointerCapture(e.pointerId)}catch{}}
  if(id==='left'||id==='fire'){
-  fire.add(e.pointerId);input.fire=true;next=0
+  fire.add(e.pointerId);input.fire=input.trigger=true;next=0
   if(finger)pointers.set(e.pointerId,[e.clientX,e.clientY])
   return
  }
@@ -247,11 +264,18 @@ addEventListener('pointerdown',e=>{
  if(fixed)return
  if(e.button===2){input.aim=true;return}
  if(e.pointerType==='mouse'){
-  if(!document.pointerLockElement){pointers.set(e.pointerId,[e.clientX,e.clientY]);lock();return}
-  fire.add(e.pointerId);input.fire=true
+  if(!document.pointerLockElement){
+   clickOrigin={id:e.pointerId,x:e.clientX,y:e.clientY,t:performance.now()}
+   pointers.set(e.pointerId,[e.clientX,e.clientY]);lock();return
+  }
+  fire.add(e.pointerId);input.fire=input.trigger=true
  }else pointers.set(e.pointerId,[e.clientX,e.clientY])
 })
 function up(e){
+ if(clickOrigin?.id===e.pointerId){
+  if(e.type==='pointerup'&&active()&&performance.now()-clickOrigin.t<340&&Math.hypot(clickOrigin.x-e.clientX,clickOrigin.y-e.clientY)<6)tap('trigger')
+  clickOrigin=null
+ }
  if(e.pointerId===pad){pad=null;input.s=input.m=0;resetStick();next=0}
  pointers.delete(e.pointerId);fire.delete(e.pointerId)
  if(e.button===2)input.aim=false
@@ -260,11 +284,14 @@ addEventListener('pointermove',e=>{
  if(!active())return
  if(e.pointerId===pad)return steer(e)
  let dx=e.movementX,dy=e.movementY
+ if(clickOrigin&&Math.hypot(clickOrigin.x-e.clientX,clickOrigin.y-e.clientY)>6)clickOrigin=null
  if(!document.pointerLockElement){
   const prev=pointers.get(e.pointerId);if(!prev)return
   dx=e.clientX-prev[0];dy=e.clientY-prev[1];pointers.set(e.pointerId,[e.clientX,e.clientY])
  }
- const speed=(touch?4.65/Math.max(innerWidth,580):.0034)*(input.aim?g.players[me].gun===1?.21:.55:1)
+ const p=g.players[me],magnification=input.aim?(p.ride>=0?1.8:zoom(p)):1
+ const fine=touch&&input.aim?.56+.44*Math.min(1,Math.hypot(dx,dy)/14):1
+ const speed=(touch?3.8/Math.max(innerWidth,580):.0027)*fine/magnification
  input.yaw+=dx*speed;input.pitch=clamp(input.pitch-dy*speed,-1.46,1.46)
 })
 for(let k of ['pointerup','pointercancel','lostpointercapture'])addEventListener(k,up)
@@ -278,8 +305,10 @@ addEventListener('keydown',e=>{
  if(!active())return
  if(e.code.startsWith('Arrow'))e.preventDefault()
  held.add(e.code);next=0
- const k={KeyQ:'scan',Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
+ const k={KeyF:'trigger',KeyQ:'scan',Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
  if(k){e.preventDefault();tap(k)}
+ if(e.code==='KeyB')fieldPanel(false)
+ if(e.code==='KeyV')fieldPanel(true)
  if(e.code==='KeyK')$('cam').click()
  if(e.code==='KeyC')$('duck').click()
  if(e.code==='KeyZ')$('aim').click()
@@ -289,13 +318,13 @@ function read(){
  const k=n=>Number(held.has(n))
  return {...input,touch,m:input.m+k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown'),s:input.s+k('KeyD')-k('KeyA')+k('ArrowRight')-k('ArrowLeft'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
 }
-function spend(o){o.mark=null;o.scan=o.jump=o.reload=o.swap=o.use=o.fire=false}
+function spend(o){o.order=o.config=null;o.trigger=false;o.mark=null;o.scan=o.jump=o.reload=o.swap=o.use=o.fire=false}
 function effects(p){
  for(const e of g.events){
   if(e.id<=recent)continue
   recent=e.id;view.burst(e)
   if(e.k==='supply')notice('Air drop inbound · Look for amber smoke')
-  if(e.k==='gold'&&e.i===me)notice('Elite cache · 100 armor · Scan ready')
+  if(e.k==='gold'&&e.i===me)notice('Launcher + Vigil · 8× · Piercing · Open Pack')
   if(e.k==='scan'&&e.i===me)notice(e.value?e.value+' contacts · Last positions on map':'No contacts within 155 m')
   if(e.k==='returned'&&e.i===me){release();notice('Back in the fight · Last flight')}
   if(e.k==='revived'&&(e.i===me||e.v===me))notice('Squad rescue · '+g.players[e.v].name+' is back')
@@ -305,9 +334,12 @@ function effects(p){
    $('direction').hidden=false;turnOff=g.time+1.35
    $('direction').style.transform='translate(-50%,-50%) rotate('+(Math.atan2(o.x-p.x,p.z-o.z)-input.yaw)+'rad)'
   }
-  if(e.k==='shot'&&dist(p,{x:e.sx,z:e.sz})<170)beep(e.tank?121:330,41,.15,e.i===me?.18:.029,'sawtooth')
-  if(e.k==='blast'&&dist(p,e)<150)beep(149,25,.65,.24,'triangle')
-  if(e.k==='loot'&&e.i===me){notice('Health restored · +50 armor');beep(450,960,.26)}
+  if(e.k==='shot'&&dist(p,{x:e.sx,z:e.sz})<170&&!playEffect(sound,e,dist(p,{x:e.sx,z:e.sz}),muted))beep(e.tank?121:330,41,.15,e.i===me?.18:.029,'sawtooth')
+  if(e.k==='blast'&&dist(p,e)<150&&!playEffect(sound,e,dist(p,e),muted))beep(149,25,.65,.24,'triangle')
+  if(e.k==='radio'&&g.players[e.i].team===p.team)notice('Squad · '+orders[e.order])
+  if(e.k==='heal'&&e.v===me)notice('Medic restoring health')
+  if(e.k==='taken'&&e.i===me)notice('Salvaged '+g.players[e.v].name+' · Check Pack')
+  if(e.k==='loot'&&e.i===me){notice(guns[e.gun].name+' + '+describe(e.part)+' · Open Pack');beep(450,960,.26)}
   if(e.k==='hit'&&e.i===me){
    const node=$('impact');node.hidden=false;node.textContent=(e.head?'HEADSHOT  ':e.broken?'ARMOR BREAK  ':'')+(e.value||'HIT')
    clearTimeout(feedback);feedback=setTimeout(()=>node.hidden=true,630)
@@ -326,7 +358,7 @@ function frame(now){
   for(let i=1;i<g.cfg.human;i++)if(now-seen[i]>500)controls[i]={}
   while(acc>=1/30){
    controls[0]=read();step(g,controls,1/30);spend(input)
-   for(let i=1;i<controls.length;i++)if(controls[i]){let c=controls[i];c.mark=null;c.scan=c.use=c.jump=c.reload=c.swap=false}
+   for(let i=1;i<controls.length;i++)if(controls[i]){let c=controls[i];const heldFire=c.fire;spend(c);c.fire=heldFire}
    acc-=1/30
   }
   if(online&&(now>next||g.winner!==-1)){online.send(pack());next=now+68}
@@ -339,7 +371,13 @@ function frame(now){
   if(!wait&&now-ping<700)render=preview.frame(g,me,c,now,dt)
  }
  const mine=g.players[me]
- if(mine.dead)for(let j=0;j<g.players.length&&g.players[watch].dead;j++)watch=(watch+1)%g.players.length
+ if(mine.ride!==rideId){
+  $('hud').classList.toggle('driving',mine.ride>=0)
+  rideId=mine.ride
+  input.run=input.low=false
+  for(const id of ['duck','run'])$(id).classList.remove('live')
+ }
+ if(mine.dead)for(let j=0;j<g.players.length&&(g.players[watch].dead||g.players[watch].unit);j++)watch=(watch+1)%g.players.length
  if(g.time>turnOff)$('direction').hidden=true
  if(!mine.dead)watch=me
  const p=render.players[watch]

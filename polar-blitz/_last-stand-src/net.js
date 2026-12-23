@@ -120,9 +120,9 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(invite||links.size===1)status('')
   }
   for(const name of ['close','error'])c.on(name,remove)
-  c.on('open',()=>{if(pendingLinks.has(c)&&!invite)c.send({type:'challenge',build:103})})
+  c.on('open',()=>{if(pendingLinks.has(c)&&!invite)c.send({type:'challenge',build:104})})
   function accept(){
-   if(c.metadata?.build!==103){c.send({type:'busy',reason:'update'});setTimeout(()=>c.close(),300);return}
+   if(c.metadata?.build!==104){c.send({type:'busy',reason:'update'});setTimeout(()=>c.close(),300);return}
    const t=c.metadata?.ticket
    if(c.metadata?.proof!==proof||typeof t!=='string'||!/^([a-f0-9]{32})$/.test(t)){c.close();return}
    const old=tickets.get(t)
@@ -141,7 +141,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(!q){
     if(!pendingLinks.has(c))return
     if(!invite){if(m.type==='accept')accept();return}
-    if(m.type==='challenge'){if(m.build!==103)return fail('Refresh Last Stand on both devices, then reopen the same saved link.');c.send({type:'accept'});return}
+    if(m.type==='challenge'){if(m.build!==104)return fail('Refresh Last Stand on both devices, then reopen the same saved link.');c.send({type:'accept'});return}
     if(m.type==='busy'){
      if(m.reason==='update')return fail('Refresh Last Stand and reopen the latest invite.')
      if(m.reason==='retry')return schedule()
@@ -170,7 +170,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
    if(peer!==p||closed)return
    clearTimeout(signal)
    if(invite){
-    if(!links.size&&!pendingLinks.size)try{attach(p.connect(id,{reliable:true,serialization:'json',metadata:{proof,ticket,build:103}}))}catch{schedule()}
+    if(!links.size&&!pendingLinks.size)try{attach(p.connect(id,{reliable:true,serialization:'json',metadata:{proof,ticket,build:104}}))}catch{schedule()}
    }else{
     clearTimeout(deadline);tries=0
     if(!announced){announced=true;ready(url);status('')}
@@ -192,7 +192,7 @@ export function room(invite,ready,receive,failed,notice,status=()=>{}){
   })
  }
  timer=setInterval(()=>{
-  if(!invite)for(const c of pendingLinks)if(c.open)try{c.send({type:'challenge',build:103})}catch{}
+  if(!invite)for(const c of pendingLinks)if(c.open)try{c.send({type:'challenge',build:104})}catch{}
   for(const q of links.values()){
    const t=now()
    if(t-q.at>18000||t-q.ack>22000)drop(q)

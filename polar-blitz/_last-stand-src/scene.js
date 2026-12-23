@@ -1,9 +1,18 @@
+import {tracks,outpost,wake} from './powder.js'
+import {zoom,guns as weapons,loadTime,equipped,contents} from './armory.mjs'
+import {lineOfFire} from './match.mjs'
 import {district,signals} from './basin.js'
 import {shadeAtlas,buildings,wing,boulder} from './winter.js'
-import {T,transport,weapon,handle,equipment,group,box,bar,orb,batch} from './gear.js'
+import {T,cyl,transport,weapon,handle,equipment,group,box,bar,orb,batch} from './gear.js'
 import {operators} from './operators.js'
 import {terrain,dist,roads,sites,trace,clamp} from './world.mjs'
 import {eye} from './match.mjs'
+function edgeBag(bag){
+ box(bag,0x253336,0,.23,0,.66,.44,.39)
+ for(const x of [-.215,.215])box(bag,0xf9aa32,x,.24,0,.082,.46,.418)
+ box(bag,0xffe1ad,0,.473,0,.22,.042,.11)
+ batch(bag)
+}
 const V=T.Vector3
 const loader=new T.TextureLoader()
 function texture(name,n=1){
@@ -24,18 +33,18 @@ function landscape(s,w){
  const rim=(x,z)=>{
   const d=Math.max(Math.abs(x),Math.abs(z))-410
   if(d<=0)return terrain(x,z)
-  const k=clamp(d/42,0,1)
+  const k=clamp(d/67,0,1)
   const strata=Math.sin(x*.038+z*.056)+.6*Math.cos(z*.081-x*.1)+.36*Math.sin(x*.19+z*.21)
   const peak=1-Math.abs(Math.sin(x*.045-z*.033+strata*.36))
   const scree=3*Math.sin(x*.52+z*.66)+1.9*Math.cos(x*2-z*7)
-  return terrain(x,z)*(1-k)+k*(17+.2*d+13*strata+28*peak*peak+scree)
+  return terrain(x,z)*(1-k)+k*(17+.14*d+9*strata+12*peak*peak+scree*.63)
  }
  for(let i=0;i<pos.count;i++){
   const x=pos.getX(i),z=pos.getZ(i),y=rim(x,z)
   pos.setY(i,y)
   const ridge=Math.abs(rim(x+1,z)-rim(x-1,z))+Math.abs(rim(x,z+1)-rim(x,z-1))
   let shade=1.16+.055*Math.sin(x*.088+z*.07)+.04*Math.sin(z*.14)
-  c.set(0xeaf1ff).lerp(stoneTint,clamp((ridge-1.32)*.34,0,.83)).multiplyScalar(shade).toArray(colors,i*3)
+  c.set(0xe1efff).lerp(stoneTint,clamp((ridge-1.32)*.34,0,.83)).multiplyScalar(shade).toArray(colors,i*3)
  }
  grid.setAttribute('color',new T.Float32BufferAttribute(colors,3));grid.computeVertexNormals()
  const powder=texture('snow',151)
@@ -54,7 +63,7 @@ function landscape(s,w){
   const ground=new T.Mesh(tile,snowMat)
   ground.name='snowfield';s.add(ground)
  }
- const roadTex=texture('snow')
+ const roadTex=tracks()
  for(const [a,b] of roads){
   const y=[],idx=[],n=Math.ceil(dist(a,b)/2),ang=Math.atan2(b.z-a.z,b.x-a.x)
   for(let k=0;k<=n;k++){
@@ -87,7 +96,7 @@ function landscape(s,w){
  const pieces=[],rocks=[],ice=sites[7],plate=new T.Mesh(new T.CircleGeometry(80,72),shadeGround(new T.MeshPhongMaterial({color:0x75a7bd,shininess:62,bumpMap:texture('snow',16),bumpScale:.15})))
  plate.rotation.x=-Math.PI/2;plate.position.set(ice.x,.04,ice.z);s.add(plate)
  const add=(color,x,y,z,w,h,d,r=0)=>pieces.push({color,x,y,z,w,h,d,r})
- buildings(w,add);district(s,w,add)
+ buildings(w,add);district(s,w,add);outpost(s,w,add)
  const ink=0x253744,orange=0xe77537,white=0xf0f6ff
  for(let o of w.blocks){
   const {x,z,base:y,k,h,tone:i}=o,b=o.w*2,d=o.d*2,l=h-y
@@ -109,7 +118,12 @@ function landscape(s,w){
     for(let j=-2;j<=2;j++)add(ink,x+j*width*.245,h+1.12,z+side*2.45,.09,1,.1)
    }
    add(0xff6022,x,h+2,z,.38,.5,.38)
-   if(k==='crane'){add(orange,x-6,h+2,z,29,1.45,2);add(ink,x-19,h-4,z,.13,12,.13)}
+   if(k==='crane'){for(let dir of [-1,1]){
+     for(let y of [1.41,2.77])add(orange,x-6,h+y,z+dir*.92,29,.23,.19)
+     for(let j=0;j<22;j++)add(orange,x-19.8+j*1.31,h+2.1,z+dir*.92,.16,1.92,.16,(j%2?1:-1)*.76)
+    }
+    add(ink,x+6,h+1.9,z,4.9,1.52,2.55);add(0xff852e,x-16,h-10,z,1.4,1.2,1.2)
+    add(ink,x-16,h-4,z,.07,12,.07);add(ink,x-19,h-4,z,.13,12,.13)}
    if(k==='mast')add(white,x,h+3,z,.32,6,.32)
    continue
   }
@@ -192,17 +206,17 @@ export function renderer(canvas){
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const cam=new T.PerspectiveCamera(70,1,.06,1400),lens=new T.PerspectiveCamera(64,1,.02,5)
  r.autoClear=false
- let effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
+ let trails,effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
  const metal=texture('metal');metal.colorSpace=T.NoColorSpace
  function init(g){
   for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
   scene=new T.Scene();hands=new T.Scene();scene.background=new T.Color(0xc6dce8)
   scene.fog=new T.FogExp2(0xc4d9ec,.0038)
   for(const world of [scene,hands]){
-   world.add(new T.HemisphereLight(0xe2efff,0x8ba0bb,1.56))
-   const sun=new T.DirectionalLight(0xffe2c1,2.84);sun.position.set(-278,226,-117);world.add(sun)
+   world.add(new T.HemisphereLight(0xcce4ff,0x96a1b7,1.72))
+   const sun=new T.DirectionalLight(0xffdfb4,3.12);sun.position.set(-278,226,-117);world.add(sun)
   }
-  sky=landscape(scene,g.w);effects=signals(scene)
+  sky=landscape(scene,g.w);effects=signals(scene);trails=wake(scene)
   wall=new T.Mesh(new T.CylinderGeometry(1,1,268,160,1,true),new T.ShaderMaterial({
    transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{time:{value:0}},
    vertexShader:'varying vec3 p;void main(){vec4 v=modelMatrix*vec4(position,1.);p=v.xyz;gl_Position=projectionMatrix*viewMatrix*v;}',
@@ -213,9 +227,11 @@ export function renderer(canvas){
    }`
   }));scene.add(wall)
   makeActor=operators(metal)
-  actors=g.players.map(o=>{const body=makeActor(g.cfg.coop&&!o.bot);scene.add(body)
+  actors=g.players.map(o=>{const body=makeActor(!!(o.unit||g.cfg.coop&&!o.bot));scene.add(body)
    const chute=wing(scene,o.bot)
-   return {body,chute}
+   const bag=group(scene)
+   edgeBag(bag)
+   return {body,chute,bag}
   })
   const proto={}
   vehicles=g.rides.map(v=>{
@@ -224,10 +240,11 @@ export function renderer(canvas){
    car.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:.018})})
    scene.add(car);return car
   })
-  loot=g.w.loot.map(o=>{
+  loot=g.w.loot.map((o,i)=>{
+   const tone=contents(g,i).k>=4?0xffbd63:0x73ffdd
    let crate=group(scene,o.x,o.y,o.z)
    box(crate,0x177971,0,.43,0,1.8,.86,1.14)
-   for(let f of [-1,1])box(crate,0xa2ffe1,f*.57,.47,0,.14,.95,1.2)
+   for(let f of [-1,1])box(crate,tone,f*.57,.47,0,.14,.95,1.2)
    box(crate,0x1b343f,0,.74,0,1.89,.23,1.24)
    for(let side of [-1,1]){
     box(crate,0xd7ffff,0,.36,side*.58,.115,.41,.04)
@@ -237,15 +254,19 @@ export function renderer(canvas){
    batch(crate)
    const contact=new T.Mesh(new T.PlaneGeometry(2.25,1.66),new T.MeshBasicMaterial({color:0x283a47,transparent:true,opacity:.38,depthWrite:false}))
    contact.rotation.x=-Math.PI/2;contact.position.set(.19,.071,.16);crate.add(contact)
-   const beacon=new T.Mesh(new T.CylinderGeometry(.11,.11,6),new T.MeshBasicMaterial({color:0x73ffff,transparent:true,opacity:.53}))
-   beacon.position.y=3.97;crate.add(beacon);return crate
+   const beacon=new T.Mesh(new T.CylinderGeometry(.045,.075,2.4),new T.MeshBasicMaterial({color:tone,transparent:true,opacity:.57,depthWrite:false}))
+   beacon.position.y=2.15;crate.add(beacon);return crate
   })
   const shadow=new T.CircleGeometry(1,24).rotateX(-Math.PI/2)
   const opacity=new Float32Array(shadow.attributes.position.count*4)
   opacity.set([.05,.12,.24,.64])
   shadow.setAttribute('color',new T.BufferAttribute(opacity,4))
   shadows=g.players.concat(g.rides).map(()=>{let m=new T.Mesh(shadow,new T.MeshBasicMaterial({transparent:true,vertexColors:true,depthWrite:false}));scene.add(m);return m})
-  guns=[0,1,2].map(k=>{const m=weapon(hands,k);m.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:k===1?.43:0})});return m})
+  guns=weapons.map(({mesh:k})=>{const m=weapon(hands,k)
+   m.suppressor=group(m,0,.008,-({1:1.02,2:.57,8:1.17,9:.96}[k]||.84)-.36)
+   for(let j=0;j<5;j++)cyl(m.suppressor,j===1?0x838576:0x273440,0,0,.12-j*.061,.064,.06,.064,Math.PI/2)
+   batch(m.suppressor)
+   m.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:k===1?.43:0})});return m})
   fx=[]
   const data=new T.BufferGeometry()
   data.setAttribute('position',new T.BufferAttribute(Float32Array.from({length:2700},()=>Math.random()*48-24),3))
@@ -280,25 +301,39 @@ export function renderer(canvas){
   r.setSize(innerWidth,innerHeight,false);lens.aspect=cam.aspect=innerWidth/innerHeight;lens.updateProjectionMatrix()
  }
  function draw(g,p,c,dt,third){
-  const t=g.time,ride=g.rides[p.ride],aim=c.aim&&!p.drop&&!p.down,scope=aim&&!ride&&p.gun===1
-  effects.draw(g,p,dt)
-  const yaw=c.yaw,pitch=c.pitch+(p.shot||0)*(scope?.025:p.gun===1?.12:.06)
-  cam.fov=scope?13:aim?43:p.drop?79:ride?78:72;cam.updateProjectionMatrix()
+  const t=g.time,ride=g.rides[p.ride],aim=c.aim&&!p.drop&&!p.down,scope=aim&&!ride&&zoom(p)>=4
+  effects.draw(g,p,dt);trails(g,p)
+  const yaw=c.yaw,pitch=c.pitch
+  cam.fov=aim?2*Math.atan(Math.tan(Math.PI/5)/(ride?1.8:zoom(p)))*180/Math.PI:p.drop?79:ride?74+Math.min(9,Math.hypot(ride.vx||0,ride.vz||0)*.21):72;cam.updateProjectionMatrix()
   const outside=dist(p,g.ring)>g.ring.r
-  scene.fog.density=outside?.042:scope?.00185:p.drop?.00265:.00305
+  scene.fog.density=outside?.042:scope?.002:p.drop?.0031:.0039
   cam.rotation.set(pitch-(p.drop?.43:0),-yaw,p.down?.28:p.drop?.033*Math.sin(t*1.52):0,'YXZ')
   cam.position.set(p.x,eye(p)+(ride?.type==='tank'?.7:0),p.z)
   const follow=(!aim&&(third||ride||p.drop||p.down))
   if(follow){
-   const reach=ride?11:p.drop?8:4.6
-   const off=new V(ride||p.drop?0:.72,ride?3.3:1.25,reach).applyQuaternion(cam.quaternion)
+   const reach=ride?(ride.type==='sled'?6.7:11):p.drop?8:4.6
+   const off=new V(ride?.type==='sled'?1.16:ride||p.drop?0:.72,ride?(ride.type==='sled'?2.45:3.5):1.25,reach).applyQuaternion(cam.quaternion)
    const d=off.length();off.normalize()
    cam.position.addScaledVector(off,Math.max(.1,trace(g.w,...cam.position.toArray(),...off.toArray(),d)-.25))
    cam.position.y=Math.max(terrain(cam.position.x,cam.position.z)+.7,cam.position.y)
-   cam.rotateX(p.drop?-.12:ride?-.045:-.021)
+   cam.rotateX(p.drop?-.12:ride?-.104:-.021)
+  }
+  // Transform the simulated impact point into screen coordinates in shoulder and chase views.
+  const cross=document.getElementById?.('cross')
+  if(cross){
+   let x=50,y=50
+   if(follow&&!p.drop&&!p.down){
+    cam.updateMatrixWorld()
+    const {end}=lineOfFire(g,p,yaw,pitch)
+    const hit=new V(end.x,end.y,end.z).project(cam)
+    x=50+hit.x*50;y=50-hit.y*50
+   }
+   for(const item of [cross,document.getElementById('hit')]){
+    item.style.left=x+'%';item.style.top=y+'%'
+   }
   }
   sky.position.copy(cam.position);sky.visible=!outside
-  wall.position.set(g.ring.x,55,g.ring.z);wall.scale.set(g.ring.r,1,g.ring.r);wall.material.uniforms.time.value=t
+  wall.visible=g.ring.r<563||outside;wall.position.set(g.ring.x,55,g.ring.z);wall.scale.set(g.ring.r,1,g.ring.r);wall.material.uniforms.time.value=t
   const pos=snow.geometry.attributes.position
   for(let i=0;i<pos.count;i++){let y=pos.getY(i)-dt*(outside?13:3);pos.setY(i,y< -24?24:y)}
   pos.needsUpdate=true;snow.position.copy(cam.position)
@@ -307,19 +342,30 @@ export function renderer(canvas){
    let m=shadows[i];m.visible=!!show
    if(show){m.position.set(o.x,o.y+.095,o.z);m.scale.set(size,1,size*1.26)}
   }
-  actors.forEach(({body,chute},j)=>{
+  actors.forEach(({body,chute,bag},j)=>{
    let v=g.players[j],d=dist(v,p)
-   const visible=(v!==p||follow)&&(!v.dead||t-v.fell<4)&&v.ride<0&&d<370
+   const sled=g.rides[v.ride]?.type==='sled'
+   bag.visible=!!(v.dead&&!v.ready&&!v.looted&&d<70)
+   if(bag.visible){bag.position.set(v.x+.57,v.y+.05,v.z);bag.rotation.y=-v.yaw}
+   const visible=!v.ready&&(v!==p||follow)&&(v.ride<0||sled)&&d<(v.dead?88:370)
    body.visible=!!visible;chute.visible=!!(visible&&v.drop)
    if(chute.visible){chute.position.set(v.x,v.y,v.z);chute.rotation.set(.055*Math.sin(t*1.8),-v.yaw,.063*Math.sin(t*1.6+v.i),'YXZ')}
-   if(visible)body.pose(v,d<(scope?260:[45,82,114][level]),t)
+   if(visible){
+    body.pose(v,d<(scope?285:[58,95,135][level]),t)
+    if(sled){body.position.y+=.56;body.position.z+=.34*Math.cos(g.rides[v.ride].yaw);body.position.x-=.34*Math.sin(g.rides[v.ride].yaw);body.rotation.y=-g.rides[v.ride].yaw;body.rotation.x=-.16}
+   }
    shade(v,j,1.08,visible&&!v.drop)
   })
   vehicles.forEach((m,i)=>{
    let v=g.rides[i]
    m.visible=!!(v.hp&&(v!==ride||follow)&&dist(p,v)<370)
    if(m.visible){
-    m.position.set(v.x,v.y,v.z);m.rotation.y=-v.yaw
+    m.position.set(v.x,v.y,v.z);m.rotation.set(v.tilt||0,-v.yaw,v.bank||0,'YXZ')
+    if(v.type==='tank'&&v.driver>=0){
+     const driver=g.players[v.driver],turret=m.children[1]
+     turret.rotation.y=v.yaw-driver.yaw
+     turret.children.find(o=>o.isGroup).rotation.x=driver.pitch
+    }
     if(v.type==='heli'){m.children[1].rotation.y=t*(v.driver>=0?26:.24);m.children[2].rotation.x=t*23}
    }
    shade(v,actors.length+i,v.type==='sled'?1.03:2.34,m.visible&&v.y<terrain(v.x,v.z)+2)
@@ -338,13 +384,14 @@ export function renderer(canvas){
    if(f.m.isMesh){f.m.scale.setScalar(.4+(.46-f.t)*9);f.m.material.opacity=f.t*.9}
    return true
   })
-  for(let j=0;j<3;j++){
+  for(let j=0;j<guns.length;j++){
    let m=guns[j];m.visible=!follow&&!ride&&!scope&&p.gun===j
    if(!m.visible)continue
-   handle(m,j,p,dt,false)
-   const reload=Math.sin(Math.PI*p.reload/[2,2.7,1.6][j])
-   m.position.set(aim?0:.243+.014*Math.sin(p.walk),aim?-.174:(j===1?-.34:-.286)+.008*Math.cos(p.walk*2)-.19*reload,(aim?-.33:j===1?-.52:-.411)+p.shot*.39)
-   m.rotation.set((aim?0:.056)+p.shot*.36-reload*.26,aim?0:.141+.24*reload,.018-reload*.93)
+   handle(m,weapons[j].mesh,p,dt,false,loadTime(p))
+   const reload=Math.sin(Math.PI*p.reload/loadTime(p))
+   m.position.set(aim?0:.243+.014*Math.sin(p.walk),aim?(j===1||j===6?-.31:-.174):(j===1?-.34:-.286)+.008*Math.cos(p.walk*2)-.19*reload,(aim?-.33:j===1?-.52:-.411)+p.shot*.39)
+   m.suppressor.visible=equipped(p,1)===1
+   m.rotation.set((aim?0:.056)+p.shot*(equipped(p,1)===2?.13:.31)-reload*.26,aim?0:.141+.24*reload,(aim?0:.018)-reload*.93)
   }
   r.clear();r.render(scene,cam);r.clearDepth();r.render(hands,lens)
   const panel=document.getElementById?.('labels')
@@ -352,6 +399,7 @@ export function renderer(canvas){
    let n=0
    const pin=(o,y,str,gold)=>{
     const v=new V(o.x,y,o.z).project(cam)
+    if(!p.drop&&Math.abs(v.x)<.17&&Math.abs(v.y)<.11)v.y=.14
     if(v.z>1||v.z<0||Math.abs(v.x)>.9||Math.abs(v.y)>.78)return
     let el=panel.children[n++]
     if(!el){el=document.createElement('div');panel.append(el)}
@@ -360,9 +408,12 @@ export function renderer(canvas){
     const text=str+' · '+Math.round(dist(p,o))+' m'
     if(el.textContent!==text)el.textContent=text
    }
-   for(const a of g.players)if(!a.dead&&a.i!==p.i&&a.team===p.team)pin(a,a.y+2.6,a.down?'✚ RESCUE':a.name,!!a.down)
+   for(const a of g.players){
+    if(!a.dead&&a.i!==p.i&&a.team===p.team&&!scope&&(!a.unit||dist(a,p)>4))pin(a,a.y+2.6,a.down?'✚ RESCUE':a.name,!!a.down)
+    if(a.dead&&!a.ready&&!a.looted&&dist(a,p)<32&&!aim)pin(a,a.y+1.02,'▣ LOOT',true)
+   }
    const mark=g.marks.find(o=>o.team===p.team)
-   if(mark)pin(mark,terrain(mark.x,mark.z)+3,'⚑',true)
+   if(mark&&!scope)pin(mark,terrain(mark.x,mark.z)+3,'⚑',true)
    if(g.cache&&!scope)pin(g.cache,g.cache.y+3+Math.max(0,(g.cache.at-t)*7),'ELITE',true)
    for(;n<panel.children.length;n++)panel.children[n].hidden=true
   }

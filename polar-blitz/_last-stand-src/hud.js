@@ -1,3 +1,5 @@
+import {zoom,capacity} from './armory.mjs'
+import {orders} from './unit.mjs'
 import {terrain,dist,sites,roads,clamp} from './world.mjs'
 import {guns,action,types,names,grace} from './match.mjs'
 export const $=id=>document.getElementById(id)
@@ -35,8 +37,9 @@ function radar(g,p,big,mark){
  for(let v of g.rides)if(v.hp&&v.driver<0)label(v,big?v.type[0].toUpperCase():'◇','#ffcc77',big?13:18)
  for(let o of g.players)if(!o.dead&&o!==p){
   if(p.team===o.team)label(o,'◆','#91f8ff',15)
-  else if(g.time-o.fired<1.3&&dist(p,o)<130)label(o,'●','#ff663a',13)
+  else if(!o.silent&&g.time-o.fired<1.3&&dist(p,o)<130)label(o,'●','#ff663a',13)
  }
+ for(const o of g.players)if(o.dead&&!o.ready&&!o.looted&&dist(o,p)<65)label(o,'▣','#ffcc83',14)
  for(const o of g.w.decks)label(o,'△','#f4fbff',big?14:11)
  if(g.cache)label(g.cache,'⬢','#ffab36',big?26:20)
  for(const s of g.scans)if(s.team===p.team){
@@ -53,7 +56,7 @@ function way(p,o){
  return '↑↗→↘↓↙←↖'[(Math.round(a*4/Math.PI)%8+8)%8]+' '+Math.round(dist(p,o))+' m'
 }
 export function hud(g,p,input,mark,watching,touch){
- const v=g.rides[p.ride],alive=g.players.filter(o=>!o.dead).length
+ const v=g.rides[p.ride],alive=g.players.filter(o=>!o.dead&&!o.unit).length
  $('counts').textContent=alive+' ALIVE   /   '+p.kills+' KILLS'
  const t=Math.max(0,Math.ceil(g.until*g.cfg.seconds-g.time))
  const out=dist(p,g.ring)-g.ring.r
@@ -61,7 +64,7 @@ export function hud(g,p,input,mark,watching,touch){
  $('storm').style.color=out>0?'#ff916d':'white'
  $('heading').textContent=directions[(Math.round(p.yaw*4/Math.PI)%8+8)%8]+'   '+Math.round((p.yaw*180/Math.PI%360+360)%360)+'°'
  const rescue=g.players.find(o=>o.team===p.team&&o!==p&&o.down)
- const ally=g.players.filter(o=>o.team===p.team&&!o.dead&&o!==p).sort((a,b)=>dist(a,p)-dist(b,p))[0]
+ const ally=g.players.filter(o=>!o.unit&&o.team===p.team&&!o.dead&&o!==p).sort((a,b)=>dist(a,p)-dist(b,p))[0]
  const cache=g.cache
  const scan=g.scans.find(o=>o.team===p.team)
  const wayHome=out>0?'Safety '+way(p,g.ring):dist(p,g.next)>g.next.r?'Next circle '+way(p,g.next):''
@@ -78,10 +81,23 @@ export function hud(g,p,input,mark,watching,touch){
  $('frost').style.opacity=out>0?.92:0
  $('hurt').style.opacity=Math.min(1,p.hit*3.5)
  $('health').textContent=Math.ceil(p.hp)+' HP  /  '+p.shield+' ARMOR'
- $('life').style.width=p.hp/1.25+'%';$('armor').style.width=Math.min(100,p.shield*2)+'%'
- $('engine').textContent=v?types[v.type]+' · '+v.hp+' HP':''
- $('kit').textContent=v?(v.type==='tank'?'Cannon':v.type==='heli'?'Minigun':guns[p.gun].name):p.reload?'Loading…':guns[p.gun].name+'  /  '+p.ammo[p.gun]+' · '+guns[p.gun].cap
- $('scope').hidden=!!p.down||watching||!input.aim||v||p.gun!==1||p.drop
+ $('life').style.width=p.hp/1.25+'%';$('armor').style.width=Math.min(100,p.shield)+'%'
+ const heli=v?.type==='heli',sled=v?.type==='sled'
+ $('engine').textContent=v?types[v.type]+' · '+v.hp+' HP · '+Math.round(Math.hypot(v.vx||0,v.vz||0)*3.6)+' km/h':''
+ $('duck').textContent=heli?'Down':v?'Brake':'Low'
+ $('jump').textContent=heli?'Up':'Jump'
+ $('jump').hidden=!!v&&!heli
+ $('run').hidden=!!v&&!sled;$('run').textContent=sled?'Boost':'Run'
+ $('load').hidden=!!v
+ const team=g.players.filter(o=>o.unit&&o.team===p.team)
+ const aliveUnit=team.filter(o=>!o.dead)
+ $('orders').hidden=$('pack').hidden=watching||!!p.down
+ $('orders').textContent=(touch?'':'V  ')+(team[0]?.ready?'Orders':aliveUnit.length?orders[aliveUnit[0].order]+' · '+aliveUnit.length:'Unit lost')
+ $('orders').disabled=!aliveUnit.length&&!team[0]?.ready
+ $('pack').textContent=(touch?'':'B  ')+'Pack · '+guns.filter((o,i)=>p.bag&(1<<i)).length
+ $('kit').textContent=v?(v.type==='tank'?'Cannon':v.type==='heli'?'Minigun':guns[p.gun].name):p.reload?'Loading…':guns[p.gun].name+'  /  '+p.ammo[p.gun]+' · '+capacity(p)
+ $('scope').hidden=!!p.down||watching||!input.aim||!!v||zoom(p)<4||p.drop
+ $('scope').dataset.label=guns[p.gun].name+'   /   '+zoom(p)+'×'
  $('cross').hidden=!!p.down||watching||!$('scope').hidden||p.drop
  let u=action(g,p)
  $('use').hidden=!u||watching
