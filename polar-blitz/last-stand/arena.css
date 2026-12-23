@@ -202,3 +202,13 @@ footer b{display:inline-block;width:7px;height:7px;margin-right:7px;border-radiu
 #hud.driving #keys{display:none}
 @media(orientation:landscape) and (min-height:541px){#pad{bottom:max(18%,133px)}}
 @media(orientation:landscape) and (max-height:540px){#pad{bottom:21%}#left{bottom:45%}#hud #status{font-size:9px;padding:4px}#hud.driving #use{bottom:4%}}
+
+#field{position:absolute;left:50%;bottom:5%;transform:translateX(-50%);display:flex;gap:6px;white-space:nowrap;z-index:2}
+#hud #field button{font-size:12px;font-weight:800;min-height:42px;padding:0 13px;border:1px solid #6cbabe;border-bottom:3px solid #70e4ce;background:#092336e8;color:white;pointer-events:auto;font-variant-numeric:tabular-nums}
+#hud #field button:disabled{opacity:.56}
+#hud #field #landHeli{color:#102637;background:#8df3da}
+#hud.driving #use{bottom:calc(5% + 52px)}
+#starter{border:1px solid #6de7cf;color:#97f3de}
+@media(max-height:550px),(pointer:coarse){#field{bottom:2%}#hud #field button{font-size:11px;min-height:38px;height:38px;padding:0 9px}#hud.driving #use{bottom:calc(2% + 46px)}}
+
+#hud #field #landHeli.blocked{background:#ffc68f;border-color:#ff9859}

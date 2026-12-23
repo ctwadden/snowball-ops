@@ -1,10 +1,15 @@
+import {landingZone} from './operations.mjs'
 import {terrain,blocked,clamp,nearby} from './world.mjs'
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function drive(g,p,v,c,dt){
  const air=v.type==='heli',sled=v.type==='sled'
  const brake=c.low&&!air,boost=c.run&&sled
  const speed=air?56:sled?(boost?46:37):18
- const m=c.m||0,s=c.s||0,r=Math.hypot(m,s),throttle=Math.min(1,r)
+ if(air&&v.parked){
+  Object.assign(v,{vx:0,vz:0,vy:0,tilt:0,bank:0});p.y=v.y=terrain(v.x,v.z)
+  return
+ }
+ const m=v.landing?0:c.m||0,s=v.landing?0:c.s||0,r=Math.hypot(m,s),throttle=Math.min(1,r)
  let vx=v.vx||0,vz=v.vz||0,vy=v.vy||0
  const u=Math.sin(p.yaw),t=Math.cos(p.yaw)
  const x=p.x,z=p.z,y=terrain(x,z)
@@ -17,7 +22,7 @@ export function drive(g,p,v,c,dt){
   const f=Math.min(1,accel*dt/Math.max(.001,Math.hypot(dx,dz)))
   vx+=dx*f;vz+=dz*f
  }else{
-  const drag=air?1.5:airborne?.06:brake?4.2:sled?onIce?.39:.92:1.75
+  const drag=v.landing?5:air?1.5:airborne?.06:brake?4.2:sled?onIce?.39:.92:1.75
   const f=Math.exp(-drag*dt)
   vx*=f;vz*=f
  }
@@ -33,9 +38,16 @@ export function drive(g,p,v,c,dt){
  if(Math.abs(p.z)>=395)vz*=.2
  const floor=terrain(p.x,p.z)
  if(air){
+  if(v.landing&&!landingZone(g,v,p.x,p.z)){v.blocked=true;v.landing=false;v.alt=18}
+  if(v.landing){
+   vy=-Math.min(9,Math.max(1.6,(p.y-floor)*1.8))
+   p.y=Math.max(floor,p.y+vy*dt)
+   if(p.y<=floor+.02){p.y=floor;v.landing=false;v.parked=true;v.alt=0;vx=vz=vy=0}
+  }else{
   v.alt=clamp((v.alt??32)+dt*(c.jump?55:c.low?-19:0),12,65)
-  const target=Math.max(floor+v.alt,...nearby(g.w,p.x,p.z).filter(o=>o.k!=='tree'&&Math.abs(p.x-o.x)<o.w+6&&Math.abs(p.z-o.z)<o.d+6).map(o=>o.h+5))
+  const target=Math.max(floor+v.alt,...nearby(g.w,p.x,p.z).filter(o=>Math.abs(p.x-o.x)<o.w+6&&Math.abs(p.z-o.z)<o.d+6).map(o=>o.h+5))
   vy=clamp((target-p.y)*2,-14,18);p.y=Math.max(floor+2,p.y+vy*dt)
+  }
  }else if(sled){
   vy=clamp(vy-23*dt,-35,11)
   let py=p.y+vy*dt

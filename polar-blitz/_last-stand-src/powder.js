@@ -79,7 +79,9 @@ export function outpost(scene,w,add){
  const ctx=c.getContext('2d'),grad=ctx.createRadialGradient(32,32,0,32,32,32)
  grad.addColorStop(0,'#fffcec');grad.addColorStop(.14,'#ffcf81cf');grad.addColorStop(.5,'#ffb75250');grad.addColorStop(1,'#ff892500')
  ctx.fillStyle=grad;ctx.fillRect(0,0,64,64)
- scene.add(new T.Points(geom(bulbs),new T.PointsMaterial({size:1.7,map:new T.CanvasTexture(c),transparent:true,depthWrite:false,blending:T.AdditiveBlending})))
+ const lamps=geom(bulbs)
+ w.homes.forEach((h,i)=>(h.details??=[]).push([lamps.attributes.position,i*4,4]))
+ scene.add(new T.Points(lamps,new T.PointsMaterial({size:1.7,map:new T.CanvasTexture(c),transparent:true,depthWrite:false,blending:T.AdditiveBlending})))
 }
 export function wake(scene){
  const max=256,mesh=new T.InstancedMesh(new T.PlaneGeometry(1,1).rotateX(-Math.PI/2),new T.MeshBasicMaterial({color:0x374e63,transparent:true,opacity:.37,depthWrite:false}),max)

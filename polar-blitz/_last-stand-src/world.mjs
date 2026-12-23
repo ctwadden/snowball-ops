@@ -33,8 +33,8 @@ export function field(){
   const {x,z,h,i}=o
   const put=(a,b,w,d,t,k,c=0)=>block(x+a,z+b,w,d,t,k,h,c)
   const house=(a,b,levels)=>{
-   const top=levels*3.7,roof=h+top
-   homes.push({x:x+a,z:z+b,y:h,top:roof})
+   const first=blocks.length,top=levels*3.7,roof=h+top
+   homes.push({x:x+a,z:z+b,y:h,top:roof,hp:3})
    for(let s of [-1,1]){
     put(a+s*6,b,.22,5,top,'wall',i)
     for(let f of [-1,1]){
@@ -47,6 +47,7 @@ export function field(){
    }
    block(x+a,z+b,6.42,5.45,.32,'roof',roof-.32)
    put(a+3,b-1,1.4,.8,1.25,'case')
+   for(let n=first;n<blocks.length;n++)blocks[n].home=homes.length-1
    loot.push({x:x+a,z:z+b,y:h})
   }
   if(i!==7){

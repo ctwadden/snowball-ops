@@ -321,3 +321,9 @@ aside{right:2%;top:3%}
 .clubInvite p{font-size:14px;line-height:1.36;margin:6px 0 0}
 #panel #textClub,#panel #copyClub,#panel #lockClub{font-size:12px;padding:0 8px;letter-spacing:.04em}
 #panel #lockClub{height:40px}
+
+#panel #frontier{margin:6px 0 2px;border:1px solid #6acbc1;min-height:38px}
+.packGuns,.packParts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:12px 0}
+#panel :is(.packGuns,.packParts)>*{padding:9px 7px;display:grid;place-content:center;background:#153445;border:1px solid #66899e;min-height:43px;font-size:12px;line-height:1.35;text-align:center;margin:0;height:auto}
+#panel :is(.packGuns,.packParts)>span{background:#102534;color:#99afbc;border:1px dashed #3b596b}
+#panel :is(.packGuns,.packParts)>button.selected,#panel #frontier.selected{background:#70ead4;color:#0b2435}

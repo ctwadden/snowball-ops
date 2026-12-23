@@ -50,3 +50,5 @@ export function addKit(p,k,part,elite=false){
  stock(p)
 }
 export function describe(part){return mods[part>>2][1][part%4]}
+
+export const power=(p,input)=>zoom(p)>=4?Math.min(zoom(p),input?.magnify||zoom(p)):zoom(p)

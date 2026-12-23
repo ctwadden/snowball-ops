@@ -1,3 +1,4 @@
+import {issue,gear,spring,demolition,landingZone} from './operations.mjs'
 import {field,terrain,sites,dist,blocked,trace,rng,clamp} from './world.mjs'
 import {guns,capacity,loadTime,equipped,arm,configure,addKit,salvage,stock,contents,describe} from './armory.mjs'
 import {reserves,command,unitInput,steer,covered} from './unit.mjs'
@@ -24,10 +25,11 @@ export function start(cfg){
    angle+=.68;drop=62+random()*65
   }
   const yaw=Math.atan2(site.x-x,z-site.z)
-  players.push({i,name:bot?['Scout','Ranger','Hunter','Sentry'][i%4]+' '+(i+1):names[i],bot,team:!bot&&coop?0:i,x,z,y:terrain(x,z)+44,yaw,pitch:-.021,hp:125,shield:bot?0:50,ride:-1,gun:bot?i%3:0,bag:bot?(1<<(i%3))|(1<<(3+i%4)):7,parts:bot?1<<([1,2,3,5,6,9,10,13,14][i%9]):0,builds:guns.map(()=>0),ammo:guns.map(o=>o.cap),reload:0,cd:0,shot:0,last:-20,hit:0,scan:0,reserve:!bot&&!!cfg.recovery,guard:0,down:0,rescue:0,life:0,kills:0,drop:true,vy:0,walk:0,low:false,dead:false})
+  players.push({i,name:bot?['Scout','Ranger','Hunter','Sentry'][i%4]+' '+(i+1):names[i],bot,team:!bot&&coop?0:i,x,z,y:terrain(x,z)+44,yaw,pitch:-.021,hp:125,shield:bot?0:50,ride:-1,gun:bot?i%3:0,bag:bot?(1<<(i%3))|(1<<(3+i%4)):7,parts:bot?1<<([1,2,3,5,6,9,10,13,14][i%9]):0,builds:guns.map(()=>0),ammo:guns.map(o=>o.cap),reload:0,cd:0,shot:0,last:-20,hit:0,scan:0,plates:bot?1:2,snares:2,fitting:0,slowUntil:0,reserve:!bot&&!!cfg.recovery,guard:0,down:0,rescue:0,life:0,kills:0,drop:true,vy:0,walk:0,low:false,dead:false})
  }
+ if(cfg.scavenge)for(const p of players)if(!p.bot)issue(p,cfg.role??0)
  reserves(players,cfg)
- return {w,cfg,players,cache:null,nextCache:23,marks:[],scans:[],rides:w.rides,boxes:w.loot.map(()=>true),rng:random,brains:players.map(()=>({next:0,angle:0,stuck:0})),time:0,circles,events:[],seq:0,winner:-1,...zone(circles,0)}
+ return {w,cfg,players,traps:[],integrity:w.homes.map(()=>3),cache:null,nextCache:23,marks:[],scans:[],rides:w.rides,boxes:w.loot.map(()=>true),rng:random,brains:players.map(()=>({next:0,angle:0,stuck:0})),time:0,circles,events:[],seq:0,winner:-1,...zone(circles,0)}
 }
 function zone(circles,t){
  const k=circles.findIndex(o=>o.t>t),b=k<0?circles.at(-1):circles[k],a=k<0?b:circles[k-1]
@@ -54,7 +56,7 @@ function damage(g,v,amt,p,head=false,storm=false){
  }
  const soak=storm?0:Math.min(v.shield,amt)
  v.shield-=soak;v.hp=Math.max(0,v.hp-amt+soak)
- if(!storm){v.hit=.27;v.last=g.time;g.brains[v.i].foe=p.i;emit(g,'hit',p,{v:v.i,head,value:amt,broken:soak>0&&!v.shield})}
+ if(!storm){v.fitting=0;v.hit=.27;v.last=g.time;g.brains[v.i].foe=p.i;emit(g,'hit',p,{v:v.i,head,value:amt,broken:soak>0&&!v.shield})}
  if(v.hp<=0){
   v.fell=g.time
   if(v.ride>=0){car.driver=-1;car.y=terrain(car.x,car.z);v.y=car.y;v.ride=-1}
@@ -71,7 +73,7 @@ function damage(g,v,amt,p,head=false,storm=false){
 }
 export function action(g,p){
  if(p.dead||p.drop||p.down)return null
- if(p.ride>=0)return {label:'Exit',kind:'leave'}
+ if(p.ride>=0){const v=g.rides[p.ride];return {label:v.type==='heli'&&!v.parked?'Bail out':'Exit',kind:'leave'}}
  const w=g.w
  const fallen=g.players.find(a=>a.dead&&!a.ready&&!a.looted&&dist(p,a)<3.8&&Math.abs(p.y-a.y)<2.4&&!covered(g,p,a))
  if(fallen)return {kind:'body',n:fallen.i,label:'Loot '+fallen.name+' · '+guns[fallen.gun].name}
@@ -82,7 +84,7 @@ export function action(g,p){
  if(n>=0)return {label:'Ascend '+(w.decks[n].k==='mast'?'tower':w.decks[n].k),kind:'deck',n}
  n=w.loot.findIndex((v,j)=>g.boxes[j]&&dist(v,p)<3.5&&Math.abs(v.y-p.y)<2)
  if(n>=0){const {k,part}=contents(g,n);return {label:guns[k].name+' + '+describe(part),kind:'loot',n}}
- n=w.homes.findIndex(v=>Math.abs(p.x-v.x)<9.7&&Math.abs(p.z-v.z)<8.7&&p.y<v.y+.5)
+ n=w.homes.findIndex(v=>v.hp&&Math.abs(p.x-v.x)<9.7&&Math.abs(p.z-v.z)<8.7&&p.y<v.y+.5)
  if(n>=0)return {label:'Climb roof',kind:'climb',n}
 }
 function use(g,p){
@@ -90,19 +92,22 @@ function use(g,p){
  const {n,kind}=op
  if(kind==='body'){
   const body=g.players[n]
-  salvage(p,body);emit(g,'taken',p,{v:n,bag:body.bag})
+  salvage(p,body);p.plates=Math.min(5,p.plates+body.plates);p.snares=Math.min(4,p.snares+body.snares);emit(g,'taken',p,{v:n,bag:body.bag})
  }else if(kind==='deck'){
   const o=g.w.decks[n]
   p.x=o.x+1.36;p.z=o.z+1.5;p.y=o.top;p.vy=0
  }else if(kind==='gold'){
-  g.cache=null;p.hp=125;p.shield=100;addKit(p,4,3,true);p.scan=0
+  g.cache=null;p.plates=5;p.snares=4;p.hp=125;p.shield=100;addKit(p,4,3,true);p.scan=0
   emit(g,'gold',p)
  }else if(kind==='leave'){
   let v=g.rides[p.ride]
   for(let i=0;i<12;i++){
    let x=v.x+Math.cos(i*.524)*4.6,z=v.z+Math.sin(i*.524)*4.6
    if(blocked(g.w,x,terrain(x,z),z,.65))continue
-   v.driver=-1;p.ride=-1;p.x=x;p.z=z;p.drop=v.type==='heli';p.vy=0;v.y=terrain(v.x,v.z);return
+   v.driver=-1;p.ride=-1;p.x=x;p.z=z;p.drop=v.type==='heli'&&!v.parked;p.vy=0;v.y=terrain(v.x,v.z)
+   if(!p.drop)p.y=terrain(x,z)
+   Object.assign(v,{vx:0,vz:0,vy:0,bank:0,tilt:0,parked:false,landing:false,blocked:false})
+   return
   }
  }else if(kind==='ride'){
   p.ride=n
@@ -110,7 +115,7 @@ function use(g,p){
   Object.assign(v,{driver:p.i,vx:0,vz:0,vy:0,yaw:p.yaw,bank:0,tilt:0,alt:32})
   Object.assign(p,{x:v.x,y:v.y,z:v.z,reload:0,low:false,vy:0})
  }else if(kind==='loot'){
-  g.boxes[n]=false;p.hp=125;p.shield=Math.max(p.shield,50);p.scan=Math.max(0,p.scan-12);const {k,part}=contents(g,n);addKit(p,k,part);emit(g,'loot',p,{gun:k,part})
+  g.boxes[n]=false;p.plates=Math.min(5,p.plates+1);p.snares=Math.min(4,p.snares+1);p.hp=125;p.shield=Math.max(p.shield,50);p.scan=Math.max(0,p.scan-12);const {k,part}=contents(g,n);addKit(p,k,part);emit(g,'loot',p,{gun:k,part})
  }else if(kind==='climb'){
   const h=g.w.homes[n]
   p.y=h.top;p.x=clamp(p.x,h.x-5,h.x+5);p.z=clamp(p.z,h.z-4,h.z+4);p.vy=0
@@ -118,7 +123,7 @@ function use(g,p){
 }
 function floorAt(g,p){
  for(const o of g.w.decks)if(Math.abs(o.x-p.x)<(o.k==='lift'?3.5:4.5)&&Math.abs(o.z-p.z)<2.5&&p.y>=o.top-.26)return o.top
- for(const o of g.w.homes)if(Math.abs(o.x-p.x)<6.45&&Math.abs(o.z-p.z)<5.5&&p.y>=o.top-.25)return o.top
+ for(const o of g.w.homes)if(o.hp&&Math.abs(o.x-p.x)<6.45&&Math.abs(o.z-p.z)<5.5&&p.y>=o.top-.25)return o.top
  return terrain(p.x,p.z)
 }
 export function move(g,p,c,dt){
@@ -126,7 +131,7 @@ export function move(g,p,c,dt){
  const v=g.rides[p.ride],heli=v?.type==='heli',floor=floorAt(g,p)
  p.low=!!c.low&&!p.drop&&!v;p.aim=!!c.aim&&!p.drop
  if(v)return drive(g,p,v,c,dt)
- const speed=p.drop?14:p.low?3.6:p.aim?4.6:c.run?11.3:7.8
+ const speed=p.drop?14:g.time<p.slowUntil?2.4:p.fitting?3.6:p.low?3.6:p.aim?4.6:c.run?11.3:7.8
  const s=c.s||0,m=c.m||0,step=dt*speed/Math.max(1,Math.hypot(s,m))
  const u=Math.sin(p.yaw),t=Math.cos(p.yaw)
  const x=clamp(p.x+(m*u+s*t)*step,-395,395),z=clamp(p.z+(s*u-m*t)*step,-395,395)
@@ -187,7 +192,7 @@ function fire(g,p){
  const {end,victim,head,h,length}=lineOfFire(g,p)
  emit(g,'shot',p,{...end,tank,rocket,quiet:p.silent,gun:p.gun,sx:p.x,sy:h,sz:p.z})
  if(tank||rocket){
-  emit(g,'blast',p,end)
+  emit(g,'blast',p,end);demolition(g,p,end,damage,emit)
   for(const o of g.players)if(o!==p&&!o.dead&&o.team!==p.team){
    const d=Math.hypot(dist(end,o),o.y+1-end.y)
    if(d<8&&!covered(g,{...end,y:end.y-1},o)){
@@ -341,10 +346,18 @@ export function step(g,controls,dt){
  g.scans=g.scans.filter(o=>o.until>g.time)
  for(const p of g.players){
   if(p.dead)continue
-  if(p.down){recover(g,p,dt);continue}
+  if(p.down){p.fitting=0;recover(g,p,dt);continue}
   const c=p.unit?unitInput(g,p,dt,emit):p.bot?think(g,p):controls[p.i]||{}
   if(p.dead)continue
   if(!p.bot){
+   if(g.cfg.scavenge&&p.drop&&!p.life&&g.time<5.5)issue(p,c.role)
+   if(c.land&&g.rides[p.ride]?.type==='heli'){
+    const v=g.rides[p.ride]
+    v.blocked=false
+    if(v.landing||v.parked){v.landing=v.parked=false;v.alt=32}
+    else if(landingZone(g,v))v.landing=true
+    else emit(g,'denied',p)
+   }
    if(c.order!=null)command(g,p,c.order,emit)
    if(c.config){
     const {gun,builds}=c.config
@@ -372,6 +385,7 @@ export function step(g,controls,dt){
   p.yaw=c.yaw??p.yaw;p.pitch=clamp(c.pitch??p.pitch,-1.46,1.46)
   for(let k of ['cd','shot','hit'])p[k]=Math.max(0,p[k]-dt)
   if(c.use)use(g,p)
+  if(!p.bot)gear(g,p,c,dt,emit)
   if(c.swap&&!p.drop&&p.ride<0){
    for(let k=1;k<guns.length;k++){
     const id=(p.gun+k)%guns.length
@@ -381,13 +395,14 @@ export function step(g,controls,dt){
   move(g,p,c,dt)
   if(p.drop&&g.time<9)continue
   if(p.reload>0){p.reload=Math.max(0,p.reload-dt);if(!p.reload)p.ammo[p.gun]=capacity(p)}
-  if(!p.reload&&p.ride<0&&(c.reload||!p.ammo[p.gun])&&p.ammo[p.gun]<capacity(p))p.reload=loadTime(p)
+  if(!p.reload&&!p.fitting&&p.ride<0&&(c.reload||!p.ammo[p.gun])&&p.ammo[p.gun]<capacity(p))p.reload=loadTime(p)
   if(!p.drop&&(c.fire||c.trigger)&&!p.cd&&!p.reload){p.guard=0;fire(g,p)}
   const out=dist(p,g.ring)>g.ring.r
   if(out||fraction>=1)damage(g,p,dt*(fraction>=1?72:5+fraction*12),null,false,true)
   else if(g.time-p.last>(p.bot?15:7))p.hp=Math.min(125,p.hp+dt*(p.bot?2:5))
  }
  for(const a of g.players)if(a.dead&&!a.ready&&a.drop){a.y=floorAt(g,a);a.drop=false}
+ spring(g,damage,emit)
  const alive=g.players.filter(p=>!p.dead&&!p.unit)
  const teams=new Set(alive.map(p=>p.team))
  if(teams.size<2)g.winner=alive[0]?.team??-2

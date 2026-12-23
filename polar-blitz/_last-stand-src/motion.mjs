@@ -1,7 +1,8 @@
+import {applyHouses} from './operations.mjs'
 import {move} from './match.mjs'
 // Seats, teams and vehicle models are fixed for the entire match.
-const keys='x y z yaw pitch hp shield ride gun ammo reload cd shot last hit kills drop vy walk low dead aim fired fell scan guard reserve down rescue life bag parts builds looted silent ready order leader'.split(' ')
-const vehicle='x y z yaw hp driver vx vz vy bank tilt alt'.split(' ')
+const keys='x y z yaw pitch hp shield ride gun ammo reload cd shot last hit kills drop vy walk low dead aim fired fell scan guard reserve down rescue life bag parts builds looted silent ready order leader plates snares fitting slowUntil roleID'.split(' ')
+const vehicle='x y z yaw hp driver vx vz vy bank tilt alt parked landing blocked'.split(' ')
 const row=(a,fields)=>fields.map(k=>typeof a[k]==='number'?Math.round(a[k]*1000)/1000:a[k])
 function restore(old,data,fields){
  return data.map((values,i)=>{
@@ -12,10 +13,11 @@ function restore(old,data,fields){
 }
 export function packet(g,ack){
  const {time,players,rides,boxes,ring,next,until,moving,winner,events,marks,scans,cache}=g
- return {type:'state',time,marks,scans,cache,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
+ return {type:'state',traps:g.traps,integrity:g.integrity,time,marks,scans,cache,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
 }
 export function unpack(g,m){
  const {type,events,ack,...snap}=m
+ applyHouses(g.w,snap.integrity)
  snap.players=restore(g.players,m.players,keys)
  snap.rides=restore(g.rides,m.rides,vehicle)
  return snap

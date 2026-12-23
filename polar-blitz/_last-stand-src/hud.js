@@ -1,4 +1,5 @@
-import {zoom,capacity} from './armory.mjs'
+import {classes,landingZone} from './operations.mjs'
+import {power,zoom,capacity} from './armory.mjs'
 import {orders} from './unit.mjs'
 import {terrain,dist,sites,roads,clamp} from './world.mjs'
 import {guns,action,types,names,grace} from './match.mjs'
@@ -34,6 +35,8 @@ function radar(g,p,big,mark){
  const label=(o,str,c,size=14,y=0)=>{x.font='900 '+size+'px Arial';x.lineWidth=3;x.strokeStyle='#06131e';x.strokeText(str,o.x,o.z+y);x.fillStyle=c;x.fillText(str,o.x,o.z+y)}
  if(big)for(let o of sites)label(o,o.name.toUpperCase(),'#edf8ff',13,-50)
  for(let [i,o] of g.w.loot.entries())if(g.boxes[i])label(o,'+','#85ffd6',big?11:16)
+ for(const h of g.w.homes)if(!h.hp)label(h,'×','#f7a367',14)
+ for(const o of g.traps)if(g.players[o.i].team===p.team)label(o,'×','#66ffca',12)
  for(let v of g.rides)if(v.hp&&v.driver<0)label(v,big?v.type[0].toUpperCase():'◇','#ffcc77',big?13:18)
  for(let o of g.players)if(!o.dead&&o!==p){
   if(p.team===o.team)label(o,'◆','#91f8ff',15)
@@ -97,11 +100,31 @@ export function hud(g,p,input,mark,watching,touch){
  $('pack').textContent=(touch?'':'B  ')+'Pack · '+guns.filter((o,i)=>p.bag&(1<<i)).length
  $('kit').textContent=v?(v.type==='tank'?'Cannon':v.type==='heli'?'Minigun':guns[p.gun].name):p.reload?'Loading…':guns[p.gun].name+'  /  '+p.ammo[p.gun]+' · '+capacity(p)
  $('scope').hidden=!!p.down||watching||!input.aim||!!v||zoom(p)<4||p.drop
- $('scope').dataset.label=guns[p.gun].name+'   /   '+zoom(p)+'×'
+ $('scope').dataset.label=guns[p.gun].name+'   /   '+power(p,input)+'×'
  $('cross').hidden=!!p.down||watching||!$('scope').hidden||p.drop
  let u=action(g,p)
  $('use').hidden=!u||watching
  if(u)$('use').textContent=(touch?'':'E  ')+u.label
+ const hide=!!p.down||watching
+ $('roleNow').hidden=hide||!p.drop||!!p.life||g.time>=5.5
+ $('roleNow').textContent=(touch?'':'1–4  ')+classes[p.roleID]+'  ↻'
+ $('plate').hidden=$('trap').hidden=hide||p.drop||!!v||!$('scope').hidden
+ $('plate').disabled=!p.plates||p.shield>=100||!!p.reload||p.hit>0||!!p.fitting
+ $('plate').textContent=p.fitting?'Fitting '+p.fitting.toFixed(1)+'s':(touch?'':'H  ')+'Plate · '+p.plates
+ $('trap').disabled=!p.snares||!!p.fitting
+ $('trap').textContent=(touch?'':'T  ')+'Snare · '+p.snares
+ $('landHeli').hidden=hide||!heli
+ if(heli){
+  $('landHeli').textContent=(touch?'':'X  ')+(v.parked?'Take off':v.landing?'Abort':'Land')+' · '+Math.max(0,Math.round(v.y-terrain(v.x,v.z)))+' m'
+  if(!v.landing&&!v.parked){
+   const ok=landingZone(g,v)
+   $('landHeli').classList.toggle('blocked',!ok)
+   if(!ok)$('guide').textContent='Landing blocked · Move to open snow'
+  }else $('landHeli').classList.remove('blocked')
+ }
+ $('lensZoom').hidden=$('scope').hidden
+ $('lensZoom').textContent=power(p,input)+'×   ↻'
+ $('keys').textContent=heli?'Space climb   ·   C descend   ·   X land / take off   ·   K camera':zoom(p)>=4?'Z or hold right click to scope   ·   Wheel or + / − zoom   ·   K camera   ·   P help':'WASD move   ·   Z aim   ·   G switch   ·   R reload   ·   K camera   ·   M map   ·   P help'
  $('keys').hidden=touch||watching
  $('pad').hidden=$('touch').hidden=!touch||watching||!!p.down
  $('place').textContent=sites.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b).name

@@ -14,7 +14,7 @@ export function district(scene,w,add){
   paint.fillStyle='#151e25';paint.font='900 77px Arial';paint.fillText(('0'+(i+1)).slice(-2),45,100*i+77)
   paint.fillStyle='#f0f6f4';paint.font='bold 66px Arial';paint.fillText(o.name.toUpperCase(),220,100*i+74)
   for(const home of w.homes.filter(a=>dist(o,a)<55)){
-   const y=home.y+2.86
+   home.signAt=pos.length/3;const y=home.y+2.86
    for(const side of [-1,1]){
     const z0=home.z+side*5.34
     const n=pos.length/3
@@ -60,6 +60,7 @@ export function district(scene,w,add){
  }
  const atlas=new T.CanvasTexture(art);atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=4
  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(tris)
+ for(const h of w.homes)if(h.signAt!=null)(h.details??=[]).push([geo.attributes.position,h.signAt,8])
  scene.add(new T.Mesh(geo,new T.MeshBasicMaterial({map:atlas,side:T.DoubleSide})))
  for(const d of w.decks){
   const offset=d.w+.12

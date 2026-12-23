@@ -77,7 +77,7 @@ export function unitInput(g,p,dt,emit){
  if(patient){
   goal=patient;radius=2.1
   // Approach the door instead of pushing into a solid side wall.
-  const h=g.w.homes.find(o=>Math.abs(patient.x-o.x)<6&&Math.abs(patient.z-o.z)<5)
+  const h=g.w.homes.find(o=>o.hp&&Math.abs(patient.x-o.x)<6&&Math.abs(patient.z-o.z)<5)
   if(h&&Math.abs(p.x-h.x)<9.7&&Math.abs(p.z-h.z)<8.7&&patient.y>=h.top-.2&&p.y<h.top-1){
    p.y=h.top;p.x=clamp(p.x,h.x-5,h.x+5);p.z=clamp(p.z,h.z-4,h.z+4)
   }else if(h&&patient.y<h.top-.2&&(Math.abs(p.x-h.x)>6||Math.abs(p.z-h.z)>5)&&Math.abs(p.x-h.x)>1.2){

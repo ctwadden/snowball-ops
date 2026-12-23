@@ -366,3 +366,49 @@ export function equipment(mat,metal,wrap){
 }
 export {T,group,batch,box,orb,edge,bar,cyl,weapon,transport,handle}
 const clamp=(x,a,b)=>Math.min(b,Math.max(x,a))
+
+export function cabin(p){
+ const root=group(p),dash=group(root),mint=0x85f3cc
+ // Hull around a recessed, armoured vision port.
+ box(dash,black,0,.56,-.82,3.4,.43,.24)
+ box(dash,ink,0,.39,-.738,2.75,.087,.12)
+ box(dash,rubber,0,-.5,-.82,3.6,.47,.22)
+ box(dash,steel,0,-.293,-.73,2.5,.07,.17)
+ box(dash,ink,0,-.351,-.673,1.96,.105,.18,-.26)
+ for(const s of [-1,1]){
+  box(dash,ink,.97*s,0,-.79,.44,1.1,.19,0,.22*s,-.15*s)
+  bar(dash,steel,[s*.69,.38,-.75],[s*.815,-.31,-.75],.061,.075)
+  for(let j=-4;j<=4;j++)cyl(dash,steel,j*.16,.374,-.661,.015,.034,.015,pi/2)
+  box(dash,black,s*.414,-.337,-.577,.335,.184,.036,-.21)
+  box(dash,glass,s*.414,-.329,-.549,.286,.14,.024,-.21)
+  for(let j=0;j<10;j++)box(dash,j>7?light:mint,s*(.3+j*.026),-.3,-.534,.018,.037,.01)
+  for(let j=0;j<3;j++){
+   box(dash,steel,s*.394,-.338-j*.013,-.521,.19-.031*j,.006,.008)
+   box(dash,accent,s*(.196+j*.027),-.329,-.54,.018,.034,.013)
+  }
+  for(let j=0;j<7;j++)box(dash,black,s*(.56+j*.019),-.317,-.542,.012,.079,.054,-.23)
+  for(let j=0;j<3;j++)cyl(dash,j===2?accent:steel,s*(.072+j*.052),-.305,-.56,.018,.061,.018,pi/2)
+  for(let j=0;j<8;j++)box(dash,j%3?ink:light,s*(.29+j*.035),.339,-.69,.024,.012,.01)
+ }
+ box(dash,black,0,.347,-.655,.36,.095,.077)
+ for(let j=-5;j<=5;j++)box(dash,j===0?light:mint,.022*j,.331,-.611,.006,j%2?.013:.024,.005)
+ batch(dash)
+ const barrel=group(root,0,-.33,0);root.barrel=barrel
+ cyl(barrel,steel,0,0,-1.83,.104,1.7,.104,pi/2)
+ for(let z of [-1.15,-1.71,-2.12,-2.54])cyl(barrel,z===-2.12?accent:ink,0,0,z,.118,.087,.118,pi/2)
+ batch(barrel)
+ return root
+}
+
+export function dash(p,heli){
+ let g=group(p)
+ for(let s of [-1,1]){
+  if(heli)bar(g,ink,[s*.54,-.45,-.78],[s*.75,.57,-.82],.078)
+  else bar(g,rubber,[0,-.37,-.74],[s*.5,-.31,-.66],.053)
+  box(g,heli?ink:accent,.32*s,-.48,-.8,.48,.15,.28,0,0,s*.14)
+ }
+ box(g,ink,0,-.462,-.781,.384,.284,.22,-.42)
+ box(g,glass,0,-.438,-.67,.294,.182,.033,-.42)
+ for(let i=0;i<11;i++)box(g,i<8?0x75eccc:light,-.12+i*.024,-.391,-.668,.017,.014,.015)
+ batch(g);return g
+}
