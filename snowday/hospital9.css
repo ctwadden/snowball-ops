@@ -1,0 +1,112 @@
+body[data-game="3"]:has(.hospital9) #weather{display:none}
+body[data-game="3"]:has(.hospital9) .top{margin-bottom:7px;padding-bottom:7px}
+.hospital9{--ink:#103852;--mint:#48f0cc;max-width:1120px;margin:auto;font-size:clamp(17px,1.65vw,21px);line-height:1.26}
+.hospital9 h2,.hospital9 h3{font-family:Round;font-weight:bold}
+.hospital9 h2{font-size:clamp(25px,3vw,36px)}
+.hospital9 h3{font-size:1.13em}
+.hospital9 button{font-weight:bold;min-height:48px;padding:9px 13px;font-size:inherit}
+.hospital9 small{display:block;font-size:.83em;line-height:1.2;font-weight:400}
+.hospital9 h2 small{display:inline;font-size:.6em}
+.nav9,.checks9,.beds9,.hospital9 footer,.hero9,.cash9,.walk9{display:flex;align-items:center;gap:10px}
+.hospital9 .nav9 button{background:#174863;color:white;border:1px solid #78ccdc80}
+.hospital9 .nav9 .active9{background:var(--mint);color:#063745}
+.cash9{margin-left:auto;font-size:1.13em;font-weight:bold;color:#ffe08a;gap:5px}
+.beds9{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0 14px}
+.hospital9 .bed9{gap:10px;justify-content:flex-start;text-align:left;background:white;color:var(--ink);padding:8px 11px;align-self:stretch}
+.bed9 i{flex:none;width:7px;border-radius:8px;align-self:stretch}
+.hospital9 .bed9:disabled{opacity:1;background:#cee3e9;color:#244353}
+.bed9 small{margin-top:3px}
+.hero9{justify-content:space-between;padding:18px 22px;background:linear-gradient(90deg,#002839f5,#06304bd6 56%,#0d3b5090),url(central.webp) center 57% / cover;border:1px solid #6fadb788;border-radius:19px}
+.hero9 b,.eyebrow9{letter-spacing:.08em;font-size:.76em;font-weight:bold;color:var(--mint)}
+.hero9 h2{margin:6px 0}
+.hero9 strong{text-align:center;font-size:1.4em;white-space:nowrap}
+.hero9 strong small{font-size:.58em}
+.queue9{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(17%,184px),1fr));gap:12px;margin:14px auto}
+.hospital9 .kid9{background:white;color:var(--ink);overflow:hidden;display:flex;flex-direction:column;gap:0;padding:0;max-width:340px;align-items:stretch;justify-content:flex-start;text-align:left;font-weight:400;line-height:1.23;border:2px solid #d9f5ff}
+.face9{display:block;width:100%;aspect-ratio:1;background:center/cover;flex:none}
+.kid9 b{display:block;font-size:1.24em;margin-bottom:4px;color:#006a75}
+.kid9 span+span{padding:10px 12px 16px}
+.kid9:hover{border-color:var(--mint)}
+.note9,.line9,.guide9{padding:10px 15px;background:#fff2c5;color:#573900;border-radius:12px;margin:8px 0;font-weight:bold}
+.line9,.guide9{background:#0c354c;color:#e1fdff}
+.checks9{margin:10px auto;flex-wrap:wrap}
+.hospital9 .bell9,.hospital9 .nav9 .bell9{background:#ffe394;color:#533302}
+.hospital9 .bell9:disabled{opacity:1;background:#efe8d0}
+.ready9{background:#086854;color:white;border-radius:6px;padding:1px 6px}
+.hospital9 footer{justify-content:space-between;font-size:.83em;margin:12px 0;color:#d1e8ec}
+.hospital9 .small9{min-height:43px;background:#0b3449;color:#e2f5ff}
+.bedside9{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);align-items:center;gap:16px;max-width:1020px;margin:auto}
+.person9,.hospital9 .playArea{width:min(100%,max(355px,61dvh));margin:auto;overflow:hidden;border-radius:20px;border:3px solid #b3dae1;box-shadow:0 7px 26px #00172866;position:relative}
+.person9 .face9{animation:breathe9 4s ease-in-out infinite;transform-origin:center bottom}
+@keyframes breathe9{50%{transform:scale(1.018)}}
+.board9{position:absolute;bottom:0;width:100%;padding:0 8px 11px;background:linear-gradient(transparent,#051a2df5 33%)}
+.board9 .pulseTrace{width:100%;height:37px}
+.read9{display:flex;justify-content:space-around;gap:4px;text-align:center;font-size:.83em}
+.read9 b{display:block;font-size:1.3em;color:var(--mint)}
+.read9 div:nth-child(2) b{color:#ffbf88}
+.read9 div:nth-child(3) b{color:#85d6ff}
+.chart9{display:grid;gap:10px;padding:clamp(15px,2vw,24px);color:var(--ink);border-radius:20px;background:#fbfdff;box-shadow:0 8px 25px #00142833}
+.chart9 .note9{margin:0}
+.eyebrow9{color:#036a69}
+.hospital9 .chart9 button{background:#dff2fb;color:#0d465e;border:1px solid #b6d6e2;box-shadow:0 2px 0 #a6cddc}
+.chart9 button.test9{justify-content:flex-start;padding:5px 12px}
+.hospital9 .instrument{width:45px}
+.chart9 .pick9{justify-content:space-between}
+.hospital9 .go9{background:#006d60!important;color:white!important}
+.hospital9 .red9{background:#b6233f!important;color:white!important}
+.find9{background:#d2f9ea;color:#074f45;border-radius:10px;padding:10px}
+.grid9{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.chart9 .grid9 button{flex-direction:column;padding:10px 5px;min-height:60px}
+.step9{border-left:4px solid #4faeac;padding-left:10px}
+.tool9 .face9{position:absolute;inset:0}
+.tool9 .model2{background:url(pad9.webp) center/cover}
+.rounds9{position:relative;border-radius:19px;overflow:hidden;background:#082735 url(hall9.webp) center/100% 100%}
+.rounds9 canvas{display:block;width:100%;max-height:65dvh;touch-action:none}
+.hospital9 .door9{position:absolute;flex-direction:column;color:white;background:#006a61;border:2px solid white;top:50%;width:27%;left:15%;transform:translate(-50%,-50%);padding:12px 2px;gap:4px}
+.hospital9 .door1{left:85%;background:#185ea6}
+.hospital9 .door2{left:50%;background:#a52548}
+.walk9{position:absolute;bottom:4%;justify-content:center;width:100%}
+.walking9 button{opacity:0;pointer-events:none}
+.summary9{max-width:780px;margin:auto}
+.summary9>div{display:flex;align-items:center;gap:12px}
+.summary9 b{margin-left:auto;color:#007254}
+.summary9 .face9{width:60px;border-radius:50%}
+@media(max-width:860px){
+ .hospital9{font-size:17px}
+ .queue9{grid-template-columns:repeat(3,1fr)}
+ .bedside9{gap:11px;grid-template-columns:1fr 1.13fr}
+ .hospital9 .bed9{gap:6px;padding:7px}
+ .chart9{gap:8px;padding:14px}
+ .chart9 .grid9{grid-template-columns:1fr 1fr}
+ .hero9{padding:14px}
+ .nav9{flex-wrap:wrap;gap:6px}
+ .hospital9 .nav9 button{padding:8px}
+}
+@media(orientation:portrait) and (min-width:640px){
+ .bedside9:has(.playArea){grid-template-columns:1fr}
+ .hospital9 .playArea{width:min(100%,50dvh)}
+ .bedside9:has(.playArea) .chart9{grid-template-columns:1fr 1fr;align-items:center;gap:7px}
+ .bedside9:has(.playArea) .chart9 :is(p,.note9){grid-column:1/-1}
+ .bedside9:not(:has(.playArea)) .chart9{font-size:19px}
+}
+@media(max-width:639px){
+ .bedside9{display:flex;flex-direction:column}
+ .chart9,.person9{width:100%}
+ .person9{display:flex;align-items:center;background:#062b40}
+ .person9 .face9{width:33%}
+ .board9{position:static}
+ .board9 .pulseTrace{height:27px}
+ .read9{font-size:12px}
+ .queue9{grid-template-columns:repeat(2,1fr);gap:8px}
+ .hero9 strong,.cash9 span,.bed9 i,.hero9 b{display:none}
+ .beds9{gap:5px;margin-bottom:8px}
+ .hospital9 .bed9{font-size:15px}
+ .hospital9 .door9{font-size:14px;width:30%}
+ .walk9{gap:5px}
+ .walk9 button{font-size:15px;padding:5px;min-height:41px}
+ .rounds9 canvas{height:320px}
+ .hospital9 footer{flex-direction:column}
+ .hospital9 .playArea{width:min(100%,49dvh)}
+ .nav9 .bell9{order:4;width:100%}
+}
+@media(prefers-reduced-motion:reduce){.person9 .face9{animation:none}}
