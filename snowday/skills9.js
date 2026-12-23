@@ -118,7 +118,21 @@ if(type==='lungs'){
  pts.forEach((p,i)=>{if(i<j)dot(...p,14,teal,white);else if(i===j)ring(p,yellow,34)})
  if(drag){
  line([pt[0]+80,508],pt,navy,10);dot(...pt,27,'#aec5ca',white,3);dot(...pt,21,navy);dot(...pt,16,'#628093')
- if(near(pt,a,40)){amount+=dt}else amount=0
+ if(near(pt,a,40)){
+ if(!amount&&g.hospital9&&sound&&(now-tapAt>1200||tapAt<0)){tapAt=now
+  try{
+   audio??=new AudioContext()
+   let n=audio.createBuffer(1,Math.floor(audio.sampleRate*1.25),audio.sampleRate),data=n.getChannelData(0),soft=0
+   for(let k=0;k<data.length;k++){
+    let sec=k/audio.sampleRate
+    soft=soft*.82+(Math.random()-.5)*.18
+    data[k]=Math.sin(Math.PI*k/data.length)**2*(soft*.58+(wheeze?.045*Math.sin(6.283*(530*sec-53*sec*sec)):0))
+   }
+   let src=audio.createBufferSource();src.buffer=n;src.connect(audio.destination);src.start()
+  }catch{}
+ }
+ amount+=dt
+ }else amount=0
  }else amount=0
  box(19,15,462,62,'#08243edf');if(!amount)text('Breathing monitor',250,45,19);else if(amount>660)text(wheeze?'Whistling sound':'Air moving',250,109,19,navy)
  for(let i=0;i<420;i++){let q=i/420;line([40+i,47],[40+i,47+Math.sin(i*.78)*Math.sin(q*6.28)*Math.min(1,amount/700)*22*(wheeze?1:Math.sin(i*.094))],teal,2)}
@@ -148,7 +162,7 @@ else if(['temp','call','sensor'].includes(type)){
  let call=type==='call',sensor=type==='sensor'
  if(sensor&&!state){marker(...target);let [x,y]=drag?pt:target[0];box(x-43,y-26,86,52,'#268fff');box(x-28,y-17,56,34,navy);text('O₂',x,y,19);label('Slide the clip onto the fingertip');hint('Attach clip')}
  else{
- let a=call?[250,333]:sensor?[250,304]:[250,80],r=call?64:43
+ let a=call?[250,333]:sensor?[250,304]:[250,g.hospital9?111:80],r=call?64:43
  if(call){dot(...a,79,red,white,6);text('CALL',...a,36);label('Hold for the emergency team')}
  else if(sensor){box(211,22,80,48,blue);text('O₂',250,46);box(28,210,444,158,navy,22);let x=250+Math.sin(t*.002)*98;dot(x,290,47,teal,white,4);a=[x,290];label('Follow the moving signal with your finger')}
  else{ring(a,teal);label('Keep the thermometer on the forehead');if(drag){line(pt,[pt[0]+113,pt[1]-68],white,22);dot(...pt,10,blue)}}

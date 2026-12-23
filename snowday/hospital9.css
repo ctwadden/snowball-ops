@@ -110,3 +110,7 @@ body[data-game="3"]:has(.hospital9) .top{margin-bottom:7px;padding-bottom:7px}
  .nav9 .bell9{order:4;width:100%}
 }
 @media(prefers-reduced-motion:reduce){.person9 .face9{animation:none}}
+
+@keyframes settle9{from{pointer-events:none}to{pointer-events:none}}
+.hospital9 .settle9 button{animation:settle9 .32s step-end}
+.hospital9 .door9:disabled{opacity:.93;background:#29485b}

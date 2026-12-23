@@ -131,6 +131,7 @@ function portrait9(i,smile=false){
  return '<span class="face9" role="img" aria-label="'+kids[i]+'" style="background-image:url('+(state?state+'9':'child'+i)+'.webp);'+(state?'background-size:302% 202%;background-position:'+[0.3,50,99.7][i%3]+'% '+(i<3?0.5:99.5)+'%':'')+'"></span>'
 }
 const button9=(label,t,v=0,c='',off=false)=>btn(label,"act('"+t+"',"+(typeof v==='string'?"'"+v+"'":v)+")",c,'',off)
+const occupancy9=r=>g.opened[r]?'Open bed':'Full · transfer signed'
 function tray9(u){
  let result=Object.keys(u.orders).filter(n=>!u.read.includes(+n)).sort((a,b)=>u.orders[a]-u.orders[b])
  return result.length?tests9[result[0]]+' '+countdown9(u.orders[result[0]]):u.review?'Sign chart':u.treated?'Check again':u.plan?'Give care':'Read chart'
@@ -142,14 +143,14 @@ function nav9(){
  '<span class="cash9">'+icon('star')+' '+g.score+' <span>coins</span></span></header>'+
  '<div class="beds9">'+wards9.map((label,r)=>{
  let u=bed9(r),line=g.list.filter(x=>x.stage==='line'&&case9(x).room===r)
- return button9('<i style="background:'+roomInk[r]+'"></i><span>'+label+(u?' · '+name9(u):'')+'<small>'+(u?tray9(u):g.opened[r]?'Open bed':'Full · transfer signed')+(line.length?' + '+line.length+' waiting':'')+'</small></span>','walk',r,'bed9',!u||!!urgent9())
+ return button9('<i style="background:'+roomInk[r]+'"></i><span>'+label+(u?' · '+name9(u):'')+'<small>'+(u?tray9(u):occupancy9(r))+(line.length?' + '+line.length+' waiting':'')+'</small></span>','walk',r,'bed9',!u||!!urgent9())
  }).join('')+'</div>'
 }
 function note9(){return g.msg?'<div class="note9" role="status">'+g.msg+'</div>':''}
 function triage9(){
  let waiting=waiting9(),line=g.list.filter(u=>u.stage==='line'),checks=g.list.filter(u=>u.stage==='check')
  let full=wards9.every((_,r)=>bed9(r)||!g.opened[r])
- let top='<div class="hero9"><div><b>SNOWFALL CHILDREN’S HOSPITAL</b><h2>'+(waiting.length?(full?'Full ER · Who needs you first?':'Who needs you next?'):'Time for rounds')+'</h2><p>'+(waiting.length?'Tap a child. Look and read. Check breathing and signs of danger first.':g.list.some(x=>x.stage==='bed')?'Tap a room to see a patient. A nurse watches children who wait.':'Read the updates below when they are ready.')+'</p></div><strong>'+g.done+' / 6<small>cared for</small></strong></div>'
+ let top='<div class="hero9"><div><b>SNOWFALL CHILDREN’S HOSPITAL</b><h2>'+(waiting.length?(full?'Full ER · Who needs you first?':'Who needs you next?'):'Time for rounds')+'</h2><p>'+(waiting.length?'Tap the child who needs help first. Look at each face and read the clues.':g.list.some(x=>x.stage==='bed')?'Tap a room to see a patient. A nurse watches children who wait.':'Read the updates below when they are ready.')+'</p></div><strong>'+g.done+' / 6<small>cared for</small></strong></div>'
  return top+note9()+(checks.length?'<div class="checks9">'+checks.map(u=>button9('Follow up · '+name9(u)+' '+countdown9(u.due),'follow',u.i,'bell9',u.due>g.now)).join('')+'</div>':'')+
  '<div class="queue9">'+waiting.map(u=>button9(portrait9(u.i)+'<span><b>'+name9(u)+'</b>'+case9(u).clue+(u.called?'<small>Team here</small>':'')+'</span>','choose',u.i,'kid9')).join('')+'</div>'+
  line.map(u=>'<p class="line9">'+name9(u)+(case9(u).room===2?' has an emergency team while waiting for ':' waits with a nurse for ')+wards9[case9(u).room]+'. See '+name9(bed9(case9(u).room))+' to free the bed.</p>').join('')+
@@ -174,7 +175,7 @@ function intake9(u){
  let d=case9(u),checked=u.checked.length
  if(g.view==='handoff')return bedside9(u,'<h3>'+wards9[d.room]+' is full</h3><p>A team stays with '+name9(u)+'. Move the child already in this bed. The doctor signed this order.</p><p class="find9">'+['Sam can go home with Dad.','Jo needs to wake up in recovery.','Ari needs the ICU for constant care.'][d.room]+'</p><h3>Send '+['Sam','Jo','Ari'][d.room]+' to…</h3>'+dest9('transfer'))
  return bedside9(u,'<p>'+d.clue+'</p>'+(d.room===2&&!u.called?'<h3>Get help now!</h3><p>Call before you take any readings.</p>'+button9('Call emergency team','help',0,'red9'):checked<3?'<h3>Take three readings · '+checked+'/3</h3>'+['pressure','temp','pulse'].map((k,i)=>button9(toolPic([2,1,0][i])+signs9[i]+(u.checked.includes(k)?' ✓':''),'vital',k,'test9',u.checked.includes(k))).join(''):
- '<h3>Where should '+name9(u)+' go?</h3>'+wards9.map((n,r)=>button9(n+'<small>'+['Small skin injuries','Scan and treatment','Emergency team'][r]+(bed9(r)?' · Join line':g.opened[r]?' · Open':' · Full')+'</small>','assign',r,'pick9')).join('')))
+ '<h3>Where should '+name9(u)+' go?</h3>'+wards9.map((n,r)=>button9(n+'<small>'+['Small skin injuries','Scan and treatment','Emergency team'][r]+(bed9(r)?(r===2?' · Spare bay':' · Join line'):g.opened[r]?' · Open':' · Full')+'</small>','assign',r,'pick9')).join('')))
 }
 const mix9=(a,u)=>a.map((_,i)=>a[(i+u.seed)%a.length])
 function chart9(u){
@@ -219,7 +220,7 @@ function end9(){
 function hall9(){
  return '<section class="rounds9"><canvas width="1280" height="720" aria-label="Hospital hallway"></canvas>'+wards9.map((w,r)=>{
   let u=bed9(r)
-  return btn(w+'<small>'+(u?name9(u)+' · '+tray9(u):'No patient')+'</small>','walk9('+r+')','door9 door'+r,'',!u)
+  return btn(w+'<small>'+(u?name9(u)+' · '+tray9(u):occupancy9(r))+'</small>','walk9('+r+')','door9 door'+r,'',!u)
  }).join('')+'<div class="walk9">'+btn('←','step9(-1)','')+btn('Step forward','step9(2)')+btn('Back','step9(-2)')+btn('→','step9(1)')+'</div></section><p class="guide9">Tap a door to walk in. Use the arrows or drag to look around.</p>'
 }
 let walk9,step9
@@ -298,6 +299,7 @@ function shiftView9(){
  let body=v==='triage'?triage9():v==='intake'||v==='handoff'?intake9(u):v==='work'?work9(u):v==='chart'?chart9(u):v==='hall'?hall9():v==='film'?'<div class="bedside9">'+film(g)+'<div class="chart9"><h2>Read the X-ray</h2>'+note9()+'<p>Tap the part with a dark zigzag across the bone. A bone doctor checks the result.</p>'+button9('Back to chart','chart')+'</div></div>':v==='follow'?follow9(u):end9()
  frame('<section class="hospital9">'+(v==='end'?'':nav9())+body+'</section>')
  if(v==='work')procedure(g.skill)
+ if(v==='intake'&&u.checked.length)$('.chart9').classList.add('settle9')
  if(v==='hall')initHall9()
  if(v==='end')win()
  timers9()
