@@ -1,0 +1,42 @@
+.familyBtn{font-size:clamp(21px,2.7vw,27px);min-height:60px}
+.family{max-width:1060px}.roomCards{display:grid;grid-template-columns:1fr 1.25fr;align-items:center;gap:20px;min-height:calc(100dvh - 112px);padding:14px 0}
+.familyRoster{display:grid;gap:11px}.familyRoster .num{font-size:clamp(43px,6vw,72px);line-height:1}.familyRoster h3{font-size:clamp(17px,2.1vw,23px)}.familySeat{display:flex;align-items:center;justify-content:space-between;background:#e5f4ff;border-radius:16px;padding:8px 10px;gap:6px;min-height:52px}.familySeat b{font-size:21px}.familySeat .kick{font-size:14px;padding:7px 10px;color:#802446;background:white;min-height:37px}.familySeat small{font-size:16px}
+.familyChoice{gap:16px}.familyGames{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;gap:15px}
+.familyGame{position:relative;display:flex;flex-flow:column;padding:0 0 8px;overflow:hidden;gap:7px;background:#dff1ff;min-height:100px;font-size:clamp(17px,2.05vw,23px)}
+.familyGame img{width:100%;height:clamp(75px,16dvh,158px);object-fit:cover;object-position:center 40%}
+.familyGame small{font:16px Round;display:block}.selectedGame{background:#ffe57d;box-shadow:0 4px #e49018}
+#invite7{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);padding:17px 22px;border:4px solid white;background:#123469;display:flex;align-items:center;justify-content:space-between;gap:20px;box-shadow:0 0 0 100vmax #04254380,0 4px 20px #0124;border-radius:24px;width:min(93vw,720px);z-index:5000}#invite7 b{font:26px Pop;color:#ffe35a}#invite7 p{font-size:17px}#invite7 button{font-size:20px}
+.guided{max-width:min(1130px,calc(153dvh - 116px));margin:auto}.kidStats{display:flex;align-items:center;justify-content:space-between;gap:8px;font:clamp(19px,2.35vw,27px) Pop;margin-bottom:15px;text-shadow:0 2px 3px #022959}
+.kidStats>div{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.kidStats span{display:inline-flex;align-items:center;background:#092b58eb;padding:8px 13px;font:clamp(16px,1.85vw,21px) Round;border-radius:15px}.kidStats .turnKid{color:#4b2600;background:#ffe471;text-shadow:none}
+.kidMain{display:grid;grid-template-columns:minmax(0,1.52fr) minmax(330px,1fr);align-items:center;gap:20px;container-type:inline-size}
+.kidPanel{grid-area:1/2;display:flex;flex-direction:column;align-items:stretch;gap:12px;padding:18px}
+.kidPanel h2{font-size:clamp(28px,3vw,37px)}.kidPanel p,.otherClue{font-size:clamp(18px,2vw,22px);line-height:1.22}.guideTitle{font:clamp(22px,2.7vw,30px) Pop;border-radius:14px;color:white;background:#06725e;padding:10px}
+.kidActions{display:flex;flex-flow:column;gap:13px}.kidActions:empty{display:none}
+.kidQuestion,.kidFound{min-height:clamp(68px,9.5dvh,100px);padding:10px 12px;font:clamp(21px,2.32vw,28px) Round;line-height:1.1}
+.kidQuestion{background:#e4f3ff;text-align:left;justify-content:flex-start;box-shadow:0 4px #97c8ed;border:2px solid #b3d9ff}
+.kidQuestion span{font-size:1.2em}
+.kidQuestion:first-child{background:#ffe37d;border-color:#ffda62;box-shadow:0 4px #f4af2a;color:#482d08}.kidAnswer{border-radius:14px;text-align:center;line-height:1.2;font:clamp(19px,2vw,23px) Round;padding:10px;background:#ffeadf;color:#973415}
+.kidAnswer.yes{color:#00634a;background:#d3fbe7}.kidAnswer b{font:1.18em Pop}.kidLeft{font:clamp(20px,2vw,25px) Pop;color:#1854a1}
+.kidRack{grid-template-columns:repeat(4,minmax(0,1fr));width:min(100%,calc(108dvh - 153px));margin:auto;gap:1.15cqw .85cqw;padding:13px;border-width:8px;background:linear-gradient(#134675,#0e345f);border-radius:26px}
+.kidRack .flipper{aspect-ratio:.83;border-radius:2cqw}.kidRack .flipper:before{font-size:9cqw}
+.kidRack .tilefront{border-radius:1.8cqw}.kidRack .tilefront span{font:4.15cqw/1.12 Pop}.kidRack .flipper.folded .tilefront{transform:rotateX(-89deg)}.kidRack .hinge{height:1.45cqw}
+.kidRack .finalKid{outline:6px solid #ffe367;z-index:1;box-shadow:0 0 24px 10px #ffc231a6}
+.kidWin{width:min(94vw,440px)}.prize{width:min(47vw,29dvh);border:7px solid #ffd758;box-shadow:0 5px #dd8524;border-radius:24px;overflow:hidden}
+@media(max-aspect-ratio:6/5){
+ .kidStats{flex-wrap:wrap;justify-content:center;margin-bottom:10px}
+ .kidMain{display:flex;flex-direction:column;gap:16px}.kidPanel{width:min(100%,850px);padding:12px;gap:9px;display:grid;grid-template-columns:auto 1fr;align-items:center}
+ .guideTitle{font-size:22px}.kidPanel h2{font-size:26px}.kidPanel p{font-size:19px}.kidActions,.kidPanel p,.kidAnswer,.otherClue{grid-column:1/-1}.kidActions{flex-flow:row;gap:10px}
+ .kidQuestion,.kidFound{flex:1;font-size:clamp(18px,2.8vw,24px);padding:10px 7px;justify-content:center;text-align:center;min-height:80px}.kidQuestion{flex-direction:column;gap:4px}.kidQuestion span{font-size:22px}
+ .kidRack{width:min(92vw,61dvh);gap:1.45cqw}.kidLeft{display:none}.kidAnswer,.otherClue{padding:6px;font-size:19px}
+ .roomCards{grid-template-columns:1fr;gap:20px;max-width:680px;margin:auto;min-height:auto}
+ .familyRoster{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.familyRoster>:not(.familySeat){grid-column:1/-1}.familyGame img{height:clamp(75px,11vh,130px)}.familyChoice{gap:11px}
+}
+@media(max-width:680px){
+ .familyRoster{display:flex;flex-flow:column}.familyChoice{padding:12px}.familyGames{gap:9px}.familyGame small{font-size:13px}#invite7{flex-flow:column;gap:10px;text-align:center;padding:10px}
+ .kidMain{display:flex;flex-direction:column;gap:10px}.kidPanel{width:100%;gap:8px;padding:9px}.kidPanel h2{font-size:21px}.guideTitle{font-size:18px;padding:7px}.kidPanel p,.otherClue,.kidAnswer{font-size:16px}
+ .kidStats span{font-size:14px;padding:5px}.kidStats>div{gap:4px}.kidStats{justify-content:center;flex-wrap:wrap}.kidQuestion{font-size:16px;min-height:64px;padding:5px 4px}.kidActions{gap:6px}
+ .kidRack{width:100%;gap:2vw;padding:7px;border-width:5px}.kidRack .tilefront span{font-size:4.5cqw}
+ .top .sun{font-size:14px;padding:7px}body[data-game="1"] .top h1{font-size:19px}body[data-game="1"] .top{margin-bottom:10px}
+}
+@media(max-height:600px) and (min-aspect-ratio:6/5){.guided{max-width:100%}.kidRack{width:100%}.kidQuestion{min-height:54px;font-size:18px}.kidPanel{gap:8px;padding:10px}}
+body[data-viewer=true]:is([data-game="0"],[data-game="3"]) .game > :not(.top){pointer-events:none}body[data-viewer=true] .game>.top .sun{font-size:16px}
