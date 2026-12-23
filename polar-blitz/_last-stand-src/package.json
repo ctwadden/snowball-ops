@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "esbuild main.js --bundle --minify --target=es2020 --legal-comments=inline --outfile=../last-stand/arena.js",
-    "test": "node test.mjs && node reconnect.mjs && node guest.mjs && node expedition.mjs && node frontier.mjs && node operations-test.mjs"
+    "test": "node test.mjs && node reconnect.mjs && node guest.mjs && node expedition.mjs && node frontier.mjs && node operations-test.mjs && node alpine-test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

@@ -1,3 +1,5 @@
+import {launcher} from './avalanche-ui.js'
+import {friendly} from './alpine.mjs'
 import {preload,playEffect} from './sound.js'
 import {packPanel,orderPanel} from './fieldkit.js'
 import {power,zoom,guns,describe} from './armory.mjs'
@@ -21,6 +23,8 @@ let controls=[],input={},held=new Set(),pointers=new Map(),fire=new Set(),pad=nu
 const guide=`<p><strong>Loot</strong> · Use E or tap the prompt near green crates and fallen players. Everything goes into Pack (B). Select a weapon, customize its sight, muzzle, magazine and rounds, then Equip. Only one player can claim a pack.</p>
 <p><strong>Orders</strong> · Tap Orders (V) to drop a medic, raider and gunner. Mark the map first to direct Attack or Cover. Use Protect to regroup. A team shares one unit. Online matches continue while menus are open.</p>
 <p><strong>Drive</strong> · Steer with the stick relative to the camera. Release to coast. Low (C) toggles brakes, Run (Shift) boosts a sled. Helicopters climb on Jump (Space) and descend on Low (C). X or Land settles onto open snow. X again aborts or takes off. Wait for Exit before pressing E to leave safely. K switches cockpit and chase views.</p><p>Land in Kestrel Basin. Choose a drop zone. Second Chance gives you one return flight during the first 60% of a round. In squads stand within 4 m of a fallen friend for 2.5 seconds to revive. The last player or allied squad alive wins. Choose a starter in the planner or press 1–4 during the initial drop. Fit spare plates with H (+50 up to 100). Stay out of combat for 1.8 seconds. Crates refill plates and traps. T places a snare. Three direct tank or rocket hits collapse a house. Wounded players leave tracks for 12 seconds. Bots hold fire against players for 45 seconds on Easy or 25 on Regular. Orange dashes mark the next circle. The blue wall damages you outside it.</p>
+<p><strong>Flare wire · 8</strong> Face along a path. The wire stretches up to 4 m to either side, arms after 1.4 seconds and lasts 90 seconds. An enemy crossing launches a gold flare. The last position stays on your squad radar for 12 seconds. A red pulse shows unsuppressed gunfire for 4 seconds within 240 m or 6 seconds within 420 m for loud weapons. Edge arrows indicate distant shots.</p>
+<p><strong>Avalanche</strong> Open the map with M. Choose a letter and Fire rocket. Evacuate the highlighted pass or get to high ground. Snow starts sliding after 4 seconds, slows movement and clears after 37 seconds. One launch per team every 90 seconds.</p>
 <p><strong>Map</strong> · M or tap the radar. Tap the map to share a waypoint for 60 seconds. Scan (Q) reveals nearby enemy positions for 7 seconds. Collect an amber drop for 100 armor and a fresh scan. Reach a tower or crane and use Ascend. Jump down to deploy a parachute. H helicopter, T tank, S sled, + health and armor. Red dots show nearby gunfire.</p>
 <p><strong>Move</strong> · WASD or arrows, Shift sprint, Space jump, C crouch. Drag to look. E enters a vehicle, takes a supply or climbs a building. Walk off the edge to drop. Helicopters climb automatically. Exit in flight to parachute.</p>
 <p><strong>Fight</strong> · Click or F to fire, hold right-click or toggle Z to aim. Scroll or use + / − to zoom with a 4× or stronger optic. On touch tap Aim, then the magnification. G cycles weapons, R reloads. A Lynx headshot eliminates an exposed opponent. K changes view. P pauses solo play.</p>
@@ -48,7 +52,7 @@ function beep(f,end,duration,gain=.075,kind='sine'){
 }
 function release(){
  clickOrigin=null;held.clear();fire.clear();pointers.clear();pad=null
- Object.assign(input,{role:null,land:false,trap:false,plate:false,config:null,trigger:false,order:null,s:0,m:0,run:false,fire:false,scan:false,mark:null,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
+ Object.assign(input,{wire:false,slide:0,role:null,land:false,trap:false,plate:false,config:null,trigger:false,order:null,s:0,m:0,run:false,fire:false,scan:false,mark:null,aim:false,low:false,jump:false,use:false,swap:false,reload:false})
  resetStick();next=0
  for(let id of ['aim','run','duck'])$(id).classList.remove('live')
 }
@@ -72,9 +76,11 @@ function menu(){
  paused=true;document.exitPointerLock?.()
  panel(solo?'Paused':'Match in progress',(solo?'':'<p>The match continues while this menu is open.</p>')+button('resume','Resume',true)+button('manual','Field guide')+button('sound',muted?'Sound off':'Sound on')+button('mode','Graphics · '+$('detail').selectedOptions[0].text)+button('controls',touch?'Touch controls on':'Touch controls off')+button('leave','Leave match'),{resume,manual:()=>showGuide(menu),sound:()=>{muted=!muted;menu()},mode:()=>{$('detail').selectedIndex=($('detail').selectedIndex+1)%3;resize();menu()},controls:()=>{touch=!touch;menu()},leave:home})
 }
+const slideMenu=launcher(id=>{toggleMap();input.slide=id;next=0})
 function toggleMap(){
  if(!g||paused||over)return
  const chosen=input.mark;release();input.mark=chosen;$('map').hidden=!$('map').hidden
+ slideMenu(g,g.players[me],!$('map').hidden)
  if(!$('map').hidden)document.exitPointerLock?.();else lock()
 }
 $('chart').onclick=$('closeMap').onclick=toggleMap
@@ -189,8 +195,9 @@ function receive(m,i){
   if(Number.isInteger(m.c.order)&&orders[m.c.order])u.order=m.c.order
   if(m.c.config&&Array.isArray(m.c.config.builds)&&m.c.config.builds.length===guns.length)u.config=m.c.config
   if(m.c.mark&&Number.isFinite(m.c.mark.x)&&Number.isFinite(m.c.mark.z))u.mark={x:clamp(m.c.mark.x,-396,396),z:clamp(m.c.mark.z,-396,396)}
+  if(Number.isInteger(m.c.slide)&&m.c.slide>0&&m.c.slide<=6)u.slide=m.c.slide
   if(Number.isInteger(m.c.role))u.role=m.c.role
-  for(let key of ['use','swap','jump','reload','scan','plate','land','trap'])u[key]||=!!m.c[key]
+  for(let key of ['use','swap','jump','reload','scan','plate','land','trap','wire'])u[key]||=!!m.c[key]
   controls[i]=u
  }
 }
@@ -216,7 +223,7 @@ function launch(cfg){
   view??=renderer($('world'));view.init(g);resize();baseMap(g.w)
   $('home').hidden=$('veil').hidden=$('map').hidden=true;$('hud').hidden=false;$('voice').hidden=solo
   $('impact').hidden=true;$('direction').hidden=true
-  recent=next=acc=mapAt=0;ping=last=performance.now();notice(a.name+' · '+(touch?'Slide left thumb to move · Drag right to look':'Move with WASD or arrows'))
+  recent=next=acc=mapAt=0;ping=last=performance.now();notice(a.name+' · '+(touch?'Slide left thumb to move · Drag right to look':'WASD move · M avalanche map · 8 flare wire'))
   beep(260,730,.33);lock()
  }catch(err){console.error(err);fail('Could not open the 3D scene. Check WebGL 2 support and try refreshing.')}
 }
@@ -244,7 +251,7 @@ const tap=k=>{
  if(k==='land'){input.low=false;$('duck').classList.remove('live')}
  input[k]=true;next=0}
 const toggle=(k,id)=>$(id).classList.toggle('live',input[k]=!input[k])
-for(let [id,k] of [['landHeli','land'],['plate','plate'],['trap','trap'],['scan','scan'],['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
+for(let [id,k] of [['wire','wire'],['landHeli','land'],['plate','plate'],['trap','trap'],['scan','scan'],['jump','jump'],['kit','swap'],['use','use'],['load','reload']])$(id).onclick=()=>tap(k)
 for(let [id,k] of [['run','run'],['duck','low'],['aim','aim']])$(id).onclick=()=>toggle(k,id)
 function resetStick(){
  const b=$('pad')
@@ -325,7 +332,7 @@ addEventListener('keydown',e=>{
  held.add(e.code);next=0
  if(/^Digit[1-4]$/.test(e.code)&&g.players[me].drop)input.role=Number(e.code.at(-1))-1
  if(!e.metaKey&&!e.ctrlKey&&['Equal','Minus','NumpadAdd','NumpadSubtract'].includes(e.code))magnify(['Equal','NumpadAdd'].includes(e.code)?1:-1)
- const k={KeyX:'land',KeyH:'plate',KeyT:'trap',KeyF:'trigger',KeyQ:'scan',Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
+ const k={Digit8:'wire',KeyX:'land',KeyH:'plate',KeyT:'trap',KeyF:'trigger',KeyQ:'scan',Space:'jump',KeyG:'swap',KeyR:'reload',KeyE:'use'}[e.code]
  if(k){e.preventDefault();tap(k)}
  if(e.code==='KeyB')fieldPanel(false)
  if(e.code==='KeyV')fieldPanel(true)
@@ -338,17 +345,23 @@ function read(){
  const k=n=>Number(held.has(n))
  return {...input,touch,m:input.m+k('KeyW')-k('KeyS')+k('ArrowUp')-k('ArrowDown'),s:input.s+k('KeyD')-k('KeyA')+k('ArrowRight')-k('ArrowLeft'),fire:input.fire||fire.size>0||!!k('KeyF'),run:input.run||k('ShiftLeft')||k('ShiftRight')}
 }
-function spend(o){o.role=null;o.land=o.plate=o.trap=false;o.order=o.config=null;o.trigger=false;o.mark=null;o.scan=o.jump=o.reload=o.swap=o.use=o.fire=false}
+function spend(o){o.slide=0;o.wire=false;o.role=null;o.land=o.plate=o.trap=false;o.order=o.config=null;o.trigger=false;o.mark=null;o.scan=o.jump=o.reload=o.swap=o.use=o.fire=false}
 function effects(p){
  for(const e of g.events){
   if(e.id<=recent)continue
   recent=e.id;view.burst(e)
   if(e.i===me){
+   if(e.k==='wired')notice('Flare wire set · Arms in 1.4s')
+   if(e.k==='noWire')notice('Wire unavailable · Find level ground')
+   if(e.k==='launched')notice('Avalanche rocket fired')
+   if(e.k==='noSlide')notice('Route unavailable · Check map')
    if(e.k==='denied')notice('Landing blocked · Move to flat open snow')
    if(e.k==='plated')notice('Plate fitted · '+p.shield+' armor')
    if(e.k==='set')notice('Snare deployed · Arms in 1.4 s')
    if(e.k==='structure')notice(e.left?'Structure hit · '+e.left+' more to collapse':'Building collapsed')
   }
+  if(e.k==='alarm'&&friendly(g,p,e.i)){beep(650,1700,.43,.26);notice('Enemy crossed a flare wire · Check radar')}
+  if(e.k==='rumble'&&dist(e,p)<170)beep(115,23,2,.33,'sawtooth')
   if(e.k==='supply')notice('Air drop inbound · Look for amber smoke')
   if(e.k==='gold'&&e.i===me)notice('Launcher + Vigil · 8× · Piercing · Open Pack')
   if(e.k==='scan'&&e.i===me)notice(e.value?e.value+' contacts · Last positions on map':'No contacts within 155 m')
@@ -414,6 +427,7 @@ function frame(now){
  if($('cam').textContent!==mode)$('cam').textContent=mode
  view.draw(render,p,mine.dead?p:input,dt,chase||mine.dead)
  if(now>mapAt){
+  if(!$('map').hidden)slideMenu(g,mine,true)
   hud(render,p,input,render.marks.find(o=>o.team===p.team),mine.dead,touch)
   if(online)$('voice').textContent=online.voice.state
   mapAt=now+64

@@ -1,3 +1,4 @@
+import {alpine,plant,launchSlide,report,advance,drag} from './alpine.mjs'
 import {issue,gear,spring,demolition,landingZone} from './operations.mjs'
 import {field,terrain,sites,dist,blocked,trace,rng,clamp} from './world.mjs'
 import {guns,capacity,loadTime,equipped,arm,configure,addKit,salvage,stock,contents,describe} from './armory.mjs'
@@ -29,7 +30,7 @@ export function start(cfg){
  }
  if(cfg.scavenge)for(const p of players)if(!p.bot)issue(p,cfg.role??0)
  reserves(players,cfg)
- return {w,cfg,players,traps:[],integrity:w.homes.map(()=>3),cache:null,nextCache:23,marks:[],scans:[],rides:w.rides,boxes:w.loot.map(()=>true),rng:random,brains:players.map(()=>({next:0,angle:0,stuck:0})),time:0,circles,events:[],seq:0,winner:-1,...zone(circles,0)}
+ return {alpine:alpine(),w,cfg,players,traps:[],integrity:w.homes.map(()=>3),cache:null,nextCache:23,marks:[],scans:[],rides:w.rides,boxes:w.loot.map(()=>true),rng:random,brains:players.map(()=>({next:0,angle:0,stuck:0})),time:0,circles,events:[],seq:0,winner:-1,...zone(circles,0)}
 }
 function zone(circles,t){
  const k=circles.findIndex(o=>o.t>t),b=k<0?circles.at(-1):circles[k],a=k<0?b:circles[k-1]
@@ -132,7 +133,7 @@ export function move(g,p,c,dt){
  p.low=!!c.low&&!p.drop&&!v;p.aim=!!c.aim&&!p.drop
  if(v)return drive(g,p,v,c,dt)
  const speed=p.drop?14:g.time<p.slowUntil?2.4:p.fitting?3.6:p.low?3.6:p.aim?4.6:c.run?11.3:7.8
- const s=c.s||0,m=c.m||0,step=dt*speed/Math.max(1,Math.hypot(s,m))
+ const s=c.s||0,m=c.m||0,step=drag(g,p)*dt*speed/Math.max(1,Math.hypot(s,m))
  const u=Math.sin(p.yaw),t=Math.cos(p.yaw)
  const x=clamp(p.x+(m*u+s*t)*step,-395,395),z=clamp(p.z+(s*u-m*t)*step,-395,395)
  const clear=(x,z)=>heli||p.drop||!blocked(g.w,x,Math.max(p.y,terrain(x,z)),z,v?1.5:.45,v?2.6:1.73)
@@ -188,6 +189,7 @@ function fire(g,p){
  if(!car)p.ammo[p.gun]--
  const muzzle=car?0:equipped(p,1),round=car?0:equipped(p,3)
  p.silent=muzzle===1
+ if(!p.silent)report(g,p,!!car||rocket||[1,4,5].includes(p.gun))
  p.fired=g.time;p.shot=.135;p.cd=tank?1.75:car?.type==='heli'?.14:wp.delay*(muzzle===2?.82:1)
  const {end,victim,head,h,length}=lineOfFire(g,p)
  emit(g,'shot',p,{...end,tank,rocket,quiet:p.silent,gun:p.gun,sx:p.x,sy:h,sz:p.z})
@@ -261,7 +263,10 @@ function think(g,p){
    }
    if(role===1){
     const noise=g.players.find(o=>!o.dead&&o.team!==p.team&&(o.bot||!safe)&&t-o.fired<5&&dist(p,o)<(o.bot?185:85))
-    if(noise&&!noise.silent)b.goal={x:noise.x,z:noise.z}
+    if(noise&&!noise.silent){
+     const sound=g.alpine.shots.find(o=>o.key===noise.i)
+     if(sound)b.goal={x:sound.x,z:sound.z}
+    }
    }
   }
   if(rand()<.32&&p.i%4===2){
@@ -336,6 +341,10 @@ function recover(g,p,dt){
  const foe=g.players[p.attacker]
  p.dead=true;p.y=floorAt(g,p);p.hp=0;p.fell=g.time;foe.kills++;emit(g,'out',foe,{v:p.i})
 }
+function clearWire(g,a,b){
+ const d=dist(a,b)||.001
+ return trace(g.w,a.x,a.y+.46,a.z,(b.x-a.x)/d,0,(b.z-a.z)/d,d)>=d-.01
+}
 export function step(g,controls,dt){
  if(g.winner!==-1)return
  g.time+=dt
@@ -384,6 +393,8 @@ export function step(g,controls,dt){
   }
   p.yaw=c.yaw??p.yaw;p.pitch=clamp(c.pitch??p.pitch,-1.46,1.46)
   for(let k of ['cd','shot','hit'])p[k]=Math.max(0,p[k]-dt)
+  if(!p.bot&&c.wire)emit(g,plant(g,p,(a,b)=>clearWire(g,a,b),terrain)?'wired':'noWire',p)
+  if(!p.bot&&c.slide)emit(g,launchSlide(g,p,c.slide)?'launched':'noSlide',p,{zone:c.slide})
   if(c.use)use(g,p)
   if(!p.bot)gear(g,p,c,dt,emit)
   if(c.swap&&!p.drop&&p.ride<0){
@@ -403,6 +414,9 @@ export function step(g,controls,dt){
  }
  for(const a of g.players)if(a.dead&&!a.ready&&a.drop){a.y=floorAt(g,a);a.drop=false}
  spring(g,damage,emit)
+ advance(g,g.players,(a,b)=>clearWire(g,a,b),
+  a=>g.rides[a.ride]?.type==='heli'&&!g.rides[a.ride].parked||a.y>terrain(a.x,a.z)+3||g.w.homes.some(h=>h.hp&&Math.abs(a.x-h.x)<6&&Math.abs(a.z-h.z)<5&&a.y<h.top),
+  (v,n,i)=>damage(g,v,n,g.players[i]),(k,i,q)=>emit(g,k,g.players[i],{x:q.x,z:q.z}))
  const alive=g.players.filter(p=>!p.dead&&!p.unit)
  const teams=new Set(alive.map(p=>p.team))
  if(teams.size<2)g.winner=alive[0]?.team??-2

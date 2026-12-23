@@ -1,3 +1,5 @@
+import {alarm,echoes} from './avalanche-ui.js'
+import {warning} from './alpine.mjs'
 import {classes,landingZone} from './operations.mjs'
 import {power,zoom,capacity} from './armory.mjs'
 import {orders} from './unit.mjs'
@@ -40,7 +42,7 @@ function radar(g,p,big,mark){
  for(let v of g.rides)if(v.hp&&v.driver<0)label(v,big?v.type[0].toUpperCase():'◇','#ffcc77',big?13:18)
  for(let o of g.players)if(!o.dead&&o!==p){
   if(p.team===o.team)label(o,'◆','#91f8ff',15)
-  else if(!o.silent&&g.time-o.fired<1.3&&dist(p,o)<130)label(o,'●','#ff663a',13)
+
  }
  for(const o of g.players)if(o.dead&&!o.ready&&!o.looted&&dist(o,p)<65)label(o,'▣','#ffcc83',14)
  for(const o of g.w.decks)label(o,'△','#f4fbff',big?14:11)
@@ -50,6 +52,7 @@ function radar(g,p,big,mark){
   for(const o of s.spots)label(o,'◆','#ff6656',16)
  }
  for(const o of g.players)if(o.team===p.team&&o.down)label(o,'✚','#ffb45e',24)
+ echoes(g,p,x,big,label)
  if(mark)label(mark,'⚑','#ffb445',24)
  x.save();x.translate(p.x,p.z);x.rotate(p.yaw);x.fillStyle='#77efe4';x.strokeStyle='#051c2a';x.lineWidth=1.5;x.beginPath();x.moveTo(0,-10);x.lineTo(7,8);x.lineTo(0,4);x.lineTo(-7,8);x.closePath();x.fill();x.stroke();x.restore()
 }
@@ -109,6 +112,10 @@ export function hud(g,p,input,mark,watching,touch){
  $('roleNow').hidden=hide||!p.drop||!!p.life||g.time>=5.5
  $('roleNow').textContent=(touch?'':'1–4  ')+classes[p.roleID]+'  ↻'
  $('plate').hidden=$('trap').hidden=hide||p.drop||!!v||!$('scope').hidden
+ $('wire').hidden=$('trap').hidden
+ const wireWait=Math.max(0,Math.ceil((g.alpine.wireAt[p.i]||0)-g.time))
+ $('wire').disabled=!!wireWait
+ $('wire').textContent=(touch?'':'8  ')+'Flare wire'+(wireWait?' '+wireWait+'s':'')
  $('plate').disabled=!p.plates||p.shield>=100||!!p.reload||p.hit>0||!!p.fitting
  $('plate').textContent=p.fitting?'Fitting '+p.fitting.toFixed(1)+'s':(touch?'':'H  ')+'Plate · '+p.plates
  $('trap').disabled=!p.snares||!!p.fitting
@@ -122,9 +129,12 @@ export function hud(g,p,input,mark,watching,touch){
    if(!ok)$('guide').textContent='Landing blocked · Move to open snow'
   }else $('landHeli').classList.remove('blocked')
  }
+ const danger=warning(g,p),tripped=alarm(g,p)
+ $('aviso').textContent=tripped&&danger.startsWith('Deep')?tripped:danger||tripped
+ $('aviso').hidden=watching||!danger&&!tripped
  $('lensZoom').hidden=$('scope').hidden
  $('lensZoom').textContent=power(p,input)+'×   ↻'
- $('keys').textContent=heli?'Space climb   ·   C descend   ·   X land / take off   ·   K camera':zoom(p)>=4?'Z or hold right click to scope   ·   Wheel or + / − zoom   ·   K camera   ·   P help':'WASD move   ·   Z aim   ·   G switch   ·   R reload   ·   K camera   ·   M map   ·   P help'
+ $('keys').textContent=heli?'Space climb   ·   C descend   ·   X land / take off   ·   K camera':zoom(p)>=4?'Z or hold right click to scope   ·   Wheel or + / − zoom   ·   K camera   ·   P help':'WASD move   ·   Z aim   ·   G switch   ·   R reload   ·   K camera   ·   M avalanche   ·   P help'
  $('keys').hidden=touch||watching
  $('pad').hidden=$('touch').hidden=!touch||watching||!!p.down
  $('place').textContent=sites.reduce((a,b)=>dist(a,p)<dist(b,p)?a:b).name

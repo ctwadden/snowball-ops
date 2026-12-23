@@ -1,10 +1,11 @@
+import {drag as snowDrag} from './alpine.mjs'
 import {landingZone} from './operations.mjs'
 import {terrain,blocked,clamp,nearby} from './world.mjs'
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a))
 export function drive(g,p,v,c,dt){
  const air=v.type==='heli',sled=v.type==='sled'
  const brake=c.low&&!air,boost=c.run&&sled
- const speed=air?56:sled?(boost?46:37):18
+ const speed=air?56:(sled?(boost?46:37):18)*snowDrag(g,p)
  if(air&&v.parked){
   Object.assign(v,{vx:0,vz:0,vy:0,tilt:0,bank:0});p.y=v.y=terrain(v.x,v.z)
   return

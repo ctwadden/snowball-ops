@@ -13,7 +13,7 @@ function restore(old,data,fields){
 }
 export function packet(g,ack){
  const {time,players,rides,boxes,ring,next,until,moving,winner,events,marks,scans,cache}=g
- return {type:'state',traps:g.traps,integrity:g.integrity,time,marks,scans,cache,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
+ return {type:'state',alpine:g.alpine,traps:g.traps,integrity:g.integrity,time,marks,scans,cache,players:players.map(a=>row(a,keys)),rides:rides.map(a=>row(a,vehicle)),boxes,ring,next,until,moving,winner,events:events.filter(e=>time-e.t<.28),ack}
 }
 export function unpack(g,m){
  const {type,events,ack,...snap}=m

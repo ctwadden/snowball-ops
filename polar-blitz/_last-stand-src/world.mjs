@@ -1,3 +1,4 @@
+import {basinPaths} from './alpine.mjs'
 export const clamp=(x,a,b)=>Math.min(b,Math.max(a,x)),dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z)
 export const rng=seed=>()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)
 export const sites=[
@@ -9,6 +10,14 @@ export const roads=[[0,1],[1,2],[0,3],[1,4],[2,5],[3,4],[4,5],[3,6],[6,7],[7,8],
 export function terrain(x,z){
  const a=Math.sin(x*.029+z*.011),b=Math.sin(z*.035-x*.009),c=Math.cos(x*.054+z*.027)
  let y=12+6*a+5*b+3*c+25*Math.max(0,Math.sin(x*.017-z*.021))**3
+ // A scooped valley with wind-loaded banks. Apply before grading the
+ // settlements so roofs, roads into town and helipads keep their level base.
+ for(const q of basinPaths){
+  const u=(x-q.x)*q.dir/76,v=(z-q.z)/53
+  if(Math.abs(u)>=1||Math.abs(v)>=1)continue
+  const saddle=(1-u*u)**2*(1-v*v)**2
+  y+=saddle*(v*v*91-5.6-6*u+1.7*Math.sin(x*.14+z*.05))
+ }
  for(const o of sites){
   const r=(x-o.x)**2+(z-o.z)**2
   if(r>19321)continue

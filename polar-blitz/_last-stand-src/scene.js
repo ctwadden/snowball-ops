@@ -1,3 +1,4 @@
+import {snowView} from './snow-view.js'
 import {evidence} from './evidence.js'
 import {tracks,outpost,wake} from './powder.js'
 import {power,zoom,guns as weapons,loadTime,equipped,contents} from './armory.mjs'
@@ -212,7 +213,7 @@ export function renderer(canvas){
  const r=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})
  const cam=new T.PerspectiveCamera(70,1,.06,1400),lens=new T.PerspectiveCamera(64,1,.02,5)
  r.autoClear=false
- let cockpits,tracks,trails,effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
+ let snowfield,cockpits,tracks,trails,effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
  const metal=texture('metal');metal.colorSpace=T.NoColorSpace
  function init(g){
   for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
@@ -273,7 +274,7 @@ export function renderer(canvas){
    for(let j=0;j<5;j++)cyl(m.suppressor,j===1?0x838576:0x273440,0,0,.12-j*.061,.064,.06,.064,Math.PI/2)
    batch(m.suppressor)
    m.traverse(o=>{if(o.material?.vertexColors)equipment(o.material,metal,{value:k===1?.43:0})});return m})
-  tracks=evidence(scene)
+  tracks=evidence(scene);snowfield=snowView(scene,terrain,cam)
   cockpits={tank:cabin(hands),heli:dash(hands,true),sled:dash(hands,false)}
   fx=[]
   const data=new T.BufferGeometry()
@@ -401,7 +402,7 @@ export function renderer(canvas){
    m.suppressor.visible=equipped(p,1)===1
    m.rotation.set((aim?0:.056)+p.shot*(equipped(p,1)===2?.13:.31)-reload*.26,aim?0:.141+.24*reload,(aim?0:.018)-reload*.93)
   }
-  tracks(g,p)
+  tracks(g,p);snowfield(g,p)
   for(const k in cockpits)cockpits[k].visible=!follow&&!aim&&ride?.type===k
   r.clear();r.render(scene,cam);r.clearDepth();r.render(hands,lens)
   const panel=document.getElementById?.('labels')

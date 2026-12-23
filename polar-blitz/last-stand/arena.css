@@ -212,3 +212,24 @@ footer b{display:inline-block;width:7px;height:7px;margin-right:7px;border-radiu
 @media(max-height:550px),(pointer:coarse){#field{bottom:2%}#hud #field button{font-size:11px;min-height:38px;height:38px;padding:0 9px}#hud.driving #use{bottom:calc(2% + 46px)}}
 
 #hud #field #landHeli.blocked{background:#ffc68f;border-color:#ff9859}
+
+#slidePanel{position:absolute;top:47%;right:2vw;transform:translateY(-50%);z-index:12;pointer-events:auto;display:grid;gap:8px;width:172px;max-width:28vw;padding:12px;background:#081b29f5;border:1px solid #7599ae;border-top:3px solid #ffac4f;box-sizing:border-box;text-align:center;color:#f7faff;font:800 13px Arial;text-transform:uppercase;letter-spacing:.04em}
+#slidePanel[hidden]{display:none!important}
+#slidePanel div{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+#slidePanel div:has(:last-child:nth-child(2)){grid-template-columns:repeat(2,1fr)}
+#slidePanel small,#slidePanel span{font:700 11px Arial;letter-spacing:.03em;color:#c5dceb;margin:0}
+#slidePanel button{background:#16374c;color:white;line-height:1;width:100%;margin:0;padding:0 4px;height:42px;font:800 12px Arial;border:1px solid #5783a3;position:static;transform:none;touch-action:manipulation;pointer-events:auto}
+#slidePanel button[aria-pressed=true],#slidePanel button[data-id="0"]{color:#0e2433;background:#ffbd6d;border-color:#ffde97}
+#slidePanel button:disabled{opacity:.48}
+@media(max-height:480px){#slidePanel{gap:5px;padding:7px;width:148px}#slidePanel button{height:36px}}
+@media(orientation:portrait){#slidePanel{top:auto;bottom:3vh;left:50%;right:auto;transform:translateX(-50%);width:min(96vw,410px);max-width:96vw;padding:6px;gap:5px;grid-template-columns:1fr 1fr;align-items:center}#slidePanel div,#slidePanel div:has(:last-child:nth-child(2)){grid-column:1/3;display:flex}#slidePanel button{height:38px}}
+
+#aviso{background:#291915ed;color:#ffe6a0;border-bottom:2px solid #ffac52;font-size:12px;padding:7px;text-transform:uppercase;white-space:normal;max-width:42vw}
+#hud #wire{border-bottom-color:#ffbc4d}
+@media(orientation:landscape){#full{width:min(85vh,65vw)}#map>div{max-width:66vw;margin-right:11vw}}
+@media(orientation:portrait){#map>div{transform:translateY(-8vh)}#full{width:min(94vw,60vh)}}
+@media(max-height:540px){#hud #field button{padding:0 6px;font-size:10px}#aviso{font-size:10px}}
+@media(max-width:570px){#field{bottom:16%;gap:3px}#hud #field button{padding:0 5px;font-size:10px}#hud.driving #use{bottom:26%}}
+#slidePanel strong{font:900 14px Arial;letter-spacing:.06em;color:#ffcb83}
+#map:not([hidden]) ~ #notice{display:none}
+@media(max-aspect-ratio:5/4) and (orientation:landscape){#map>div{margin-right:22vw}#slidePanel{width:23vw;padding:7px}}
