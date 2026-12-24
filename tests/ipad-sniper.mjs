@@ -54,7 +54,37 @@ for (const [label, size] of [['iPad', { width: 1024, height: 768 }], ['iPhone', 
   if (label === 'iPad') { await p.touchscreen.tap(sc.x, sc.y); await sleep(300); if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT }); }
   else { await p.touchscreen.tap(sc.x, sc.y); await sleep(300); if (process.env.SHOT2) await p.screenshot({ path: process.env.SHOT2 }); }
   await p.evaluate(() => { window.__snow.game.snipe = 0; window.__snow.game.onHud?.(); }); await sleep(200);
-  ok(await p.evaluate(() => getComputedStyle(document.getElementById('tb-lfire')).display === 'none' && !window.__snow.game.zoom), `${label}: out of scope shots: left buttons hide and view zooms out`);
+  ok(await p.evaluate(() => !window.__snow.game.zoom), `${label}: out of scope shots: the scope view ends`);
+  // Without the scope: ZOOM on each side still zooms, both THROW buttons throw, and dragging on the left one aims.
+  await p.evaluate(() => { const g = window.__snow.game; g.zoomHeld = false; g.ammo = 6; g.onHud(); });
+  for (const id of ['tb-scope', 'tb-alt']) {
+    const z = await R(id); await p.touchscreen.tap(z.x, z.y); await p.waitForFunction(() => window.__snow.game.camera.fov < 45, null, { timeout: 6000 }).catch(() => {});
+    const f = await p.evaluate(() => window.__snow.game.camera.fov); await p.touchscreen.tap(z.x, z.y); await p.waitForFunction(() => window.__snow.game.camera.fov > 70, null, { timeout: 6000 }).catch(() => {});
+    const f2 = await p.evaluate(() => window.__snow.game.camera.fov);
+    ok(f < 50 && f2 > 65, `${label}: ${id} zooms in and out with plain snowballs (view ${f.toFixed(0)}° → ${f2.toFixed(0)}°)`);
+  }
+  for (const id of ['tb-lfire', 'tb-fire']) {
+    await p.evaluate(() => { window.__snow.game.ammo = 6; });
+    const f = await R(id), y = await p.evaluate(() => window.__snow.game.yaw);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp([[f.x, f.y, 1]]) }); await sleep(300);
+    for (let i = 1; i <= 4; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp([[f.x + i * 15, f.y, 1]]) }); await sleep(30); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300);
+    const r = await p.evaluate(() => ({ a: window.__snow.game.ammo, y: window.__snow.game.yaw }));
+    ok(f.vis && r.a < 6 && Math.abs(r.y - y) > 0.02, `${label}: ${id} throws, and dragging on it aims`);
+  }
+  // Loaded up with everything plus messages: nothing sits over the middle of the screen, no two buttons overlap.
+  const clear = await p.evaluate(() => {
+    const g = window.__snow.game; g.zoomHeld = false; g.zoom = false; Object.assign(g, { snipe: 3, rockets: 2, bombs: 2, traps: 3, blast: 1, ammo: 2 }); g.rewards = { drone: 1, strike: 1 }; g.updateHud(); g.toast('🧠 SNOW MIND! Your team’s snowmen and the Frosty Patrol attack the enemy for 20 seconds. Build more snowmen to grow your army!');
+    const box = { l: innerWidth * 0.3, r: innerWidth * 0.68, t: innerHeight * 0.32, b: innerHeight * 0.68 };
+    const hit = (r, c) => r.width && r.height && r.left < c.r && r.right > c.l && r.top < c.b && r.bottom > c.t;
+    const mid = [...document.querySelectorAll('#alerts > div, #power-hud, #feed, #mini, #warmth, #streak, #ammo, .tb')].filter((e) => hit(e.getBoundingClientRect(), box)).map((e) => e.id || e.className);
+    const bs = [...document.querySelectorAll('.tb:not(.gone), #power-hud, #ammo, #timer, #toast')], over = [];
+    bs.forEach((x, i) => bs.slice(i + 1).forEach((y) => { const c = y.getBoundingClientRect(); if (hit(x.getBoundingClientRect(), { l: c.left + 1, r: c.right - 1, t: c.top + 1, b: c.bottom - 1 })) over.push(x.id + '×' + y.id); }));
+    return { mid, over };
+  });
+  if (process.env.SHOTFULL) await p.screenshot({ path: `${process.env.SHOTFULL}-${label}.png` });
+  ok(!clear.mid.length, `${label}: middle of the screen is clear (${clear.mid.join(', ') || 'nothing there'})`);
+  ok(!clear.over.length, `${label}: no overlaps with everything showing (${clear.over.join(', ') || 'none'})`);
   await p.close();
 }
 ok(errors.length === 0, `no errors (${errors.length})`); if (errors.length) console.log(errors.slice(0, 5).join('\n'));

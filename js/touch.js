@@ -132,12 +132,13 @@ export class TouchControls {
     if (kind === 'hold') this.held.set(e.pointerId, id);
     else setTimeout(() => el?.classList.remove('down'), 120);
     // The fire and aim buttons also steer, so you can aim while you hold them.
-    if (id === 'fire' || id === 'alt') this.look.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (id === 'fire' || id === 'lfire' || id === 'alt') this.look.set(e.pointerId, { x: e.clientX, y: e.clientY });
     switch (id) {
       case 'fire': g.pressFire(); break;
-      // Frost Scope on touch: 🔭 is a tap on/off (no holding), so one thumb aims and the other shoots.
-      case 'alt': if (g.snipe > 0 && !(g.inHeli && !g.heliGun)) { g.zoomHeld = !g.zoomHeld; this.refresh(); } else g.pressAlt(); break;
-      case 'scope': if (g.snipe > 0) { g.zoomHeld = !g.zoomHeld; this.refresh(); } break;
+      // 🔭 is a tap on/off (no holding), on both sides, with or without the Frost Scope.
+      // The right one turns into 🧤 JACKET when an enemy is within reach, and ROCKETS for the pilot.
+      case 'alt': if (g.inHeli) g.pressAlt(); else if (this.altIsJacket()) g.meleeAttack(); else this.toggleZoom(); break;
+      case 'scope': this.toggleZoom(); break;
       case 'lfire': g.pressFire(); break;
       case 'jump': g.keys.Space = true; if (g.lifting >= 0) g.liftRep(); break;
       case 'crouch': g.keys.KeyC = true; break;
@@ -164,7 +165,7 @@ export class TouchControls {
     const g = this.g; $('tb-' + id)?.classList.remove('down');
     switch (id) {
       case 'fire': g.releaseFire(); break;
-      case 'alt': if (!(g.snipe > 0 && !(g.inHeli && !g.heliGun))) g.releaseAlt(); else g.rocketHeld = false; break;
+      case 'alt': g.rocketHeld = false; break;
       case 'lfire': g.releaseFire(); break;
       case 'jump': g.keys.Space = false; break;
       case 'crouch': g.keys.KeyC = false; break;
@@ -174,20 +175,23 @@ export class TouchControls {
     }
   }
 
+  toggleZoom() { const g = this.g; g.zoomHeld = !g.zoomHeld; this.refresh(); }
+  altIsJacket() { const g = this.g; return !g.zoomHeld && !!g.meleeTarget?.(); }
+
   // Show only the buttons that do something right now, with labels that fit the moment.
   refresh() {
     if (!this.on || !this.root) return;
     const g = this.g, foot = g.alive && !g.inTank && !g.inHeli && g.mount < 0, lifting = g.lifting >= 0, pilot = g.inHeli && !g.heliGun;
-    if (g.zoomHeld && (!g.alive || g.snipe < 1)) g.zoomHeld = false; // frozen or out of shots: back to normal view
+    if (g.zoomHeld && !foot) g.zoomHeld = false; // frozen or in a vehicle: back to normal view
     const vis = {
       fire: true, jump: g.mount < 0 && !g.inTank && !g.heliGun, crouch: !g.inTank && g.mount < 0 && !g.heliGun,
       alt: (foot && !lifting) || pilot, use: !!$('use-hint') && !$('use-hint').classList.contains('hidden') || !foot || lifting,
-      snowman: foot && !lifting, scoop: foot && !lifting, grenade: foot && !lifting && g.bombs > 0,
+      snowman: foot && !lifting, scoop: foot && !lifting && g.ammo < C.AMMO_MAX, grenade: foot && !lifting && g.bombs > 0,
       swap: foot && (g.blast > 0 || g.rockets > 0), trap: foot && !lifting && g.traps > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
       menu: true, scores: true, callouts: true, chat: true, talk: !!g.voice?.mic,
       start: g.isHost && g.phase !== 'play', qr: g.isHost && g.phase !== 'play',
-      // Left-hand sniper buttons while carrying the Frost Scope.
-      lfire: foot && !lifting && g.snipe > 0, scope: foot && !lifting && g.snipe > 0,
+      // Left-hand copies of fire and zoom, so either thumb can shoot.
+      lfire: true, scope: foot && !lifting,
     };
     for (const [id] of BTNS) $('tb-' + id)?.classList.toggle('gone', !vis[id]);
     const set = (id, ic, lb) => { const b = $('tb-' + id); if (!b) return; const s = b.querySelector('span'), m = b.querySelector('small'); if (s.textContent !== ic) s.textContent = ic; if (m && m.textContent !== lb) m.textContent = lb; };
@@ -195,22 +199,22 @@ export class TouchControls {
     else if (g.inHeli && g.heliGun || g.mount >= 0) set('fire', '🔫', 'FIRE');
     else if (g.inTank) set('fire', '💥', 'FIRE');
     else if (pilot) set('fire', g.heliGunner ? '🚀' : '🔫', g.heliGunner ? 'ROCKETS' : 'NOSE GUN');
-    else if (g.zoom) set('fire', '🎯', 'SHOOT');
+    else if (g.zoomHeld && g.snipe > 0) set('fire', '🎯', 'SHOOT');
     else if (g.blast > 0 && g.weapon === 'blaster') set('fire', '🌬', 'SPRAY');
     else if (g.rockets > 0 && g.weapon === 'rocket') set('fire', '🚀', 'ROCKET');
     else set('fire', '❄', 'THROW');
-    set('alt', pilot ? '🚀' : g.snipe > 0 ? '🔭' : '🧤', pilot ? 'ROCKETS' : g.snipe > 0 ? (g.zoomHeld ? 'ZOOM OUT' : 'ZOOM') : 'JACKET');
+    const jacket = foot && !lifting && this.altIsJacket();
+    set('alt', pilot ? '🚀' : jacket ? '🧤' : '🔭', pilot ? 'ROCKETS' : jacket ? 'JACKET' : g.zoomHeld ? 'ZOOM OUT' : 'ZOOM');
     set('scope', '🔭', g.zoomHeld ? 'ZOOM OUT' : 'ZOOM');
-    set('lfire', '🎯', g.zoomHeld ? 'SHOOT' : 'SHOOT');
-    $('tb-scope')?.classList.toggle('on', !!g.zoomHeld); $('tb-alt')?.classList.toggle('on', g.snipe > 0 && !!g.zoomHeld);
+    set('lfire', $('tb-fire').querySelector('span').textContent, $('tb-fire').querySelector('small').textContent);
+    $('tb-scope')?.classList.toggle('on', !!g.zoomHeld); $('tb-alt')?.classList.toggle('on', !pilot && !!g.zoomHeld);
     set('jump', '⤒', g.inHeli ? 'UP' : 'JUMP');
     set('crouch', '⤓', g.inHeli ? 'DOWN' : 'CROUCH');
     set('start', '▶', g.phase === 'end' ? 'PLAY AGAIN' : 'START ROUND');
     set('use', '✋', foot && !lifting ? 'USE' : 'GET OUT');
     $('tb-use')?.classList.toggle('ready', foot && !lifting && !$('use-hint').classList.contains('hidden'));
     $('tb-snowman')?.classList.toggle('off', g.ammo < C.SNOWMAN_COST);
-    $('tb-scoop')?.classList.toggle('off', g.ammo >= C.AMMO_MAX);
-    const sm = $('tb-snowman')?.querySelector('small'); if (sm) { const t = `SNOWMAN ${g.mySnowmen?.() ?? 0}/${C.SNOWMAN_MAX}`; if (sm.textContent !== t) sm.textContent = t; }
-    $('tb-alt')?.classList.toggle('ready', !pilot && g.snipe <= 0 && !!g.meleeTarget?.());
+    const sm = $('tb-snowman')?.querySelector('small'); if (sm) { const t = `BUILD ${g.mySnowmen?.() ?? 0}/${C.SNOWMAN_MAX}`; if (sm.textContent !== t) sm.textContent = t; }
+    $('tb-alt')?.classList.toggle('ready', jacket);
   }
 }

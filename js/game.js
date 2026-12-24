@@ -410,7 +410,7 @@ export class Game {
     this._ku = (e) => { this.keys[e.code] = false; if (e.code === 'KeyV') this.pushToTalk(false); if (e.code === 'KeyG') this.releaseGrenade(); if (e.code === 'Tab') { e.preventDefault(); if (this.phase !== 'end') $('scoreboard').classList.remove('show'); } };
     this._mm = (e) => {
       if (!this.locked) return;
-      const z = this.zoom ? 0.28 : 1;
+      const z = this.zoom ? 0.28 : this.peek ? 0.55 : 1;
       this.yaw -= e.movementX * 0.0022 * this.sens * z;
       this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - e.movementY * 0.0022 * this.sens * z));
       this.swayX = Math.max(-3, Math.min(3, (this.swayX || 0) + e.movementX * 0.02));
@@ -510,7 +510,7 @@ export class Game {
   }
   // Look around by a drag of dx, dy pixels (the iPad's right thumb).
   lookBy(dx, dy) {
-    const z = this.zoom ? 0.28 : 1;
+    const z = this.zoom ? 0.28 : this.peek ? 0.55 : 1;
     this.yaw -= dx * 0.0042 * this.sens * z;
     this.pitch = Math.max(-1.45, Math.min(1.45, this.pitch - dy * 0.0042 * this.sens * z));
     this.swayX = Math.max(-3, Math.min(3, (this.swayX || 0) + dx * 0.02));
@@ -1023,7 +1023,7 @@ export class Game {
     this.lastQTip = now; this.toast('💡 Under fire? Press Q to build a snowman shield right in front of you.');
     const d = $('dock')?.querySelector('[data-k="Q"]'); if (d) { d.classList.remove('nudge'); void d.offsetWidth; d.classList.add('nudge'); }
   }
-  toast(text) { const t = $('toast'); t.textContent = this.tx(text); t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
+  toast(text) { const t = $('toast'); t.onanimationend = () => t.classList.remove('on'); t.textContent = this.tx(text); t.classList.remove('on'); void t.offsetWidth; t.classList.add('on'); }
   flashAmmo() { const a = $('ammo'); a.classList.remove('flash'); void a.offsetWidth; a.classList.add('flash'); }
 
   eyePos() { return new THREE.Vector3(this.pos.x, this.pos.y + (this.crouch ? C.EYE_CROUCH : C.EYE), this.pos.z); }
@@ -1166,7 +1166,7 @@ export class Game {
         break;
       }
       case 'power':
-        if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(this.touch ? `FROST SCOPE: ${msg.shots} shots. Left thumb: tap 🔭 ZOOM, then 🎯 SHOOT. Right thumb aims.` : `FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); }
+        if (msg.kind === 'snipe') { this.snipe = msg.shots; play('jingle'); this.toast(this.touch ? `FROST SCOPE: ${msg.shots} shots. tap 🔭 ZOOM, then 🎯 SHOOT (either side).` : `FROST SCOPE: ${msg.shots} shots. Hold right-click to zoom, left-click to fire.`); }
         if (msg.kind === 'blaster') { this.blast = msg.fuel; if (msg.fuel > 0) { this.weapon = 'blaster'; play('jingle'); this.toast('BLIZZARD BLASTER: hold left-click to spray frost up close. X switches back to snowballs.'); } else { this.stopBlast(); this.weapon = 'balls'; } }
         if (msg.kind === 'rocket') { this.rockets = msg.rockets; if (msg.rockets > 0) { this.weapon = 'rocket'; play('jingle'); this.toast(this.touch ? `🚀 ROCKET LAUNCHER ×${msg.rockets}: tap 🚀 FIRE. Rockets steer toward the Snow Tank and Snow Chopper. 🔁 switches back to snowballs.` : `🚀 ROCKET LAUNCHER ×${msg.rockets}: left-click fires. Rockets steer toward the Snow Tank and Snow Chopper. X switches back to snowballs.`); } }
         if (msg.kind === 'traps') { this.traps = msg.traps; play('jingle'); this.toast(this.touch ? `🧊 ICE TRAPS ×${msg.traps}: tap 🧊 TRAP to hide one at your feet. Your team can see them; the enemy can't. Anyone who steps on one freezes solid!` : `🧊 ICE TRAPS ×${msg.traps}: press I to hide one at your feet. Your team can see them; the enemy can't. Anyone who steps on one freezes solid!`); }
@@ -1512,8 +1512,8 @@ export class Game {
   }
   addFeed(html) {
     const f = $('feed'); const d = document.createElement('div'); d.innerHTML = html; f.prepend(d);
-    while (f.children.length > 5) f.lastChild.remove();
-    setTimeout(() => d.classList.add('fade'), 5000); setTimeout(() => d.remove(), 6000);
+    while (f.children.length > 3) f.lastChild.remove();
+    setTimeout(() => d.classList.add('fade'), 3500); setTimeout(() => d.remove(), 4500);
   }
 
   // ---------------- HUD ----------------
@@ -1557,21 +1557,23 @@ export class Game {
     if (this.inHeli && this.heliGun) items.push(`🎯 CHOPPER GUNNER <small>pilot: ${pname(this.heliDriver)} · mouse aims anywhere · hold left-click fire · E jump out</small>`);
     else if (this.inHeli) {
       const rk = Math.max(0, C.ROCKET_EVERY - (nowS - this.lastRocket));
-      items.push(`🚁 PILOT${this.heliGunner ? ` · gunner: ${pname(this.heliGunner)}` : ''} <small>W/S/A/D fly · Space up · C down · ${this.heliGunner ? 'click' : 'right-click'} rockets ${rk > 0 ? `(${rk.toFixed(1)}s)` : '<b>READY</b>'}${this.heliGunner ? '' : ' · left-click nose gun · <b>B</b> call a bot gunner'} · E hop out</small>`);
+      items.push(`🚁 PILOT${this.heliGunner ? ` · gunner: ${pname(this.heliGunner)}` : ''} · 🚀 ${rk > 0 ? rk.toFixed(1) + 's' : 'READY'} <small>W/S/A/D fly · Space up · C down · ${this.heliGunner ? 'click' : 'right-click'} rockets${this.heliGunner ? '' : ' · left-click nose gun · <b>B</b> call a bot gunner'} · E hop out</small>`);
     }
     else if (this.inTank) items.push(`❄ SNOW TANK <small>W/S drive · A/D turn · left-click fire · E climb out</small>`);
     else if (this.mount >= 0) items.push(`SNOW GUN <small>hold left-click · don’t overheat · E get off</small>`);
     else {
-      if (this.snipe > 0) items.push(this.touch ? `🎯 FROST SCOPE ×${this.snipe} <small>left: 🔭 zoom · 🎯 shoot · right thumb aims</small>` : `🎯 FROST SCOPE ×${this.snipe} <small>right-click zoom · left-click fire</small>`);
-      if (this.blast > 0) items.push(`🌬 BLASTER ${Math.ceil(this.blast / C.BLAST_FUEL * 100)}% <small>${this.weapon === 'blaster' ? 'hold left-click to spray · X for snowballs' : 'X to switch to the blaster'}</small>`);
-      if (this.bombs > 0) items.push(`❄ SNOW GRENADE ×${this.bombs} <small>hold G to aim · let go to throw</small>`);
-      if (this.rockets > 0) items.push(this.touch ? `🚀 ROCKETS ×${this.rockets} <small>${this.weapon === 'rocket' ? 'FIRE launches · steers toward the tank & chopper · 🔁 switches' : '🔁 to switch to the launcher'}</small>` : `🚀 ROCKETS ×${this.rockets} <small>${this.weapon === 'rocket' ? 'left-click fires · steers toward the tank & chopper · X switches' : 'X to switch to the launcher'}</small>`);
-      if (this.traps > 0) items.push(this.touch ? `🧊 ICE TRAPS ×${this.traps} <small>tap 🧊 to hide one at your feet</small>` : `🧊 ICE TRAPS ×${this.traps} <small>press I to hide one at your feet</small>`);
+      // One small chip each: what you carry, how many, and (laptop) its key. The pickup message explains the rest.
+      const chip = (ic, n, key, on) => items.push(`<span class="${on ? 'sel' : ''}">${ic} ${n}</span> <kbd>${key}</kbd>`);
+      if (this.snipe > 0) chip('🔭', '×' + this.snipe, 'right-click', this.zoom);
+      if (this.blast > 0) chip('🌬', Math.ceil(this.blast / C.BLAST_FUEL * 100) + '%', 'X', this.weapon === 'blaster');
+      if (this.rockets > 0) chip('🚀', '×' + this.rockets, 'X', this.weapon === 'rocket');
+      if (this.bombs > 0) chip('💣', '×' + this.bombs, 'G', this.aimingBomb);
+      if (this.traps > 0) chip('🧊', '×' + this.traps, 'I');
     }
-    if (this.rewards.drone) items.push(`🛸 SNOW DRONE ×${this.rewards.drone} <small>press 4: enemies show on radar</small>`);
-    if (this.rewards.strike) items.push(`❄ BLIZZARD STRIKE ×${this.rewards.strike} <small>aim at the ground, press 5</small>`);
-    if (this.mind) { const mine = this.mind.owner === this.myId || (this.mind.team && this.mind.team === this.myTeam()); items.push(mine ? `🧠 SNOW MIND ${this.mind.left}s <small>your snowmen attack · build more to grow the army</small>` : `⚠ ENEMY SNOW MIND ${this.mind.left}s <small>their snowmen are coming</small>`); }
-    if (this.toastyUntil > nowS) items.push(`☕ TOASTY ${Math.ceil(this.toastyUntil - nowS)}s <small>hits do half</small>`);
+    if (this.rewards.drone) items.push(`🛸 ×${this.rewards.drone} <kbd>4</kbd>`);
+    if (this.rewards.strike) items.push(`🌨 ×${this.rewards.strike} <kbd>5</kbd>`);
+    if (this.mind) { const mine = this.mind.owner === this.myId || (this.mind.team && this.mind.team === this.myTeam()); items.push(mine ? `🧠 ${this.mind.left}s` : `⚠ ENEMY SNOW MIND ${this.mind.left}s`); }
+    if (this.toastyUntil > nowS) items.push(`☕ ${Math.ceil(this.toastyUntil - nowS)}s`);
     if (items.length) { ph.innerHTML = this.tx(items.map((x) => `<div>${x}</div>`).join('')); ph.classList.remove('hidden'); } else ph.classList.add('hidden');
     document.body.classList.toggle('toasty', this.toastyUntil > nowS);
     // "Press E" prompt next to a snow gun or the tank.
@@ -1611,12 +1613,13 @@ export class Game {
     // Rotating beginner tips for the first few minutes this browser plays.
     const tipEl = $('tip');
     if (tipEl) {
-      const played = +(localStorage.getItem('snowops.played') || 0);
-      if (this.phase === 'play' && this.alive) localStorage.setItem('snowops.played', played + 0.25);
       const TIPS = ['Press <b>Q</b> to build a ⛄ snowman shield (3 snowballs). It blocks 4 hits.', 'Hold left-click longer to throw harder. The dotted line shows where it lands.', 'Find a 💪 <b>Weight Yard</b> (orange on the radar). Press <b>E</b>, then tap <b>Space</b> in the green to get a stronger arm.', 'Two can ride the 🚁 chopper: one flies, the other presses <b>E</b> to be the gunner.', 'Out of snowballs? Hold <b>R</b> to scoop, or stand in a blue ring.', 'Hold <b>V</b> to talk, <b>Z</b> for quick callouts, <b>Tab</b> for scores.'];
-      const show = played < 240 && this.phase === 'play' && this.alive && !this.inHeli && !this.inTank && this.mount < 0 && this.lifting < 0;
+      const tipT = performance.now() / 1000, tipN = +(localStorage.getItem('snowops.tips') || 0); // each tip once: 5 s on, 20 s off
+      if (this.tipAt === undefined) this.tipAt = tipT + 4;
+      if (tipT > this.tipAt + 5) { this.tipAt = tipT + 20; localStorage.setItem('snowops.tips', tipN + 1); }
+      const show = tipT >= this.tipAt && tipN < TIPS.length && this.phase === 'play' && this.alive && !this.inHeli && !this.inTank && this.mount < 0 && this.lifting < 0;
       tipEl.classList.toggle('hidden', !show);
-      if (show) { const i = Math.floor(performance.now() / 9000) % TIPS.length; if (tipEl.dataset.i !== String(i) + this.touch) { tipEl.dataset.i = String(i) + this.touch; tipEl.innerHTML = '💡 ' + this.tx(TIPS[i]); } }
+      if (show) { const i = tipN; if (tipEl.dataset.i !== String(i) + this.touch) { tipEl.dataset.i = String(i) + this.touch; tipEl.innerHTML = '💡 ' + this.tx(TIPS[i]); } }
     }
     const hint = $('pile-hint');
     if (this.alive && this.ammo < 1 && !this.scooping) { hint.textContent = this.tx('Out of snowballs! Hold R to scoop, or stand in a blue ring'); hint.classList.remove('hidden'); }
@@ -1969,6 +1972,8 @@ export class Game {
     const crouchWanted = !!(K.KeyC || K.ControlLeft);
     this.crouch = this.alive && crouchWanted;
     this.zoom = !!(this.zoomHeld && this.snipe > 0 && this.alive);
+    // Touch only: 🔭 also works without the Frost Scope, as a mild zoom for lining up throws.
+    this.peek = !!(this.touch && this.zoomHeld && this.snipe < 1 && this.alive && !this.inTank && !this.inHeli && this.mount < 0);
     this.scooping = !!(this.alive && K.KeyR && this.onGround && this.ammo < C.AMMO_MAX && !this.charging && !this.zoom);
     if (this.alive) {
       let { f, s } = this.moveAxes();
@@ -2030,7 +2035,7 @@ export class Game {
       this._pourAcc = (this._pourAcc || 0) + dt;
       if (this._pourAcc > 0.04) { this._pourAcc = 0; this.pour(); }
     }
-    const targetFov = this.zoom ? C.SNIPE_FOV : (K.ShiftLeft && this.vel.length() > 7) ? 82 : this.charging ? 70 : 75;
+    const targetFov = this.zoom ? C.SNIPE_FOV : this.peek ? 42 : (K.ShiftLeft && this.vel.length() > 7) ? 82 : this.charging ? 70 : 75;
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * (this.zoom ? 14 : 8)); this.camera.updateProjectionMatrix();
     const scoped = this.zoom && this.camera.fov < 40;
     $('scope').classList.toggle('on', scoped); $('crosshair').style.display = scoped ? 'none' : '';

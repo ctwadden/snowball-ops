@@ -11,7 +11,7 @@
 <title>Snowball Ops — Staff Snowball Showdown</title>
 <meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
 <link rel="icon" href="assets/snowball_icon.png">
-<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/style.css?v=7e2b3fe6">
 </head>
 <body>
 <div id="world"></div>
@@ -119,11 +119,9 @@
   <div id="power-hud" class="hidden"></div>
   <div id="use-hint" class="hidden"></div>
   <div id="dock" class="hidden"></div>
-  <div id="tip" class="hidden"></div>
   <div id="str-badge"></div>
   <div id="lift" class="hidden"><h5>💪 WEIGHT YARD</h5><div class="track"><i id="lift-zone"></i><b id="lift-mark"></b></div><p id="lift-txt"></p><small class="kb-only">Tap <kbd>Space</kbd> or click when the marker is in the <span class="g">green</span> · <kbd>W A S D</kbd> or <kbd>E</kbd> to leave</small><small class="touch-only">Tap <b>💪 REP</b> when the marker is in the <span class="g">green</span> · move the stick or tap <b>✋</b> to leave</small></div>
-  <div id="toast"></div>
-  <div id="flag-banner" class="hidden"></div>
+  <div id="alerts"><div id="flag-banner" class="hidden"></div><div id="toast"></div><div id="tip" class="hidden"></div></div>
   <div id="chill"></div>
   <div id="warmth"><span>🌡 Body heat</span><div class="bar"><i></i></div><b id="warmth-n">100%</b></div>
   <div id="frozen" class="hidden"><img src="assets/splat.png" alt=""><div><b>FROZEN!</b><span id="frozen-by"></span><div class="thaw"><i id="thaw-bar"></i></div><em id="frozen-t">Warming up…</em></div></div>
@@ -152,7 +150,7 @@
       <label class="row">Hear voice chat <input id="voice-on" type="checkbox" checked></label>
       <label class="row">Aim helper (throw path + bullseye) <input id="aim-help" type="checkbox" checked></label>
       <div class="row"><button id="btn-mic" class="btn alt">🎙 Turn on my mic</button> <span id="mic-state" class="small">Then hold V to talk.</span></div>
-      <p class="small keys touch-only"><b>iPad:</b> left thumb anywhere on the left side = move stick (push all the way up to sprint) · drag on the right side to look · hold <b>❄ THROW</b> to charge, let go to throw (you can steer while holding it) · <b>🎯</b> zoom / snow down a jacket / chopper rockets · <b>⤒ ⤓</b> jump and crouch (up and down in the chopper) · <b>✋ USE</b> lights up near a snow gun, tank, chopper or weights · <b>⛄ 🫳 💣</b> snowman, scoop, grenade · <b>☰</b> this menu · <b>🏆</b> scores · <b>💬</b> callouts · <b>⌨</b> chat. A keyboard case works too.</p>
+      <p class="small keys touch-only"><b>iPad:</b> left thumb anywhere on the left side = move stick (push all the way up to sprint) · drag on the right side to look · hold <b>❄ THROW</b> to charge, let go to throw (you can steer while holding it) · there is a <b>❄ THROW</b> and a <b>🔭 ZOOM</b> on both sides: use whichever thumb you like · <b>🔭</b> tap to zoom in, tap again to zoom out (much stronger with the Frost Scope); the right one turns into <b>🧤 JACKET</b> next to an enemy and <b>🚀 ROCKETS</b> in the chopper · <b>⤒ ⤓</b> jump and crouch (up and down in the chopper) · <b>✋ USE</b> lights up near a snow gun, tank, chopper or weights · <b>⛄ 🫳 💣</b> snowman, scoop, grenade · <b>☰</b> this menu · <b>🏆</b> scores · <b>💬</b> callouts · <b>⌨</b> chat. A keyboard case works too.</p>
       <p class="small keys kb-only"><b>WASD</b> move · <b>Mouse</b> aim · <b>Hold click</b> to charge, release to throw · <b>F</b> or <b>right-click</b> up close: snow down their jacket · <b>R</b> (hold) scoop snow · <b>Q</b> build a ⛄ snowman shield (3 snowballs; the key bar at the bottom shows when you can) · <b>G</b> (hold) aim a snow grenade · <b>E</b> man a snow gun / drive the tank / fly the chopper / ride as its gunner / lift weights · <b>B</b> (pilot) call a bot gunner · <b>Right-click</b> (pilot) snow rockets · <b>X</b> switch blaster · <b>4</b> Snow Drone · <b>5</b> Blizzard Strike · <b>V</b> (hold) talk · <b>Enter</b> chat · <b>T</b> team chat · <b>Z</b> quick chat · <b>Space</b> jump · <b>Shift</b> sprint · <b>C</b> crouch · <b>Tab</b> scores · <b>Esc</b> this menu. Stand in a blue ring to refill snowballs.</p>
     </details>
     <button id="btn-leave" class="link danger">Leave game</button>
@@ -183,7 +181,7 @@
     <li><b>Capture the Flag:</b> each team defends the flag in its snow fort. Grab theirs and bring it to your base ring while your own flag is home. Freeze a carrier to make them drop it. First to 3 captures wins.</li>
     <li><b>More snowballs:</b> hold <b>R</b> to scoop snow anywhere, or stand in a glowing blue ring by a snow pile.</li>
     <li><b>Snowman shield:</b> press <b>Q</b> to build a snowman in front of you (costs 3 snowballs). It blocks snowballs until 4 hits smash it. Two at a time.</li>
-    <li><b>Frost Scope:</b> grab the glowing ice rifle on the bus roof (climb the snow-block stairs at the back of the bus) or the big snow wall. Hold right-click to zoom, left-click fires a super-fast icicle that freezes in one hit (3 shots). On an iPad or iPhone: tap <b>🔭 ZOOM</b> on the left (tap again to zoom out) and press <b>🎯 SHOOT</b> with your left thumb while your right thumb aims. It respawns 45 seconds after someone takes it.</li>
+    <li><b>Frost Scope:</b> grab the glowing ice rifle on the bus roof (climb the snow-block stairs at the back of the bus) or the big snow wall. Hold right-click to zoom, left-click fires a super-fast icicle that freezes in one hit (3 shots). On an iPad or iPhone: tap <b>🔭 ZOOM</b> on either side (tap again to zoom out), then press <b>🎯 SHOOT</b> on either side. It respawns 45 seconds after someone takes it.</li>
     <li><b>Blizzard Blaster:</b> grab it inside the school or by the east fort. Hold left-click to spray frost up close (6 seconds of fuel). X switches between the blaster and snowballs.</li>
     <li><b>Talk to each other:</b> hold <b>V</b> to talk (your browser asks for the mic the first time). Teammates hear you anywhere; enemies only hear you up close. <b>Enter</b> types to everyone, <b>T</b> to your team, <b>Z</b> opens quick chat ("Enemy spotted!" marks the spot on your team's radar). Mute anyone from the Esc menu.</li>
     <li><b>Radar:</b> top-left. Teammates always show. Enemies show when they throw, or when they're right next to you.</li>
@@ -207,6 +205,6 @@
 </div></div>
 
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/bundle.min.js"></script>
+<script type="module" src="js/bundle.min.js?v=7e2b3fe6"></script>
 </body>
 </html>
