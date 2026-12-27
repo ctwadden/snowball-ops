@@ -390,3 +390,57 @@ export function makeHill(r) {
   g.userData = { mats: [wallMat, ringMat, fill.material, beam.material], wall };
   return g;
 }
+
+// ---------------- snow monsters ----------------
+// Shapes and materials are shared by every monster, so a full wave stays light on an iPad.
+let MM = null;
+function monKit() {
+  if (MM) return MM;
+  const sph = new THREE.SphereGeometry(1, 14, 10), blob = new THREE.IcosahedronGeometry(1, 1), cone = new THREE.ConeGeometry(1, 1, 7), box = new THREE.BoxGeometry(1, 1, 1), cy = new THREE.CylinderGeometry(1, 1, 1, 8);
+  return (MM = { sph, blob, cone, box, cy,
+    snow: std(0xeaf4ff, { roughness: 0.8, emissive: 0x223a55, emissiveIntensity: 0.15 }), imp: std(0xbfe4ff, { roughness: 0.6, emissive: 0x1f5f9a, emissiveIntensity: 0.25 }), ice: std(0x8fd4ff, { roughness: 0.2, metalness: 0.1, emissive: 0x1d6fb0, emissiveIntensity: 0.35, flatShading: true }),
+    dark: std(0x15181f, { roughness: 0.5 }), carrot: std(0xff7a1a), scarf: std(0x8e3bd1, { roughness: 0.85 }), stick: std(0x4a2f1c, { roughness: 1 }), fur: std(0xf4f8ff, { roughness: 1, flatShading: true }), furDark: std(0xc7d9ee, { roughness: 1, flatShading: true }), skin: std(0x5f93d6, { roughness: 0.7, flatShading: true }), horn: std(0x6b5a48, { roughness: 0.7, flatShading: true }), white: std(0xffffff, { roughness: 0.4 }),
+    eye: new THREE.MeshBasicMaterial({ color: 0xff3a1a }), eyeY: new THREE.MeshBasicMaterial({ color: 0xffd23f }) });
+}
+export function makeMonster(type) {
+  const K = monKit(), g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const add = (geo, mat, x, y, z, sx, sy = sx, sz = sx, p = body) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); p.add(m); return m; };
+  const arm = (side, x, y) => { const a = new THREE.Group(); a.position.set(x * side, y, 0); body.add(a); return a; };
+  let armL, armR, held;
+  if (type === 'yeti') {
+    // Big, shaggy and a little bit silly.
+    add(K.blob, K.fur, 0, 1.75, 0, 1.25, 1.35, 1.05).castShadow = true; add(K.blob, K.fur, 0, 2.75, 0, 1.35, 0.95, 1.0).castShadow = true; add(K.sph, K.furDark, 0, 1.7, -0.62, 0.8, 0.95, 0.5);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * Math.PI * 2; const f = add(K.cone, K.furDark, Math.sin(a) * 1.05, 1.05, Math.cos(a) * 0.9, 0.3, 0.75, 0.3); f.rotation.x = Math.PI; }
+    for (const s of [-1, 1]) { add(K.blob, K.fur, 0.55 * s, 0.6, 0, 0.45, 0.65, 0.45); add(K.blob, K.skin, 0.58 * s, 0.16, -0.22, 0.4, 0.18, 0.58); }
+    const head = new THREE.Group(); head.position.set(0, 3.65, -0.25); body.add(head);
+    add(K.blob, K.fur, 0, 0.1, 0.1, 0.82, 0.8, 0.75, head).castShadow = true; add(K.sph, K.skin, 0, 0.02, -0.38, 0.55, 0.5, 0.36, head);
+    for (const s of [-1, 1]) {
+      add(K.sph, K.white, 0.21 * s, 0.17, -0.66, 0.15, 0.15, 0.08, head); add(K.sph, K.dark, 0.19 * s, 0.15, -0.73, 0.065, 0.065, 0.04, head);
+      const br = add(K.box, K.furDark, 0.22 * s, 0.37, -0.68, 0.36, 0.1, 0.12, head); br.rotation.z = 0.35 * s;
+      const h1 = add(K.cone, K.horn, 0.62 * s, 0.62, 0, 0.17, 0.75, 0.17, head); h1.rotation.z = -0.75 * s;
+      const fang = add(K.cone, K.white, 0.17 * s, -0.22, -0.7, 0.06, 0.2, 0.06, head); fang.rotation.x = Math.PI;
+    }
+    add(K.sph, K.dark, 0, 0.02, -0.75, 0.1, 0.07, 0.06, head); add(K.sph, K.dark, 0, -0.2, -0.64, 0.27, 0.1, 0.1, head);
+    for (const s of [-1, 1]) {
+      const a = arm(s, 1.25, 3.0); add(K.blob, K.fur, 0.12 * s, -0.55, 0, 0.42, 0.75, 0.42, a).castShadow = true; add(K.blob, K.fur, 0.18 * s, -1.4, -0.1, 0.4, 0.6, 0.4, a); add(K.blob, K.skin, 0.18 * s, -1.95, -0.15, 0.34, 0.3, 0.34, a);
+      if (s < 0) armL = a; else { armR = a; held = add(K.sph, K.white, 0.18, -2.3, -0.2, 0.42, 0.42, 0.42, a); }
+    }
+    g.userData.head = head;
+  } else {
+    const S = { imp: 0.52, bandit: 0.9, brute: 1.3 }[type], snow = type === 'imp' ? K.imp : type === 'brute' ? K.ice : K.snow; body.scale.setScalar(S); g.userData.base = S;
+    add(type === 'brute' ? K.blob : K.sph, snow, 0, 0.6, 0, 0.7, 0.64, 0.68).castShadow = true; add(type === 'brute' ? K.blob : K.sph, snow, 0, 1.4, 0, 0.55, 0.5, 0.5).castShadow = true; add(K.sph, snow, 0, 2.05, 0, 0.4).castShadow = true;
+    for (const s of [-1, 1]) { add(K.sph, type === 'imp' ? K.eyeY : K.eye, 0.14 * s, 2.13, -0.34, 0.085, 0.085, 0.05); const b = add(K.box, K.dark, 0.15 * s, 2.27, -0.36, 0.2, 0.05, 0.05); b.rotation.z = 0.5 * s; }
+    const nose = add(K.cone, K.carrot, 0, 2.02, -0.52, 0.07, 0.34, 0.07); nose.rotation.x = -Math.PI / 2;
+    if (type === 'imp') for (const s of [-1, 1]) { const h = add(K.cone, K.ice, 0.2 * s, 2.5, 0, 0.1, 0.35, 0.1); h.rotation.z = -0.35 * s; }
+    if (type === 'bandit') { add(K.cy, K.dark, 0, 2.4, 0, 0.46, 0.05, 0.46); add(K.cy, K.dark, 0, 2.58, 0, 0.3, 0.34, 0.3); add(K.cy, K.scarf, 0, 1.76, 0, 0.42, 0.16, 0.42); add(K.box, K.scarf, 0.2, 1.5, -0.44, 0.16, 0.42, 0.06); }
+    if (type === 'brute') { for (const s of [-1, 1]) { const h = add(K.cone, K.white, 0.36 * s, 2.45, 0, 0.12, 0.6, 0.12); h.rotation.z = -0.6 * s; } for (let i = 0; i < 4; i++) { const c = add(K.cone, K.white, (i - 1.5) * 0.24, 1.85, 0.35, 0.09, 0.4, 0.09); c.rotation.x = 0.6; } }
+    armL = arm(-1, 0.5, 1.5); armR = arm(1, 0.5, 1.5);
+    for (const [a, s] of [[armL, -1], [armR, 1]]) {
+      if (type === 'brute') { add(K.blob, snow, 0.3 * s, -0.25, -0.1, 0.24, 0.45, 0.24, a); add(K.blob, snow, 0.38 * s, -0.7, -0.2, 0.3, 0.3, 0.3, a); }
+      else { const t = add(K.cy, K.stick, 0.35 * s, 0.12, 0, 0.035, 0.8, 0.035, a); t.rotation.z = -1.15 * s; }
+    }
+    if (type === 'bandit') held = add(K.sph, K.white, 0.75, 0.32, 0, 0.16, 0.16, 0.16, armR);
+  }
+  Object.assign(g.userData, { body, armL, armR, held });
+  return g;
+}

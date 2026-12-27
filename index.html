@@ -11,7 +11,7 @@
 <title>Snowball Ops — Staff Snowball Showdown</title>
 <meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
 <link rel="icon" href="assets/snowball_icon.png">
-<link rel="stylesheet" href="css/style.css?v=7e2b3fe6">
+<link rel="stylesheet" href="css/style.css?v=c4eeb913">
 </head>
 <body>
 <div id="world"></div>
@@ -68,7 +68,7 @@
       <div class="pane">
         <h3>Host a game</h3>
         <label>Mode
-          <select id="mode"><option value="ctf">Capture the Flag (Staff Room vs Hallway)</option><option value="teams">Team Freeze (Staff Room vs Hallway)</option><option value="koth">King of the Hill (hold the Hot Cocoa Hill)</option><option value="ffa">Free-for-all</option></select>
+          <select id="mode"><option value="ctf">Capture the Flag (Staff Room vs Hallway)</option><option value="yeti">☃ Family vs. Snow Monsters (one team, beat the Yeti)</option><option value="teams">Team Freeze (Staff Room vs Hallway)</option><option value="koth">King of the Hill (hold the Hot Cocoa Hill)</option><option value="ffa">Free-for-all</option></select>
         </label>
         <label>Round length
           <select id="round"><option value="180">3 minutes</option><option value="300" selected>5 minutes</option><option value="480">8 minutes</option></select>
@@ -82,6 +82,10 @@
         <button id="btn-join" class="btn">Join</button>
         <p class="small">Ask the host for the code, or scan their QR code with the Camera.</p>
       </div>
+    </div>
+    <div class="fun-row">
+      <button id="btn-dress" class="btn alt">🎀 Dress up</button>
+      <label class="kid-pick"><input id="kid" type="checkbox"><span><b>🧸 Little Kid helper</b><small>helps aim, and stays warm longer</small></span></label>
     </div>
     <div class="device-pick"><span>Playing on</span>
       <label><input type="radio" name="device" value="laptop"><b>💻 Laptop</b><small>keyboard + mouse</small></label>
@@ -137,8 +141,12 @@
         <button id="btn-start" class="btn">Start round</button>
         <button id="btn-bot-add" class="btn alt">+ Bot</button>
         <button id="btn-bot-rem" class="btn alt">− Bot</button>
-        <select id="mode-live"><option value="ctf">Capture the Flag</option><option value="teams">Team Freeze</option><option value="koth">King of the Hill</option><option value="ffa">Free-for-all</option></select>
+        <select id="mode-live"><option value="ctf">Capture the Flag</option><option value="yeti">☃ Family vs. Snow Monsters</option><option value="teams">Team Freeze</option><option value="koth">King of the Hill</option><option value="ffa">Free-for-all</option></select>
       </div>
+    </div>
+    <div class="fun-row">
+      <button id="btn-dress-live" class="btn alt">🎀 Dress up</button>
+      <label class="kid-pick"><input id="kid-live" type="checkbox"><span><b>🧸 Little Kid helper</b></span></label>
     </div>
     <h4>Players <span id="pcount"></span></h4>
     <ul id="plist"></ul>
@@ -167,6 +175,16 @@
     <button id="btn-qr-close" class="btn">Done</button>
   </div>
 </div>
+<div id="dress" class="modal hidden" role="dialog" aria-label="Dress up"><div class="card">
+  <div id="dress-view"></div>
+  <div class="dress-side">
+    <h2>Dress up</h2>
+    <p id="dress-note" class="small"></p>
+    <div id="dress-parts"></div>
+    <p id="dress-msg" class="msg"></p>
+    <button id="btn-dress-done" class="btn">Done</button>
+  </div>
+</div></div>
 <div id="rotate" aria-hidden="true"><div><i>📱</i><b>Turn your phone sideways</b><small>The game plays in landscape.</small></div></div>
 
 <div id="howto" class="modal hidden"><div class="card">
@@ -205,6 +223,6 @@
 </div></div>
 
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/bundle.min.js?v=7e2b3fe6"></script>
+<script type="module" src="js/bundle.min.js?v=c4eeb913"></script>
 </body>
 </html>

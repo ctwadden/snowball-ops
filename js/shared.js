@@ -42,6 +42,10 @@ export const C = {
   TRAPS: 3, TRAP_MAX: 3, TRAP_R: 1.15, TRAP_LIFE: 150, TRAP_ARM: 1.2,
   // Snow Mind (pickup): your team's snowmen (and the Frosty Patrol) march on the enemy and throw for MIND_TIME seconds.
   MIND_TIME: 20, MIND_SPEED: 3.0, MIND_SIGHT: 30, MIND_EVERY: 1.5,
+  // Family vs. Snow Monsters: waves, then the Yeti. Yeti health = YETI_HP + YETI_HP_EACH per player.
+  COOP_SEC: 480, WAVES: 4, WAVE_GAP: 5, WAVE_MAX: 75, MON_MAX: 16, YETI_HP: 16, YETI_HP_EACH: 12, STOMP_R: 6.5, STOMP_WAIT: 1.2, COOP_STRIKE: 8, COOP_THAW_AT: 75, COOP_PROTECT: 3, BONK_GAP: 1.1, RESCUE_R: 2.4, RESCUE_X: 3,
+  // Little Kid helper: hits do half, one hit never takes more than KID_CAP heat, warms and thaws faster, throws bend toward a target near the crosshair.
+  KID_HURT: 0.5, KID_CAP: 50, KID_REGEN: 2, KID_CONE: 0.2, KID_CHARGE: 0.65,
   TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
 };
 
@@ -65,7 +69,27 @@ export const MODES = {
   teams: { name: 'Team Freeze', teams: true },
   ctf: { name: 'Capture the Flag', teams: true },
   koth: { name: 'King of the Hill', teams: true },
+  yeti: { name: 'Family vs. Snow Monsters', teams: true, coop: true },
 };
+
+// Snow monsters. r/h = body size, keep = how close they like to get, swat = heat lost when they bonk you.
+export const MON = {
+  imp: { name: 'Snow Imp', hp: 1, r: 0.45, h: 1.25, speed: 3.3, keep: 1.2, swat: 18, swatR: 1.1, swatEvery: 1.6 },
+  bandit: { name: 'Snow Bandit', hp: 2, r: 0.55, h: 2.4, speed: 2.4, keep: 11, swat: 18, swatR: 1.0, swatEvery: 2 },
+  brute: { name: 'Ice Brute', hp: 6, r: 0.85, h: 3.2, speed: 2.0, keep: 1.8, swat: 32, swatR: 1.4, swatEvery: 2.2 },
+  yeti: { name: 'the Yeti', hp: 0, r: 1.3, h: 4.6, speed: 2.8, keep: 3.5, swat: 0, swatR: 0, swatEvery: 9 },
+};
+export const monType = (id) => { const m = /^mon\d+:(\w+)$/.exec(String(id)); return m && MON[m[1]] ? m[1] : null; };
+// Did a ball going from -> to touch this monster (feet at x,y,z)? A bit generous: they're for all ages.
+export function monHit(from, to, m) {
+  const K = MON[m.type], d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), n = Math.max(1, Math.ceil(d / 0.25)), rr = (K.r + C.BALL_R + 0.12) ** 2;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n, y = from[1] + (to[1] - from[1]) * t - m.y;
+    if (y < -0.1 || y > K.h + 0.15) continue;
+    if ((from[0] + (to[0] - from[0]) * t - m.x) ** 2 + (from[2] + (to[2] - from[2]) * t - m.z) ** 2 < rr) return y > K.h * 0.72 ? 'head' : 'body';
+  }
+  return null;
+}
 
 export const TEAMS = {
   red: { name: 'Staff Room', color: 0xe8483f, css: '#e8483f' },

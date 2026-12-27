@@ -1,5 +1,6 @@
 // Low-poly tactical teacher: faceted parka in team colour, plate carrier, snow goggles, pack, knee pads, face photo.
 import * as THREE from '../vendor/three.module.js';
+import { accHex } from './look.js';
 
 const geo = {
   body: new THREE.CylinderGeometry(0.34, 0.42, 0.95, 7),
@@ -51,13 +52,36 @@ function tagTexture(name, sub, color, verified) {
   return t;
 }
 
-export function makeAvatar({ name, color, faceImg, verified, sub }) {
+// Dress-up hats. They sit in head space (head centre y 0.2, top of the toque about 0.55).
+const hatMat = {
+  pink: new THREE.MeshStandardMaterial({ color: 0xff9ecb, roughness: 0.9 }), gold: new THREE.MeshStandardMaterial({ color: 0xffc93c, roughness: 0.25, metalness: 0.7, emissive: 0x7a4a00, emissiveIntensity: 0.4 }),
+  brown: new THREE.MeshStandardMaterial({ color: 0x7a5534, roughness: 0.9, flatShading: true }), gem: new THREE.MeshStandardMaterial({ color: 0xff4d8d, roughness: 0.1, emissive: 0xb01050, emissiveIntensity: 0.6 }), horn: new THREE.MeshStandardMaterial({ color: 0xfff0fb, roughness: 0.25, metalness: 0.2, emissive: 0xd58cff, emissiveIntensity: 0.45, flatShading: true }),
+};
+function makeHat(kind, acc) {
+  const g = new THREE.Group();
+  const add = (geom, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geom, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); g.add(m); return m; };
+  if (kind === 'bunny') for (const s of [-1, 1]) { const e = add(geo.blob, mats.white, 0.13 * s, 0.76, 0, 0, 0, -0.15 * s); e.scale.set(0.075, 0.27, 0.05); const i = add(geo.blob, hatMat.pink, 0.13 * s, 0.75, 0.035, 0, 0, -0.15 * s); i.scale.set(0.042, 0.2, 0.035); }
+  else if (kind === 'cat') for (const s of [-1, 1]) { add(new THREE.ConeGeometry(0.115, 0.24, 4), acc, 0.19 * s, 0.57, 0, 0, 0, -0.35 * s); add(new THREE.ConeGeometry(0.065, 0.15, 4), hatMat.pink, 0.19 * s, 0.56, 0.055, 0, 0, -0.35 * s); }
+  else if (kind === 'bow') { for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.15, 0.27, 7), hatMat.pink, 0.15 * s, 0.6, 0.03, 0, 0, Math.PI / 2 * s).scale.z = 0.5; add(geo.pom, hatMat.gem, 0, 0.6, 0.05).scale.setScalar(0.75); }
+  else if (kind === 'elf') { add(new THREE.ConeGeometry(0.3, 0.55, 9), acc, 0, 0.66, 0, -0.15); add(geo.pom, hatMat.gold, 0, 0.95, -0.06).scale.setScalar(0.7); for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.06, 0.24, 5), hatMat.pink, 0.34 * s, 0.2, 0, 0, 0, -1.3 * s); }
+  else if (kind === 'antlers') for (const s of [-1, 1]) { const b = new THREE.CylinderGeometry(0.022, 0.035, 0.42, 6), t = new THREE.CylinderGeometry(0.016, 0.022, 0.2, 5); add(b, hatMat.brown, 0.22 * s, 0.7, 0, 0, 0, -0.45 * s); add(t, hatMat.brown, 0.33 * s, 0.75, 0, 0, 0, -1.2 * s); add(t, hatMat.brown, 0.24 * s, 0.9, 0, 0, 0, 0.35 * s); }
+  else if (kind === 'tophat') { add(new THREE.CylinderGeometry(0.44, 0.44, 0.035, 20), mats.dark, 0, 0.44, 0); add(new THREE.CylinderGeometry(0.27, 0.25, 0.42, 18), mats.dark, 0, 0.66, 0); add(new THREE.CylinderGeometry(0.266, 0.262, 0.08, 18), acc, 0, 0.5, 0); }
+  else if (kind === 'unicorn') { add(new THREE.ConeGeometry(0.07, 0.42, 7), hatMat.horn, 0, 0.7, 0.13, 0.35); for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.065, 0.17, 5), mats.white, 0.2 * s, 0.56, 0, 0, 0, -0.3 * s); }
+  else if (kind === 'crown') { add(new THREE.CylinderGeometry(0.27, 0.25, 0.13, 12, 1, true), hatMat.gold, 0, 0.55, 0).material.side = THREE.DoubleSide; for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; add(new THREE.ConeGeometry(0.06, 0.17, 4), hatMat.gold, Math.sin(a) * 0.255, 0.69, Math.cos(a) * 0.255); add(geo.pom, hatMat.gem, Math.sin(a) * 0.27, 0.55, Math.cos(a) * 0.27).scale.setScalar(0.32); } }
+  else if (kind === 'yeti') { for (const s of [-1, 1]) add(new THREE.ConeGeometry(0.075, 0.36, 7), hatMat.brown, 0.3 * s, 0.55, 0, 0, 0, -0.85 * s); for (let i = 0; i < 7; i++) add(new THREE.ConeGeometry(0.07, 0.2, 5), mats.white, (i - 3) * 0.075, 0.53 - Math.abs(i - 3) * 0.02, 0.02 + (i % 2) * 0.08, 0.2, 0, (3 - i) * 0.18); }
+  return g;
+}
+
+export function makeAvatar({ name, color, faceImg, verified, sub, look }) {
   const root = new THREE.Group();
   const fall = new THREE.Group(); root.add(fall);            // tips over backwards when frozen
   const bob = new THREE.Group(); fall.add(bob);              // bounce + lean while moving
   const rig = new THREE.Group(); rig.rotation.y = Math.PI; bob.add(rig); // model front (+z) faces -z
   const coat = new THREE.MeshStandardMaterial({ color, roughness: 0.75, flatShading: true });
   const coatDark = new THREE.MeshStandardMaterial({ color: new THREE.Color(color).multiplyScalar(0.55), roughness: 0.8, flatShading: true });
+
+  const acc = accHex(look), accM = acc == null ? coat : new THREE.MeshStandardMaterial({ color: acc, roughness: 0.75, flatShading: true }), scarfM = acc == null ? coatDark : accM;
+  const hatKind = look?.hat || 'pom';
 
   const hips = new THREE.Mesh(geo.hips, mats.pants); hips.position.y = 0.78; rig.add(hips);
   const torso = new THREE.Group(); torso.position.y = 0.8; rig.add(torso);
@@ -107,13 +131,14 @@ export function makeAvatar({ name, color, faceImg, verified, sub }) {
   const faceTex = new THREE.Texture(); faceTex.colorSpace = THREE.SRGBColorSpace;
   const faceMat = new THREE.MeshStandardMaterial({ map: faceTex, roughness: 0.65 });
   const face = new THREE.Mesh(geo.face, faceMat); face.position.y = 0.2; neck.add(face);
-  const toque = new THREE.Mesh(geo.toque, coat); toque.position.y = 0.24; neck.add(toque);
+  const toque = new THREE.Mesh(geo.toque, accM); toque.position.y = 0.24; neck.add(toque);
   const cuff = new THREE.Mesh(geo.cuff, mats.white); cuff.rotation.x = Math.PI / 2; cuff.position.y = 0.335; cuff.scale.set(1.05, 1.05, 0.8); neck.add(cuff);
-  const pom = new THREE.Mesh(geo.pom, mats.white); pom.position.y = 0.58; neck.add(pom);
-  const scarf = new THREE.Mesh(geo.scarf, coatDark); scarf.rotation.x = Math.PI / 2; scarf.position.y = -0.07; neck.add(scarf);
-  const tail = new THREE.Mesh(geo.tail, coatDark); tail.position.set(0.12, -0.2, 0.25); tail.rotation.z = 0.2; neck.add(tail);
+  const pom = new THREE.Mesh(geo.pom, mats.white); pom.position.y = 0.58; neck.add(pom); pom.visible = hatKind === 'pom';
+  if (hatKind !== 'pom') neck.add(makeHat(hatKind, accM));
+  const scarf = new THREE.Mesh(geo.scarf, scarfM); scarf.rotation.x = Math.PI / 2; scarf.position.y = -0.07; neck.add(scarf);
+  const tail = new THREE.Mesh(geo.tail, scarfM); tail.position.set(0.12, -0.2, 0.25); tail.rotation.z = 0.2; neck.add(tail);
   // Snow goggles pushed up on the toque.
-  const gog = new THREE.Group(); gog.position.set(0, 0.43, 0.2); gog.rotation.x = -0.75; neck.add(gog);
+  const gog = new THREE.Group(); gog.position.set(0, 0.43, 0.2); gog.rotation.x = -0.75; neck.add(gog); gog.visible = hatKind === 'pom' || hatKind === 'antlers';
   const frame = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.13, 0.07), mats.gearDark); gog.add(frame);
   const lens = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.09, 0.03), mats.lens); lens.position.z = 0.04; gog.add(lens);
   const faceSnow = new THREE.Group(); faceSnow.position.set(0, 0.2, 0.3); neck.add(faceSnow);

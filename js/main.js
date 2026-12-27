@@ -9,6 +9,8 @@ import { Game } from './game.js';
 import { TouchControls, looksLikeTablet } from './touch.js';
 import { initAudio, setVolume, volume } from './sfx.js';
 import { C, esc, TEAMS } from './shared.js';
+import { savedLook, savedKid, saveKid, beatYeti, newlyUnlocked } from './look.js';
+import { openDress, closeDress } from './dress.js';
 import qrcode from '../vendor/qrcode.js';
 
 // Older iPads (iOS 15 and earlier) lack canvas roundRect, which the name tags use.
@@ -130,6 +132,15 @@ for (const el of document.querySelectorAll('input[name="device"], input[name="de
 if (Q.get('device')) localStorage.setItem('snowops.device', Q.get('device') === 'ipad' ? 'ipad' : 'laptop');
 setDevice(device());
 
+// ---------- dress-up + Little Kid helper ----------
+function setKid(on) {
+  saveKid(on); for (const id of ['kid', 'kid-live']) $(id).checked = on;
+  game?.send({ t: 'opt', kid: on });
+}
+for (const id of ['kid', 'kid-live']) { $(id).checked = savedKid(); $(id).onchange = (e) => setKid(e.target.checked); }
+const dress = () => { initAudio(); openDress({ face: face || defaultFace(user.name.length), teamNote: !!game && ['ctf', 'teams', 'koth'].includes(game.mode), onDone: (look) => game?.send({ t: 'opt', look }) }); };
+$('btn-dress').onclick = dress; $('btn-dress-live').onclick = dress;
+
 function toPlay() {
   show('screen-play');
   $('quality').value = localStorage.getItem('snowops.quality') || (/CrOS/.test(navigator.userAgent) || isPhone() ? 'low' : 'high');
@@ -157,7 +168,7 @@ $('code').onkeydown = (e) => { if (e.key === 'Enter') $('btn-join').click(); };
 
 // ---------- host / join ----------
 function myHello() {
-  return { t: 'hello', name: user.name, dom: user.verified ? user.domain : '', verified: user.verified, face: face || defaultFace(user.name.length) };
+  return { t: 'hello', name: user.name, dom: user.verified ? user.domain : '', verified: user.verified, face: face || defaultFace(user.name.length), look: savedLook(), kid: savedKid() };
 }
 function busy(b) { for (const id of ['btn-host', 'btn-join']) $(id).disabled = b; }
 
@@ -281,7 +292,7 @@ function leave(reason) {
   try { host?.destroy(); } catch {}
   try { net?.close(); } catch {}
   if (document.pointerLockElement) document.exitPointerLock();
-  game = host = net = null; showQr(false);
+  game = host = net = null; showQr(false); closeDress();
   $('hud').classList.add('hidden'); $('menus').classList.remove('hidden'); busy(false);
   show('screen-play'); $('play-msg').textContent = (typeof reason === 'string' ? reason : '') + (fixedRoom && typeof reason === 'string' ? ' Tap “Play in room ' + fixedRoom + '” to start a new game.' : '');
 }
@@ -304,6 +315,7 @@ $('btn-copy').onclick = () => {
 $('sens').oninput = (e) => { if (game) game.sens = +e.target.value; localStorage.setItem('snowops.sens', e.target.value); };
 $('vol').oninput = (e) => setVolume(+e.target.value);
 $('plist').onclick = (e) => {
+  const k = e.target.dataset.kid; if (k && host) { host.handle('HOST', { t: 'kidset', id: k, on: e.target.dataset.on !== '1' }); renderMenu(); }
   const id = e.target.dataset.kick; if (id && host) host.handle('HOST', { t: 'kick', id });
   const m = e.target.dataset.mute; if (m && game) { game.toggleMute(m); renderMenu(); }
 };
@@ -328,17 +340,19 @@ function renderMenu() {
   if (!game) return;
   const rows = game.rows();
   $('pcount').textContent = `(${rows.length})`;
-  $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.me ? ' <small>(you)</small>' : ''}${!r.me && !r.isBot ? `<button class="link x" data-mute="${esc(r.id)}">${game.mutedIds.has(r.id) ? 'unmute' : 'mute'}</button>` : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
+  $('plist').innerHTML = rows.map((r) => `<li><img src="${safeFaceData(r.face) || ''}" alt=""><span style="color:#${r.color.toString(16).padStart(6, '0')}">●</span> ${esc(r.name)}${r.verified ? ' <span class="ver">✓</span>' : ''}${r.isBot ? ' <small>(bot)</small>' : ''}${r.kid ? ' <span title="Little Kid helper is on">🧸</span>' : ''}${r.me ? ' <small>(you)</small>' : ''}${!r.me && !r.isBot ? `<button class="link x" data-mute="${esc(r.id)}">${game.mutedIds.has(r.id) ? 'unmute' : 'mute'}</button>` : ''}${host && !r.me && !r.isBot ? `<button class="link x" data-kid="${esc(r.id)}" data-on="${r.kid ? 1 : 0}" title="Little Kid helper for this player">🧸 ${r.kid ? 'off' : 'on'}</button>` : ''}${host && !r.me ? `<button class="link x" data-kick="${esc(r.id)}">remove</button>` : ''}</li>`).join('');
   const ph = game.phase;
   const tapW = game.touch ? 'Tap' : 'Click';
   $('lobby-state').textContent = (ph === 'lobby' ? (host ? `Warm-up: run around while people join. ${tapW} Start round when everyone is in.` : 'Warm-up: waiting for the host to start the round.')
     : ph === 'play' ? 'Round in progress.' : 'Round over.')
+    + (game.coop && ph !== 'play' ? ' Everyone is on one team: beat 3 waves of snow monsters, then the Yeti. Stand next to a frozen teammate to thaw them fast.' : '')
     + (host && game.touch ? ' You\'re hosting on this device: keep the game open and the screen on. Switching apps pauses the game for everyone.' : '');
   $('btn-start').textContent = ph === 'play' ? 'Restart round' : ph === 'end' ? 'Play again' : 'Start round';
 }
 
 let frozenTimer = null;
 function onEvent(kind, data) {
+  if (kind === 'roster' && game?.selfInfo) { const on = !!game.selfInfo.kid; $('kid-live').checked = $('kid').checked = on; if (on !== savedKid()) saveKid(on); } // the host may have switched it for you
   if (kind === 'lock') { document.body.classList.toggle('locked', data); renderMenu(); }
   else if (kind === 'roster' || kind === 'welcome') renderMenu();
   else if (kind === 'frozen') {
@@ -358,7 +372,8 @@ function onEvent(kind, data) {
     if (data.phase === 'end') {
       const rows = game.rows();
       let title;
-      if (game.mode === 'ctf' || game.mode === 'teams' || game.mode === 'koth') {
+      if (game.coop) title = game.coopWin ? 'You beat the Yeti!' : game.reached >= C.WAVES ? 'The Yeti got away! Try again?' : `Time’s up! You reached wave ${Math.max(1, game.reached)} of ${C.WAVES}.`;
+      else if (game.mode === 'ctf' || game.mode === 'teams' || game.mode === 'koth') {
         const tt = game.mode === 'teams' ? game.teamTotals(rows) : game.caps;
         const r = tt.red, b = tt.blue;
         title = r === b ? 'It’s a tie!' : `${r > b ? TEAMS.red.name : TEAMS.blue.name} wins! ${Math.max(r, b)}–${Math.min(r, b)}`;
@@ -389,20 +404,26 @@ function awardsHtml(rows) {
   const name = (id) => rows.find((r) => r.id === id)?.name || '?';
   const list = (game.awards || []).filter(([k]) => AWARDS[k]);
   if (!list.length) return '';
-  return '<div class="awards">' + list.map(([k, id, v], i) => { const A = AWARDS[k]; return `<div class="award${id === game.myId ? ' me' : ''}" style="animation-delay:${i * 0.12}s"><i>${A[0]}</i><b>${A[1]}</b><span>${esc(name(id))}</span><small>${A[2](v)}</small></div>`; }).join('') + '</div>';
+  return '<div class="awards">' + list.map(([k, id, v], i) => { const A = AWARDS[k]; return `<div class="award${id === game.myId ? ' me' : ''}" style="animation-delay:${i * 0.12}s"><i>${A[0]}</i><b>${A[1]}</b><span>${esc(name(id))}</span><small>${game.coop ? A[2](v).replace('m freeze', 'm hit').replace('freezes', 'melted') : A[2](v)}</small></div>`; }).join('') + '</div>';
 }
 function xpHtml(rows) {
   const me = rows.find((r) => r.me); if (!me) return '';
   let won = false;
-  if (game.mode === 'ffa') won = rows[0]?.me;
+  if (game.coop) won = game.coopWin;
+  else if (game.mode === 'ffa') won = rows[0]?.me;
   else { const tt = game.mode === 'teams' ? game.teamTotals(rows) : game.caps || {}; const tm = me.team, other = tm === 'red' ? 'blue' : 'red'; won = tm && tt[tm] > tt[other]; }
   const st = (game.endStats || []).find((x) => x[0] === game.myId) || [];
   const gained = Math.max(0, Math.round((game.roundXp || 0) + me.caps * 300 + (st[4] || 0) * 3 + (won ? 400 : 100)));
   const before = Number(localStorage.getItem('snowops.xp') || 0), after = before + gained;
-  if (!game._xpSaved) { localStorage.setItem('snowops.xp', after); game._xpSaved = true; }
+  if (!game._xpSaved) {
+    const had = beatYeti(); if (game.coop && game.coopWin) localStorage.setItem('snowops.yetiwin', '1');
+    game._new = newlyUnlocked(before, had, after, beatYeti());
+    localStorage.setItem('snowops.xp', after); game._xpSaved = true;
+  }
+  const gifts = (game._new || []).length ? `<br><span class="up">🎁 New to wear: ${game._new.map((x) => x.ic + ' ' + x.name).join(', ')}</span>` : '';
   const r0 = rankOf(before), r1 = rankOf(after), next = RANKS[r1 + 1];
   const pct = next ? ((after - RANKS[r1][0]) / (next[0] - RANKS[r1][0])) * 100 : 100;
-  return `<div class="xp">+${gained.toLocaleString()} XP${won ? ' · win bonus' : ''} · ${game.medals || 0} medals<br>${r1 > r0 ? `<span class="up">RANK UP! ${RANKS[r0][1]} → ${RANKS[r1][1]}</span>` : `<span class="rank-badge">${RANKS[r1][1]}</span>`} ${next ? `<small>${(next[0] - after).toLocaleString()} XP to ${next[1]}</small>` : ''}<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
+  return `<div class="xp">+${gained.toLocaleString()} XP${won ? ' · win bonus' : ''} · ${game.medals || 0} medals<br>${r1 > r0 ? `<span class="up">RANK UP! ${RANKS[r0][1]} → ${RANKS[r1][1]}</span>` : `<span class="rank-badge">${RANKS[r1][1]}</span>`} ${next ? `<small>${(next[0] - after).toLocaleString()} XP to ${next[1]}</small>` : ''}${gifts}<div class="bar"><i style="width:${pct.toFixed(0)}%"></i></div></div>`;
 }
 
 // ---------- automation hooks for testing (no effect unless ?auto= is in the URL) ----------
