@@ -24,7 +24,7 @@ export function clubUI({modal,btn,home,setup,join,unlock,mode='whiteout'}){
   }catch{}
  }
  const games='<div id="clubModes" role="group" aria-label="Select your game">'+
-  [['whiteout','Classic','Three maps'],['last-stand','Last Stand','Big map · 800 m']].map(([id,label,caption])=>
+  [['whiteout','Classic 2.0','Three maps'],['last-stand','Last Stand 2.0','Basin · 800 m']].map(([id,label,caption])=>
    '<button type="button" id="play-'+id+'" aria-pressed="'+(mode===id)+'"><b>'+label+'</b><small>'+caption+'</small></button>'
   ).join('')+'</div>'
  function clear(){
@@ -44,7 +44,7 @@ export function clubUI({modal,btn,home,setup,join,unlock,mode='whiteout'}){
   if(!isHost){
    const key=acceptHandoff()
    if(key){join(key);return}
-   modal('Join squad','<p class="clubFlag">Classic &nbsp; / &nbsp; Last Stand</p><p>Use this same link for both games. Join Squad finds the game your host picked. If you arrive early, leave this page open.</p><p>Your mic starts off. Only join people you know.</p>'+btn('squadEnter','Join squad','hot')+btn('quitClub','Main menu','flat'),{squadEnter:search,quitClub:back})
+   modal('Join squad','<p class="clubFlag">Classic 2.0 &nbsp; / &nbsp; Last Stand 2.0</p><p>Use this same link for both games. Join Squad finds the game your host picked. If you arrive early, leave this page open.</p><p>Your mic starts off. Only join people you know.</p>'+btn('squadEnter','Join squad','hot')+btn('quitClub','Main menu','flat'),{squadEnter:search,quitClub:back})
    return
   }
   modal('Host sign-in','<p class="clubFlag">Choose a game</p>'+games+'<form id="pinForm"><label for="pinEntry">Four-digit host PIN</label><input id="pinEntry" type="password" inputmode="numeric" autocomplete="off" maxlength="4" placeholder="– – – –" enterkeyhint="go"><div id="pinNote" role="status">Keep your host QR and PIN private.</div>'+btn('unlockClub','Unlock room','hot')+'</form><p>Bookmark this page on your iPad. Use the friend link inside the lobby to invite players.</p>'+btn('quitClub','Main menu','flat'),{quitClub:back})

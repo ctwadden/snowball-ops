@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><title>Whiteout • Operator Lab</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
+:root{font:14px Arial,Helvetica,sans-serif;background:#081117;color:#e5edf2;--hot:#ffae51;--line:#b6e1ff38}
+body{margin:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100vh;height:100dvh;overflow:hidden}
+header,footer,.switch,.tools,.row,.mark{display:flex;align-items:center}
+header{padding:clamp(12px,2.5vh,28px) 3.2vw;gap:22px;border-bottom:1px solid var(--line);background:#0a131b}
+.mark{gap:13px;letter-spacing:.1em;font-size:clamp(16px,1.65vw,30px);font-weight:950;line-height:1}
+.mark i{width:1.29em;height:.95em;background:repeating-linear-gradient(90deg,var(--hot) 0 23%,transparent 23% 37%);transform:skew(-19deg)}
+header span{border-left:1px solid var(--line);padding:6px 0 6px 22px;color:#b0c5d4;font:700 12px monospace;letter-spacing:.13em}
+a,button{display:inline-flex;align-items:center;justify-content:center;cursor:pointer;min-height:42px;white-space:nowrap;text-decoration:none;background:transparent;color:#cbdce5;border:1px solid var(--line);border-radius:4px;letter-spacing:.065em;font:800 clamp(11px,1vw,14px) Arial;text-transform:uppercase;padding:0 clamp(10px,1.5vw,30px);touch-action:manipulation}
+header a{margin-left:auto;background:var(--hot);color:#142028}
+button:hover{background:#233442;color:white}
+button[aria-pressed=true]{background:#d8e8ed;color:#13202b;border-color:transparent}
+.switch{margin-left:auto}
+.switch button{border-radius:0}
+main{position:relative;isolation:isolate;background:radial-gradient(ellipse at 75% 57%,#57727c66,transparent 46%),linear-gradient(180deg,#111e29,#334752 58%,#15222b 80%,#0c161d);overflow:hidden}
+main:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#07101766,transparent 23%,#07101733 49.99%,#9be4f430 50%,transparent 50.14%,transparent 80%,#07101744),repeating-linear-gradient(0deg,transparent 0 63px,#d0eff704 63px 64px),repeating-linear-gradient(90deg,transparent 0 63px,#d0eff704 63px 64px)}
+#stage{width:100%;height:100%;display:block;position:absolute;inset:0;touch-action:none;cursor:grab}
+#stage:active{cursor:grabbing}
+.tag{position:absolute;top:5%;left:3.2%;font:700 12px/1.6 monospace;letter-spacing:.15em;color:#b3cad6;pointer-events:none}
+.tag.after{left:53.2%;color:var(--hot)}
+.tag b{display:block;font:900 clamp(18px,2.05vw,36px)/1 Arial;letter-spacing:-.025em;color:#f2f7fa}
+#tip{position:absolute;bottom:3.6%;left:50%;transform:translateX(-50%);text-align:center;font:11px monospace;letter-spacing:.16em;color:#d8e8f5;text-shadow:0 2px 3px #000;white-space:nowrap;pointer-events:none}
+footer{flex-direction:column;gap:12px;background:#0b151c;padding:15px 3vw max(env(safe-area-inset-bottom),17px);border-top:1px solid var(--line)}
+.row,.tools{gap:7px;justify-content:center}
+.row button[aria-pressed=true]{background:var(--hot)}
+.tools button{min-height:35px;font:700 12px Arial;letter-spacing:.03em;text-transform:none;border:0}
+#info{color:#abc3d2;font-size:14px;text-align:center;line-height:1.35}
+@media(max-width:850px){header{gap:9px}header span{display:none}.mark{letter-spacing:.02em;gap:8px}button,a{padding:0 9px}footer{padding:10px 1vw;gap:8px}.row{gap:4px}.tag{font-size:10px}}
+@media(max-width:620px){header{flex-wrap:wrap;padding:10px 3vw}.switch{order:3;width:100%}.switch button{flex:1;min-height:33px}.row{flex-wrap:wrap}.row button{min-height:36px;width:30%}.tools{gap:1px}.tools button{padding:0 7px}#info{font-size:12px;padding:0 8px}.tag b{font-size:17px}#tip{font-size:9px}}
+@media(max-height:546px){footer{gap:5px;padding:5px}.row button,header button,header a{min-height:33px}.tools button{min-height:29px}header{padding:6px 3vw}#info,#tip{display:none}.tag{top:6px}.tag b{font-size:15px}}
+dialog{padding:clamp(18px,3vw,36px);color:#ebf5fa;background:#111f2b;border:1px solid #4e6470;max-width:min(510px,85vw);max-height:85dvh;overflow:auto;overscroll-behavior:contain;border-radius:8px}
+dialog::backdrop{background:#02090dd9}dialog h2{font-size:clamp(24px,3.2vw,38px);letter-spacing:-.035em;margin:.2em 0 .55em}
+dialog h3{color:var(--hot);margin:1.3em 0 .4em;font-size:15px}dialog p{line-height:1.55;color:#c4d7df;font-size:15px;margin:0 0 .75em}dialog button{margin-top:8px;color:#121c27;background:var(--hot)}
+#fallback{position:absolute;left:10%;right:10%;top:38%;text-align:center;background:#0c1720;padding:1em}
+@media(max-width:1020px){header span{display:none}header{gap:12px}}
+@media(max-width:620px){header{gap:6px}.mark{font-size:14px}header a,header #notes{font-size:10px;letter-spacing:0;padding:0 6px}.tools{flex-wrap:wrap}.tools button{min-height:32px;font-size:11px}.row button{height:33px;min-height:33px}.tag{left:4%}.tag.after{left:54%}footer{gap:6px}#info{min-height:33px}}
+@media(max-width:360px){.mark i{display:none}header{padding-inline:2vw}.mark{font-size:12px}}
+</style></head><body>
+<header><div class="mark"><i></i>WHITEOUT</div><span>OPERATOR LAB</span><button id="notes">What’s new</button><div class="switch"><button id="small">Classic</button><button id="large">Last Stand</button></div><a id="play" href="../whiteout/">Play Classic ↗</a></header>
+<main><canvas id="stage" aria-label="Original and upgraded Whiteout soldiers. Drag to rotate both."></canvas><div class="tag">01 / BEFORE<b id="old">Classic</b></div><div class="tag after">02 / AFTER<b>Operator 2.0</b></div><div id="tip">DRAG TO ROTATE BOTH MODELS</div><p id="fallback" hidden>This comparison needs WebGL 2. Open What’s new to read about both maps.</p></main>
+<footer><div class="row" id="modes"><button>Ready</button><button>Run</button><button>Crouch</button><button>Reload</button><button>Fire</button><button>Drop</button></div>
+<div id="info"></div>
+<div class="tools"><button id="turn">Rear view</button><button id="zoom">Close-up</button><button id="unit">Switch team</button><button id="slow" aria-pressed="false">Slow motion</button><button id="freeze">Pause motion</button></div></footer>
+<dialog id="changes" aria-labelledby="release"><h2 id="release">Whiteout 2.0</h2>
+<h3>In both games</h3>
+<p>Watch a runner’s boots and knees. Turn the model to the side, choose Reload and try Slow motion to see the support hand follow the magazine.</p>
+<p>Team colours show on the goggles and shoulders. In first person, the weapon follows your turns and settles when you aim.</p>
+<div id="classicNotes"><h3>Classic · Three maps</h3>
+<p>Use Low to tuck behind cover, then move out and fire. The new model bends at the hips and knees. Each visible player now casts a shadow on the snow.</p>
+<p>For a wider arena with weapon cases, select Try Frontier during setup. You can still play the original maps.</p></div>
+<div id="standNotes" hidden><h3>Last Stand · Kestrel Basin</h3>
+<p>Watch the landing from the parachute, then take cover and reload. Nearby players and reinforcements use the new models. Distant figures use simpler shapes to reduce graphics work.</p>
+<p>Pick a landing site in the 800 m basin. Play solo to practise before inviting a squad.</p></div>
+<h3>See your soldier in a match</h3><p>Tap the camera button in the upper right or press K to switch between first and third person.</p>
+<button id="close">Back to comparison</button></dialog>
+<script src="lab.js?v=25"></script></body></html>

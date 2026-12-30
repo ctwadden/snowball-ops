@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "build": "esbuild main.js --bundle --minify --target=es2020 --legal-comments=inline --outfile=../last-stand/arena.js",
-    "test": "node test.mjs && node reconnect.mjs && node guest.mjs && node expedition.mjs && node frontier.mjs && node operations-test.mjs && node alpine-test.mjs"
+    "test": "node test.mjs && node reconnect.mjs && node guest.mjs && node expedition.mjs && node frontier.mjs && node operations-test.mjs && node alpine-test.mjs && node pose-test.mjs",
+    "build:both": "node build-both.cjs",
+    "test:classic": "node classic/test.mjs && node classic/access-test.mjs && node classic/alpine.mjs && node classic/armour.mjs && node classic/breach-test.mjs && node classic/demolition.mjs && node classic/frontier-test.mjs && node classic/impact.mjs && node classic/overwatch-test.mjs && node classic/perspective-test.mjs && node classic/reconnect.mjs && node classic/salvo.mjs && node classic/slides-test.mjs && node classic/squad-test.mjs && node classic/storm.mjs && node classic/teams-test.mjs"
   },
   "dependencies": {
     "three": "0.187.0"

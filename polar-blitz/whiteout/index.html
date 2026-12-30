@@ -2,13 +2,20 @@
 <html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#111b24"><meta name="referrer" content="no-referrer">
-<title>Whiteout • Polar Blitz</title><link rel="preload" as="image" href="cover.webp"><link rel="preload" as="image" href="range.webp"><link rel="preload" as="image" href="snow.webp"><link rel="preload" as="image" href="fir.webp"><link rel="preload" as="image" href="stone.webp"><link rel="preload" as="image" href="metal.webp"><link rel="stylesheet" href="ops.css?v=24">
-<link rel="stylesheet" href="../share/invite.css?v=1"><style>html,body{overscroll-behavior:none}#hud,#hud *,#world{touch-action:none}#veil input,#home select{font-size:16px}</style><link rel="stylesheet" href="../share/messages.css?v=1"><link rel="stylesheet" href="../whiteout/squad.css?v=1"></head><body>
+<title>Whiteout Classic 2.0</title><link rel="preload" as="image" href="cover.webp"><link rel="preload" as="image" href="range.webp"><link rel="preload" as="image" href="snow.webp"><link rel="preload" as="image" href="fir.webp"><link rel="preload" as="image" href="stone.webp"><link rel="preload" as="image" href="metal.webp"><link rel="stylesheet" href="ops.css?v=24">
+<link rel="stylesheet" href="../share/invite.css?v=1"><style>html,body{overscroll-behavior:none}#hud,#hud *,#world{touch-action:none}#veil input,#home select{font-size:16px}</style><link rel="stylesheet" href="../share/messages.css?v=1"><link rel="stylesheet" href="../whiteout/squad.css?v=1"><style>
+ #home header .lab{color:#ffce8a;background:#0b1d2fd9;font:800 12px Arial;letter-spacing:.08em;text-transform:uppercase;border:1px solid #ffaa5277;display:inline-flex;align-items:center;padding:0 15px;height:40px;border-radius:3px;white-space:nowrap}
+ #home header .lab:hover{background:#ffbc5b;color:#071528}
+ @media(max-width:720px){#home header .lab{font-size:10px;padding:0 7px;letter-spacing:0;height:35px}#home header{gap:3px}#home header>div{gap:5px}#home header a,#home header button{font-size:10px;letter-spacing:0;padding:0 6px}}
+ @media(max-width:530px){#home header .brand{display:none}#home header>div{width:100%;justify-content:space-between}}
+ @media(max-width:850px){#home header>div{gap:8px}#home header .lab{padding:0 8px}}
+ @media(max-width:420px){#home header .lab{font-size:10px;padding:0 5px}#home header a,#home header button{letter-spacing:0!important;padding:0 4px!important;font-size:10px!important}}
+ </style></head><body>
 <canvas id="world"></canvas>
 <main id="home">
-<header><a href="../?view14">‹ &nbsp; Kid Mode</a><button id="audio">Sound on</button></header>
+<header><a href="../?view14">‹ &nbsp; Kid Mode</a><a class="lab" aria-label="Compare the old and new soldiers" href="../operators/?classic">2.0 · Compare</a><button id="audio">Sound on</button></header>
 <section>
-<div class="brand"><i></i>Polar Blitz &nbsp; / &nbsp; Adult Mode</div>
+<div class="brand"><i></i>Whiteout Classic &nbsp; / &nbsp; 2.0</div>
 <h1>WHITEOUT</h1>
 <h2>Frost vs Ember <b>//</b> 2–6 players</h2>
 <nav>
@@ -60,5 +67,5 @@
 <button id="netAction" class="hot"></button>
 <button id="netLeave" class="flat">Leave room</button>
 </section></div>
-<audio id="voice" playsinline autoplay></audio><script src="../share/touch.js?v=6"></script><script src="../peer.js"></script><script src="whiteout.js?v=24"></script>
+<audio id="voice" playsinline autoplay></audio><script src="../share/touch.js?v=6"></script><script src="../peer.js"></script><script src="whiteout.js?v=25"></script>
 <script type="module" src="../share/invite.js?v=2"></script></body></html>

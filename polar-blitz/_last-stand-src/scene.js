@@ -1,3 +1,4 @@
+import {gunMotion} from './motion-view.js'
 import {snowView} from './snow-view.js'
 import {evidence} from './evidence.js'
 import {tracks,outpost,wake} from './powder.js'
@@ -215,7 +216,9 @@ export function renderer(canvas){
  r.autoClear=false
  let snowfield,cockpits,tracks,trails,effects,scene,hands,sky,wall,actors,vehicles,loot,snow,guns,fx,shadows,makeActor,level
  const metal=texture('metal');metal.colorSpace=T.NoColorSpace
+ const moveGun=gunMotion()
  function init(g){
+  makeActor?.dispose()
   for(const world of [scene,hands])world?.traverse(m=>{if(m.isMesh||m.isPoints||m.isLine||m.isSprite){m.geometry.dispose();m.material.map?.dispose();m.material.userData.atlas?.dispose();m.material.bumpMap?.dispose();m.material.dispose();if(m.isInstancedMesh)m.dispose()}})
   scene=new T.Scene();hands=new T.Scene();scene.background=new T.Color(0xc6dce8)
   scene.fog=new T.FogExp2(0xc4d9ec,.0038)
@@ -233,8 +236,8 @@ export function renderer(canvas){
     gl_FragColor=vec4(mix(vec3(.13,.58,.87),vec3(.9,1.,1.),wind*.23+.56),(.68+.15*wind)*f);
    }`
   }));scene.add(wall)
-  makeActor=operators(metal)
-  actors=g.players.map(o=>{const body=makeActor(!!(o.unit||g.cfg.coop&&!o.bot));scene.add(body)
+  makeActor=operators()
+  actors=g.players.map(o=>{const body=makeActor(!!(o.unit||g.cfg.coop&&!o.bot),o.unit?o.role:-1);scene.add(body)
    const chute=wing(scene,o.bot)
    const bag=group(scene)
    edgeBag(bag)
@@ -360,10 +363,11 @@ export function renderer(canvas){
    body.visible=!!visible;chute.visible=!!(visible&&v.drop)
    if(chute.visible){chute.position.set(v.x,v.y,v.z);chute.rotation.set(.055*Math.sin(t*1.8),-v.yaw,.063*Math.sin(t*1.6+v.i),'YXZ')}
    if(visible){
-    body.pose(v,d<(scope?285:[58,95,135][level]),t)
+    body.pose(v,d<(scope?230:[28,52,76][level]),t,{kind:weapons[v.gun]?.mesh??0,duration:v.reload?loadTime(v):0})
+    if(v===p&&(cam.position.x-p.x)**2+(cam.position.y-eye(p))**2+(cam.position.z-p.z)**2<.89)body.visible=false
     if(sled){body.position.y+=.56;body.position.z+=.34*Math.cos(g.rides[v.ride].yaw);body.position.x-=.34*Math.sin(g.rides[v.ride].yaw);body.rotation.y=-g.rides[v.ride].yaw;body.rotation.x=-.16}
    }
-   shade(v,j,1.08,visible&&!v.drop)
+   shade(v,j,1.08,body.visible&&!v.drop&&!sled&&Math.abs(v.vy||0)<1.2)
   })
   vehicles.forEach((m,i)=>{
    let v=g.rides[i]
@@ -393,6 +397,7 @@ export function renderer(canvas){
    if(f.m.isMesh){f.m.scale.setScalar(.4+(.46-f.t)*9);f.m.material.opacity=f.t*.9}
    return true
   })
+  moveGun.advance(p,c,dt,aim)
   for(let j=0;j<guns.length;j++){
    let m=guns[j];m.visible=!follow&&!ride&&!scope&&p.gun===j
    if(!m.visible)continue
@@ -401,6 +406,7 @@ export function renderer(canvas){
    m.position.set(aim?0:.243+.014*Math.sin(p.walk),aim?(j===1||j===6?-.31:-.174):(j===1?-.34:-.286)+.008*Math.cos(p.walk*2)-.19*reload,(aim?-.33:j===1?-.52:-.411)+p.shot*.39)
    m.suppressor.visible=equipped(p,1)===1
    m.rotation.set((aim?0:.056)+p.shot*(equipped(p,1)===2?.13:.31)-reload*.26,aim?0:.141+.24*reload,(aim?0:.018)-reload*.93)
+   moveGun.apply(m)
   }
   tracks(g,p);snowfield(g,p)
   for(const k in cockpits)cockpits[k].visible=!follow&&!aim&&ride?.type===k

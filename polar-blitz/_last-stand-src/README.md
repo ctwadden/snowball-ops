@@ -1,4 +1,12 @@
-# Last Stand
+# Whiteout 2.0
+
+Classic and Last Stand use the same character rig in operators.js. The soldier comparison in ../operators/ pairs this rig with the earlier Classic and Last Stand models. Only the comparison loads the previous models.
+
+From this directory, install the pinned dependencies with npm install. Run npm test and npm run test:classic. Run npm run build:both to rebuild both games and the comparison in place. Serve the repository root so both games can load the shared QR module from vendor. Keep the existing invite paths and fragment formats.
+
+Press K or tap the camera control to see your soldier in a match. Try a crouch, reload or landing. The visual weapon motion is suppressed while aiming. For a side-by-side view, choose 2.0 · Compare from either game menu.
+
+## Last Stand
 
 The live game is in ../last-stand/. This folder contains its simulation, WebGL renderer, controls and network code. Use Node 24, npm install, npm test, then npm run build. The build writes arena.js only. Serve polar-blitz over HTTP or HTTPS. The game uses the existing ../peer.js and reads range, stone, metal, fir and snow textures from ../whiteout/. Keep both original games unchanged.
 
