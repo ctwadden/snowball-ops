@@ -50,7 +50,7 @@ function shiftAct9(t,v,p){
  return say(name9(u)+' is in '+wards9[r]+'. '+(waiting9().length?'Check the next child or walk to a room.':'Walk to a room to read the chart.'))
  }
  if(t==='replay'&&view==='end'){g=shiftInit9(Math.min(2,s.shift+1),s.career);return true}
- if(t==='classic'&&view==='triage'){g=clinicInit();return true}
+ if(t==='classic'&&view==='triage'){if(mode==='solo')remember10();g=clinicInit();return true}
  if(view==='end')return false
  if(t==='reset10'&&view==='triage'&&Number.isInteger(v)&&v>=0&&v<=2){g=shiftInit9(v,s.career);return true}
  if(t==='cart'&&['triage','chart','hall'].includes(view)&&!urgent9()){s.previous=[view,s.focus];return go('shop')}
@@ -62,7 +62,7 @@ function shiftAct9(t,v,p){
   c.pet=v;return say(toys10[v]+' will visit your patients.')
  }
  if(t==='pauseTask'&&view==='work')return go(s.backTo,u.i)
- if(view==='work'){
+ if(view==='work'&&!['triage','hall','walk'].includes(t)){
   if(t==='oops')return say('Try that part again. Go slowly. You keep the parts you finished.')
   if(t==='part'){s.parts++;return true}
   if(t!=='task')return false
@@ -229,7 +229,7 @@ function chart9(u){
   else body+='<p>Come back when the report is ready.'+(!u.covered&&g.list.some(x=>x!==u&&["wait","bed"].includes(x.stage))?' Help another child while you wait for 5 bonus coins.':'')+'</p>'
   if(!u.round&&Object.keys(u.orders).length)body+=button9('Check in · Listen to the heart','round',0,'go9')
  }else if(!u.solved)body+='<h3>What do the clues point to?</h3>'+mix9(details10[u.dx][4],u).map(n=>button9(details10[n][0],'diagnose',n)).join('')
- else if(!u.plan)body+='<h3>Which care fits?</h3>'+mix9(d.options,u).map(n=>button9(rx9[n],'rx',n)).join('')
+ else if(!u.plan)body+='<h3>'+details10[u.dx][0]+' · Which care fits?</h3>'+mix9(d.options,u).map(n=>button9(rx9[n],'rx',n)).join('')
  else if(!u.treated){
   let j=jobs[d.tasks[u.task]]
   body='<h3>'+rx9[u.dx]+' · '+(u.task+1)+' of '+d.tasks.length+'</h3><p>'+[

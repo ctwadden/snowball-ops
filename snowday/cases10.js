@@ -88,7 +88,7 @@ function closet10(){
 
 function hero10(waiting,full){
  let person=urgent9(),active=g.list.filter(x=>x.stage==='bed'),line=g.list.find(x=>x.stage==='line'),ready=g.list.find(x=>x.stage==='check'&&x.due<=g.now)
- let str=g.radio?'Ambulance at the door':waiting.length?(full?'Full ER. Who needs help first?':'Who needs you next?'):active.length?'Make your rounds':'Check on your patients'
+ let str=g.radio?'Ambulance at the door':waiting.length?(full&&!active.length&&g.done===0?'Full ER. Who needs help first?':'Who needs you next?'):active.length?'Make your rounds':'Check on your patients'
  let sub=g.radio?'The crew is helping Finn. Tap his picture to call the ER team.':waiting.length?'Look at each face. Read the clues. Tap the child who needs care first.':ready?'Tap Follow up to check on '+name9(ready)+'.':line?'Visit '+name9(bed9(case9(line).room))+' to free a bed for '+name9(line)+'.':active.length?'Tap a room to read a chart. Check for test results above.':'Tap each follow-up when it turns green.'
  return '<div class="banner10 '+(g.radio?'radio10':'')+'"><div><small>SNOWFALL CHILDREN’S　 /　'+shiftNames10[g.shift].toUpperCase()+'</small><h2>'+str+'</h2><p>'+sub+'</p><div class="meter10">'+range(6).map(i=>'<i class="'+(i<g.done?'filled10':'')+'"></i>').join('')+'<span>'+g.done+' of 6 helped</span></div></div></div>'
 }
@@ -159,7 +159,7 @@ function coachHooks10(){
  let prev=clean,view=g.view
  if(g.radio&&view==='triage'&&g.msg?.startsWith('The ambulance')){beep(710,.18);setTimeout(()=>beep(530,.25),210)}
  if(narrator10&&sound){
-  let el=$('.chart9'),s=g.msg|| (view==='work'?jobs[g.skill][2]:el?[...el.querySelectorAll('h2,h3,p,button,small')].map(e=>e.innerText).join('. '):help10())
+  let el=$('.chart9'),s=view==='work'?jobs[g.skill][2]:el?[...el.querySelectorAll('h2,h3,p,button,.note9')].map(e=>e.innerText).join('. '):[g.msg,help10()].filter(Boolean).join(' ')
   if(s&&s!==spoken10){spoken10=s;speak10(s)}
  }
  clean=()=>{prev();if(narrator10&&g.id!==3){window.speechSynthesis?.cancel();narrator10=false;spoken10=''}}
