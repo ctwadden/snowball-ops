@@ -1,0 +1,79 @@
+body[data-game="3"]:has(.hospital9):before{background:linear-gradient(145deg,#051b30ef,#093c51e8 68%,#065960d9),url(hall9.webp) center/cover}
+body[data-game="3"]:has(.hospital9) .game{max-width:1150px}
+.hospital9{--mint:#7cf8dc;--ice:#def7f7;--ink:#0c3451;--blue:#036b7f}
+.hospital9 .banner10{position:relative;display:flex;align-items:center;isolation:isolate;min-height:clamp(163px,24vh,260px);border-radius:22px;overflow:hidden;padding:clamp(18px,2vw,30px);background:#052938;box-shadow:0 12px 32px #00162955;margin:4px 0 18px;border:1px solid #b0edfa42}
+.banner10:before,.banner10:after{content:"";position:absolute;inset:0;z-index:-1}
+.banner10:before{background:url(nurse10.webp) right 32%/auto 154% no-repeat}
+.banner10:after{background:linear-gradient(90deg,#062337 0%,#062337ee 32%,#08263c8a 60%,transparent 80%)}
+.banner10.radio10:before{background:url(ambulance10.webp) right 48%/auto 145% no-repeat}
+.banner10.radio10:after{background:linear-gradient(90deg,#500e29 0%,#470d24e8 38%,transparent 78%)}
+.banner10>div{max-width:63%}
+.hospital9 .banner10 small{font-weight:bold;letter-spacing:.09em;color:var(--mint);font-size:.76em}
+.hospital9 .radio10 small{color:#ffe09c}
+.banner10 h2{font-size:clamp(26px,3.35vw,40px);letter-spacing:-.02em;margin:6px 0}
+.banner10 p{max-width:49ch;color:#e5f7ff}
+.meter10{display:flex;align-items:center;gap:5px;margin-top:12px;font-weight:bold;font-size:.86em}
+.meter10 i{background:#719aa979;border-radius:10px;height:9px;width:clamp(13px,2.6vw,38px)}
+.meter10 .filled10{background:var(--mint)}
+.meter10 span{margin-left:7px}
+.hospital9 .bed9{background:#f6fffe;border:1px solid #c2ffff}
+.hospital9 .bed9:disabled{background:#153e52;border-color:#83d3df38;color:#f4ffff}
+.bed9:disabled small{color:#c2dee9}
+.hospital9 .bed9:disabled i{filter:brightness(1.75)}
+.hospital9 .kid9{border-radius:19px;border:0;position:relative;box-shadow:0 5px 0 #8ac9d5,0 12px 18px #031a3566}
+.kid9 b:after{content:'›';float:right;color:#00676c;font-size:1.36em;line-height:.84}
+.hospital9 .kid9:hover{box-shadow:0 0 0 3px var(--mint),0 6px 0 #088984}
+.hospital9 .queue9{grid-template-columns:repeat(5,minmax(0,1fr));gap:14px;margin-bottom:23px}
+.queue9:has(>:last-child:nth-child(-n+4)){grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr))}
+.queue9 .kid9{width:100%;max-width:268px}
+.hospital9 .nav9 .store10{background:#ffe39c;color:#493307;min-width:90px;padding:4px 12px 4px 5px}
+.hospital9 .nav9 .guideBtn10{font-size:.85em;color:white;background:#204e69}
+.hospital9 .nav9 .guideBtn10 svg{color:var(--mint)}
+.hospital9 .cash9{gap:12px;font-size:1.05em}
+.pet10{width:40px;display:inline-block;aspect-ratio:1;flex:none;border-radius:50%;background:url(plush10.webp) 0 0/302% 202%;box-shadow:0 1px 4px #043f555a}
+.person9>.pet10{position:absolute;width:21%;bottom:24%;left:3%;border:3px solid white;transform:rotate(-8deg)}
+.talk10,.shop10{display:grid;gap:9px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.talk10 button{font-size:.9em;padding:6px}
+.hospital9 .chart9 .gift10{background:#fff3d4;border-color:#ecbe5b}
+.shop10{grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.shop10 .pet10{width:min(110px,100%)}
+.shop10 button{flex-direction:column}
+.collection10{max-width:810px;margin:auto}
+.teacher10{width:117px;height:117px;align-self:center;background:url(nurse10.webp) 97% 15%/355% auto;border-radius:50%;margin:auto}
+.hospital9 .tool9.scope{background:url(pad9.webp) center/cover}
+.hospital9 .chart9{gap:9px;box-shadow:0 10px 34px #0316274d}
+.hospital9 .chart9 p{line-height:1.28}
+.hospital9 .chart9 .eyebrow9{display:flex;align-items:center;gap:5px}
+.hospital9 .chart9 .eyebrow9:before{content:'✚';font-size:1.35em}
+.hospital9 .chart9 .grid9 button{font-size:.95em;min-height:54px}
+.hospital9 .chart9 .test9{min-height:45px}
+.hospital9 .chart9 .test9 .instrument{width:37px}
+.hospital9 .door9{border-radius:16px;box-shadow:0 6px 18px #001d37bb}
+.hospital9 .guide9{margin:6px 0 0;text-align:center}
+.hospital9 .summary9>div{border-bottom:1px solid #cfe1ea;padding-bottom:6px}
+.hospital9 .summary9 small{line-height:1.3}
+@media(max-width:900px){
+ .hospital9 .queue9,.hospital9 .queue9:has(>:last-child:nth-child(-n+4)){grid-template-columns:repeat(3,minmax(0,1fr))}
+ .hospital9 .chart9 .grid9 button{min-height:50px}
+ .hospital9 .nav9 .store10{min-width:0}
+ .nav9 .cash9{gap:5px}
+ .banner10:before{background-size:auto 128%}
+ .banner10>div{max-width:66%}
+ .hospital9 .chart9 .talk10 button{font-size:.84em;padding:6px}
+}
+@media(max-width:650px){
+ .hospital9 .queue9,.hospital9 .queue9:has(>:last-child:nth-child(-n+4)){grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+ .hospital9 .nav9 .cash9{font-size:.89em}
+ .hospital9 .nav9 .pet10{width:28px;display:block}
+ .hospital9 .nav9 .guideBtn10 svg{display:none}
+ .hospital9 .banner10{padding:14px}
+ .banner10:before{background-size:auto 93%;background-position:right top}
+ .banner10:after{background:linear-gradient(90deg,#092238 3%,#082638b5 54%,transparent 87%),linear-gradient(transparent 28%,#082638 87%)}
+ .banner10>div{max-width:100%}
+ .banner10 p{font-size:16px;max-width:85%}
+ .banner10 h2,.hospital9 .banner10 small{max-width:62%}
+ .hospital9 .shop10{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .person9>.pet10{width:12%;left:21%;bottom:5%}
+ .nav9{font-size:15px}
+ .nav9 .store10{gap:3px}
+}
