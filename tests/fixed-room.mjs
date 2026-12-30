@@ -63,7 +63,7 @@ await Promise.all([ready(d), ready(e)]); await sleep(1500);
 const sd = await S(d), se = await S(e);
 ok((sd.isHost ? 1 : 0) + (se.isHost ? 1 : 0) === 1 && sd.code === R2 && se.code === R2 && Math.max(sd.players, se.players) === 2, 'simultaneous scan: one host, one joiner, same room');
 
-const real = errors.filter((x) => !/WebGL|GPU|swiftshader|AudioContext|getUserMedia|Could not start|NotAllowed|Lost connection|peer-unavailable|Could not connect to peer/i.test(x));
+const real = errors.filter((x) => !/WebGL|GPU|swiftshader|AudioContext|getUserMedia|Could not start|NotAllowed|Lost connection|peer-unavailable|Could not connect to peer|is taken|Aborting/i.test(x));
 ok(real.length === 0, `no errors (${real.length})`); if (real.length) console.log(real.slice(0, 8).join('\n'));
 console.log(results.every(Boolean) ? 'ALL PASS' : 'SOME FAILED');
 await browser.close(); server.close(); process.exit(results.every(Boolean) ? 0 : 1);

@@ -11,7 +11,7 @@
 <title>Snowball Ops — Staff Snowball Showdown</title>
 <meta name="description" content="A first-person snowball fight for school staff. Runs in the browser, up to 12 players.">
 <link rel="icon" href="assets/snowball_icon.png">
-<link rel="stylesheet" href="css/style.css?v=c4eeb913">
+<link rel="stylesheet" href="css/style.css?v=ddf94392">
 </head>
 <body>
 <div id="world"></div>
@@ -67,7 +67,9 @@
     <div class="two">
       <div class="pane">
         <h3>Host a game</h3>
-        <label>Mode
+        <div id="mode-tiles" class="tiles"></div>
+        <div id="diff-pick" class="segs"></div>
+        <label class="hidden">Mode
           <select id="mode"><option value="ctf">Capture the Flag (Staff Room vs Hallway)</option><option value="yeti">☃ Family vs. Snow Monsters (one team, beat the Yeti)</option><option value="teams">Team Freeze (Staff Room vs Hallway)</option><option value="koth">King of the Hill (hold the Hot Cocoa Hill)</option><option value="ffa">Free-for-all</option></select>
         </label>
         <label>Round length
@@ -125,6 +127,7 @@
   <div id="dock" class="hidden"></div>
   <div id="str-badge"></div>
   <div id="lift" class="hidden"><h5>💪 WEIGHT YARD</h5><div class="track"><i id="lift-zone"></i><b id="lift-mark"></b></div><p id="lift-txt"></p><small class="kb-only">Tap <kbd>Space</kbd> or click when the marker is in the <span class="g">green</span> · <kbd>W A S D</kbd> or <kbd>E</kbd> to leave</small><small class="touch-only">Tap <b>💪 REP</b> when the marker is in the <span class="g">green</span> · move the stick or tap <b>✋</b> to leave</small></div>
+  <div id="cards" class="hidden"></div>
   <div id="alerts"><div id="flag-banner" class="hidden"></div><div id="toast"></div><div id="tip" class="hidden"></div></div>
   <div id="chill"></div>
   <div id="warmth"><span>🌡 Body heat</span><div class="bar"><i></i></div><b id="warmth-n">100%</b></div>
@@ -141,8 +144,14 @@
         <button id="btn-start" class="btn">Start round</button>
         <button id="btn-bot-add" class="btn alt">+ Bot</button>
         <button id="btn-bot-rem" class="btn alt">− Bot</button>
-        <select id="mode-live"><option value="ctf">Capture the Flag</option><option value="yeti">☃ Family vs. Snow Monsters</option><option value="teams">Team Freeze</option><option value="koth">King of the Hill</option><option value="ffa">Free-for-all</option></select>
+        <select id="mode-live" class="hidden"><option value="ctf">Capture the Flag</option><option value="yeti">☃ Family vs. Snow Monsters</option><option value="teams">Team Freeze</option><option value="koth">King of the Hill</option><option value="ffa">Free-for-all</option></select>
       </div>
+      <h4>Game</h4>
+      <div id="mode-live-tiles" class="tiles small"></div>
+      <h4 id="diff-h">How hard?</h4>
+      <div id="diff-live" class="segs"></div>
+      <h4>Sky</h4>
+      <div id="sky-live" class="segs icons"></div>
     </div>
     <div class="fun-row">
       <button id="btn-dress-live" class="btn alt">🎀 Dress up</button>
@@ -154,6 +163,7 @@
       <summary>Settings &amp; controls</summary>
       <div class="row">Controls <span class="seg"><label><input type="radio" name="device-live" value="laptop"> 💻 Laptop</label><label><input type="radio" name="device-live" value="ipad"> 📱 iPad</label></span></div>
       <label class="row" id="sens-label">Mouse sensitivity <input id="sens" type="range" min="0.3" max="2.5" step="0.05"></label>
+      <label class="row">Music <input id="music" type="range" min="0" max="1" step="0.05"></label>
       <label class="row">Volume <input id="vol" type="range" min="0" max="1" step="0.05"></label>
       <label class="row">Hear voice chat <input id="voice-on" type="checkbox" checked></label>
       <label class="row">Aim helper (throw path + bullseye) <input id="aim-help" type="checkbox" checked></label>
@@ -209,11 +219,14 @@
     <li><b>🧊 Ice Traps:</b> pick up 3 at the light-blue beams. Press I (or <b>🧊 ICE TRAP</b>) to hide one at your feet. Only your team can see them. An enemy who steps on one freezes solid.</li>
     <li><b>🧠 Snow Mind:</b> in the snow castle on the Back Field (south, past the parking lot). For 20 seconds every snowman your team built, plus the Frosty Patrol, marches on the enemy and throws. When it wears off they stand still again. Build more snowmen (Q) to grow your army.</li>
     <li><b>Back Field:</b> the map now goes past the parking lot and out the sides: Sledding Hill (Frost Scope on top), the frozen pond with ice-fishing huts, and the snow castle. In the school, take the stairs inside the doors to the 2nd floor, then the stairs at the east end up to the rooftop.</li>
+    <li><b>🛷 Sleds:</b> press <b>H</b> (or <b>🛷 SLED</b>) anywhere to hop on. Look where you want to go, hold forward to push. Sledding Hill is the fastest start, the snow bumps make you fly, and riding into someone bonks them. You can't sled while you carry the flag.</li>
+    <li><b>Power cards:</b> in Family vs. Snow Monsters, everyone picks one of three powers after each wave: triple throws, giant snowballs, a snowman army and more. They last until the round ends.</li>
+    <li><b>Skies and difficulty:</b> the host picks Easy, Normal or Hard and the sky (sunset, sunny, blizzard, northern lights, or Surprise me) in the menu.</li>
     <li><b>Snow Grenades:</b> pick up 2 at the red beams. Hold G to aim: a line shows the path and rings show where it bursts. Let go to throw. Inside the red ring = frozen.</li>
     <li><b>Snow Chopper (2 seats):</b> on the helipad by the east side of the school. The first person to press E flies: W/S/A/D, Space up, C down, right-click fires snow rockets. A second teammate presses E next to it to ride as the <b>gunner</b>: they aim anywhere with the mouse and hold left-click. Flying alone? Left-click is the nose gun, and <b>B</b> calls a bot teammate to hop on the gun. The crosshair turns into a bullseye: shots land right where it points, and it shows the distance and "ON TARGET" when you're on someone.</li>
     <li><b>Weight Yard 💪:</b> two lifting areas (orange on the radar), one by each team's side of the field. Stand at a bench, press <b>E</b>, then tap <b>Space</b> (or click) when the marker is in the green. Every 5 good reps = +1 strength, up to 5. Each level makes your snowballs fly 7% faster and farther and charge quicker, for the rest of the round. You can't throw while lifting, so watch your back!</li>
     <li><b>Hot chocolate:</b> upstairs in the school staff room and by the portable. Back to full heat and Toasty for 10 seconds (hits do half).</li>
-    <li><b>Snow guns and the Snow Tank:</b> walk up and press E. The guns overheat if you hold fire too long. The tank fires exploding snow shells; enough hits destroy it and freeze the driver.</li>
+    <li><b>Snow guns and the Snow Tank:</b> walk up and press E. The guns overheat if you hold fire too long. In the tank you sit inside with working dials: look around to aim, right-click (or <b>🔭</b>) to zoom, press <b>C</b> (or <b>👁</b>) for the outside view. Its shells blow up snow walls, huts, tables, trees and parked cars, and you can drive straight through them too. Everything gets rebuilt after about a minute. Enough hits destroy the tank and freeze the driver.</li>
     <li><b>Watch out for the Frosty Patrol:</b> two evil snowmen guard the middle and throw at everyone. Six hits melts one.</li>
     <li><b>Go inside the school:</b> the middle doors are open. Take the stairs to the upstairs windows.</li>
     <li>Hold the mouse to throw harder and farther. While you charge, a dotted line and a bullseye show where the snowball will land (it turns red when it'll hit someone). You can turn this off in Settings.</li>
@@ -223,6 +236,6 @@
 </div></div>
 
 <script src="vendor/peerjs.min.js"></script>
-<script type="module" src="js/bundle.min.js?v=c4eeb913"></script>
+<script type="module" src="js/bundle.min.js?v=ddf94392"></script>
 </body>
 </html>

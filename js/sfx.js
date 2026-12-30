@@ -11,10 +11,15 @@ export function initAudio() {
 }
 export function setVolume(v) { volume = v; localStorage.setItem('snowops.vol', v); if (master) master.gain.value = v; }
 
+export function audioOut() { return ctx && master ? { ctx, master } : null; }
+
+// Noise is made once per length and reused (making it fresh for every shot stuttered on iPads).
+const noises = new Map();
 function noise(dur) {
+  if (noises.has(dur)) { const s = ctx.createBufferSource(); s.buffer = noises.get(dur); return s; }
   const b = ctx.createBuffer(1, Math.max(1, Math.floor(ctx.sampleRate * dur)), ctx.sampleRate);
   const d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-  const s = ctx.createBufferSource(); s.buffer = b; return s;
+  noises.set(dur, b); const s = ctx.createBufferSource(); s.buffer = b; return s;
 }
 function env(g, t, a, peak, dec) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + dec); }
 
@@ -98,6 +103,15 @@ export function play(kind, vol = 1) {
     const n = noise(2.2), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 0.7;
     f.frequency.setValueAtTime(300, t); f.frequency.exponentialRampToValueAtTime(1400, t + 1.0); f.frequency.exponentialRampToValueAtTime(250, t + 2.1);
     env(g, t, 0.6, 0.7, 1.5); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 2.2);
+  } else if (kind === 'engine') { // tank engine chug
+    const o = ctx.createOscillator(), f = ctx.createBiquadFilter(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.value = 34 + vol * 34; f.type = 'lowpass'; f.frequency.value = 210;
+    env(g, t, 0.03, 0.4, 0.15); o.connect(f).connect(g).connect(out); o.start(t); o.stop(t + 0.24);
+  } else if (kind === 'sled') { // runners hissing over the snow
+    const n = noise(0.3), f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.frequency.value = 2600; f.Q.value = 0.6;
+    env(g, t, 0.06, 0.3, 0.22); n.connect(f).connect(g).connect(out); n.start(t); n.stop(t + 0.3);
+  } else if (kind === 'whee') { // hop on: quick rising swoop
+    const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(380, t); o.frequency.exponentialRampToValueAtTime(1250, t + 0.28);
+    env(g, t, 0.02, 0.28, 0.3); o.connect(g).connect(out); o.start(t); o.stop(t + 0.36);
   } else if (kind === 'jingle') { // sleigh-bell-ish
     for (let i = 0; i < 6; i++) {
       const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.value = 2600 + Math.random() * 1400;

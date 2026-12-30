@@ -109,9 +109,15 @@ export const PILES = [[-35, -6], [35, 6], [0, 0], [-20, 20], [20, -20], [-8, -18
 export const PILE_RADIUS = 2.4;
 
 // ---------- The Back Field (south of the parking lot) and side yards ----------
-// Sledding Hill (west): snow terraces you can walk up (each 0.45 m), Frost Scope on top.
+// Sledding Hill (west): a real, smooth hill to sled down, Frost Scope on top. Small snow bumps to jump off.
 export const SLED_HILL = { x: -36, z: 58 };
-[18, 15, 12, 9.5, 7, 4.5].forEach((w, i) => box(SLED_HILL.x, SLED_HILL.z, w, w, 0.45, 'snow', i * 0.45, { kind: 'hill' }));
+// Round snow mounds: r = where the slope ends, h = height, flat = radius of the level top.
+export const MOUNDS = [{ x: SLED_HILL.x, z: SLED_HILL.z, r: 13, h: 5, flat: 2.6 }, { x: -20, z: 60, r: 3.6, h: 1.0, flat: 0.3 }, { x: -34, z: 40, r: 3.6, h: 1.0, flat: 0.3 }, { x: 14, z: 58, r: 3.6, h: 1.0, flat: 0.3 }, { x: 20, z: 8, r: 3.4, h: 0.9, flat: 0.3 }, { x: -18, z: 5, r: 3.4, h: 0.9, flat: 0.3 }];
+export function moundAt(x, z) {
+  let g = 0;
+  for (const m of MOUNDS) { const d = Math.hypot(x - m.x, z - m.z); if (d < m.r) g = Math.max(g, d < m.flat ? m.h : m.h * (0.5 + 0.5 * Math.cos((d - m.flat) / (m.r - m.flat) * Math.PI))); }
+  return g;
+}
 // Frozen pond (east) with ice-fishing huts to hide behind.
 export const POND = { x: 30, z: 60, r: 10 };
 box(24, 55, 2.6, 2.4, 2.3, 'wood', 0, { kind: 'hut' });
@@ -153,6 +159,11 @@ export const SPAWNS = {
 };
 
 for (const b of BOXES) { b.top = b.y0 + b.h; }
+// Things a tank shell, a rocket or the tank itself can smash. They get rebuilt after a while. (Roof walls, castle towers and the steps up the bus stay.)
+BOXES.forEach((b, i) => { b.i = i; b.brk = b.kind === 'tree' ? 'tree' : b.kind === 'car' ? 'car' : b.kind === 'hut' ? 'hut' : b.m === 'woodtable' && b.y0 === 0 ? 'table' : b.m === 'green' ? 'bin' : b.m === 'snowblock' && b.y0 === 0 && !(Math.abs(b.z - 4) < 0.1 && b.x > 16 && b.x < 20) && !(b.w < 2.3 && b.d < 2.3) ? 'wall' : null; });
+export function setBroken(i, on) { const b = BOXES[i]; if (!b?.brk) return null; b.off = !!on; b.top = on ? -9 : b.y0 + b.h; return b; }
+// Distance from a point to a box, seen from above.
+export const boxDist = (b, x, z) => Math.hypot(Math.max(0, Math.abs(x - b.x) - b.w / 2), Math.max(0, Math.abs(z - b.z) - b.d / 2));
 
 const STEP = 0.5;
 
@@ -172,7 +183,7 @@ export const POWER_SPOTS = [
   { kind: 'cocoa', x: -21, y: 0.8, z: 19.5 },  // by the portable
   { kind: 'rocket', x: -46, y: 0, z: 12 },     // one rocket launcher near each team's fort
   { kind: 'rocket', x: 46, y: 0, z: -12 },
-  { kind: 'snipe', x: SLED_HILL.x, y: 2.7, z: SLED_HILL.z },   // top of Sledding Hill
+  { kind: 'snipe', x: SLED_HILL.x, y: 5, z: SLED_HILL.z },   // top of Sledding Hill
   { kind: 'mind', x: CASTLE.x, y: 0, z: CASTLE.z },             // inside the snow castle
   { kind: 'traps', x: -14, y: 0, z: 40 },
   { kind: 'traps', x: 52, y: 0, z: 30 },
@@ -183,7 +194,7 @@ export const POWER_SPOTS = [
 
 // Highest surface under (x,z) that the feet at y can step onto.
 export function groundAt(x, z, y, r = 0.3) {
-  let g = 0;
+  let g = moundAt(x, z);
   for (const L of LISTS) for (const b of L) {
     if (b.m === 'none') continue;
     if (Math.abs(x - b.x) < b.w / 2 + r * 0.5 && Math.abs(z - b.z) < b.d / 2 + r * 0.5) {
@@ -221,7 +232,7 @@ export function collide(pos, r = 0.4, h = 1.8, skip = null) {
 
 // Is a point inside solid geometry (or the ground)?
 export function solidAt(x, y, z) {
-  if (y <= 0) return true;
+  if (y <= 0 || (y < 5 && y <= moundAt(x, z))) return true;
   for (const L of LISTS) for (const b of L) {
     if (y > b.y0 && y < b.top && Math.abs(x - b.x) < b.w / 2 && Math.abs(z - b.z) < b.d / 2) return b;
   }

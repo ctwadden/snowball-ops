@@ -75,6 +75,10 @@ for (const { page, label } of pages) ids[label] = await page.evaluate(() => wind
 // The Frosty Patrol throws at everyone; pause it so the scripted checks below are deterministic.
 await host.evaluate(() => window.__snow.host.patrol.forEach((m) => { m.nextThrow = 1e12; }));
 const patrolSeen = (await Promise.all(pages.map(({ page }) => page.evaluate(() => window.__snow.game.patrolMeshes.filter((m) => m.alive).length)))).every((n) => n === 2);
+// Players stop wandering, and the snowball target stands on open ground, so a miss means a real fault.
+await Promise.all(pages.map(({ page }, i) => page.evaluate((i) => { window.__noAuto = true; const g = window.__snow.game; for (const c in g.keys) g.keys[c] = false; if (i === 4) g.pos.set(-20, 0, -2); g.vel.set(0, 0, 0); }, i)));
+await host.evaluate((id) => { const h = window.__snow.host, p = h.players.get(id); p.alive = true; p.warmth = 100; p.protectUntil = 0; h.broadcast({ t: 'thaw', id }); }, ids.t4);
+await new Promise((r) => setTimeout(r, 500));
 await Promise.all([scripted(pages[1].page, ids.host, 'mel'), scripted(pages[3].page, ids.t4, 'th')]);
 // Snow bomb: Teacher 7 (blue) lobs one at Teacher 2 (red).
 await host.evaluate((id) => { window.__snow.host.players.get(id).bombs = 2; }, ids.t7);
@@ -116,10 +120,13 @@ const smBuilt = await pages[2].page.evaluate(async () => {
 });
 await host.evaluate((ids) => { const h = window.__snow.host; for (const id of ids) { const p = h.players.get(id); if (p) { p.alive = true; p.warmth = 100; p.protectUntil = 0; h.broadcast({ t: 'thaw', id }); } } }, [ids.t5, ids.t6, ids.t7, ids.t2]);
 const smBefore = await host.evaluate(() => [...window.__snow.host.snowmen.values()].map((m) => [m.id, m.x, m.z, m.hp]));
+// Everyone else steps well away first, so nobody bumps the thrower or walks into the throw.
+await Promise.all(pages.map(({ page }, i) => i === 7 ? 0 : page.evaluate((i) => { window.__noAuto = true; const g = window.__snow.game; for (const c in g.keys) g.keys[c] = false; g.pos.set(-40 + i * 3, 0, 22 - 26); g.vel.set(0, 0, 0); }, i)));
+await new Promise((r) => setTimeout(r, 500));
 await pages[7].page.evaluate(async (sm) => {
   const g = window.__snow.game; window.__noAuto = true; const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const [, x, z] = sm;
-  for (let i = 0; i < 2; i++) { g.pos.set(x + 4, 0, z); g.vel.set(0, 0, 0); g.yaw = Math.PI / 2; g.pitch = 0; await sleep(250); g.ammo = 6; g.lastThrow = 0; g.throwBall(g.yaw, -0.12, 0.25); await sleep(900); }
+  for (let i = 0; i < 2; i++) { g.pos.set(x + 4, 0, z); g.vel.set(0, 0, 0); g.yaw = Math.PI / 2; g.pitch = 0; await sleep(250); g.pos.set(x + 4, 0, z); g.ammo = 6; g.lastThrow = 0; g.throwBall(g.yaw, -0.12, 0.25); await sleep(900); }
 }, smBefore[0] || [0, -10, 20]);
 const smAfter = await host.evaluate(() => [...window.__snow.host.snowmen.values()].map((m) => [m.id, m.hp]));
 const smSeenEverywhere = (await Promise.all(pages.map(({ page }) => page.evaluate(() => window.__snow.game.snowmen.size)))).every((n) => n === 1);

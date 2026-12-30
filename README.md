@@ -6,7 +6,12 @@ A first-person snowball fight for school staff. It runs in any modern browser (C
 - **Body heat:** snowball hits cool you down (40%, headshots 60%). At 0 you freeze solid in an ice block: you can't move or throw, but you can look around. You thaw in about 4 seconds, and every snowball that hits you while you're frozen keeps you frozen longer (10 seconds at most).
 - **Snow down the jacket:** right next to an enemy, press **F** or right-click to freeze them instantly.
 - **Modes:** Capture the Flag (default; first to 3 captures), Team Freeze (team freeze count), Free-for-all.
-- **Family vs. Snow Monsters** (mode): everyone is on one team, up to 8 minutes. Three waves of Snow Imps, Snow Bandits and Ice Brutes, then the Yeti (health bar top right; when a red ring shows, jump or run). The number of monsters and the Yeti's health grow with the number of players. No friendly fire. Stand next to a frozen teammate to thaw them 3x faster. Logic: `js/monsters.js`; numbers: `C` and `MON` in `js/shared.js`.
+- **Family vs. Snow Monsters** (mode): everyone is on one team, up to 11 minutes. Five waves of Snow Imps, Snow Bandits and Ice Brutes, then the Yeti (health bar top right; when a red ring shows, jump or run). The number of monsters and the Yeti's health grow with the number of players. No friendly fire. Stand next to a frozen teammate to thaw them 3x faster. Logic: `js/monsters.js`; numbers: `C` and `MON` in `js/shared.js`.
+- **Power cards:** after each monster wave everyone picks one of three powers. List and odds: `js/cards.js` (difficulty levels too).
+- **Skies and music:** sunset, sunny, dusk, blizzard and northern lights (`js/sky.js`); music is made in the browser and reacts to the action (`js/music.js`).
+- **Sleds:** H or 🛷 anywhere; Sledding Hill and the snow bumps are real slopes (`js/sled.js`, `MOUNDS` in `js/world.js`).
+- **Snow Tank:** view from inside (`js/cockpit.js`), C or 👁 for outside. Shells, launcher rockets, Blizzard Strikes and ramming smash snow walls, huts, tables, the dumpster, trees and cars. The host decides what breaks (`wreck` in `js/host.js`) and rebuilds it after 50 seconds (`WRECK_BACK`).
+- **Speed:** `js/batch.js` joins everything that stands still into a few big meshes; breakable things can be cut out of those and put back.
 - **Little Kid helper 🧸** (any mode, per player): throws bend toward an enemy near the crosshair, hits do half and no single hit freezes you, and you warm up and thaw twice as fast. Turn it on before joining, in the menu, or (host) from the player list.
 - **Dress up 🎀:** hats, coat colour, hat-and-scarf colour and snowball trails. Some unlock with XP, one by beating the Yeti (saved on the device). In team modes the coat shows the team colour. List: `js/look.js`.
 - **Controls:** WASD to move, mouse to aim, hold the click to charge and release to throw. Space jumps, Shift sprints, C crouches, Tab shows scores, Esc opens the menu. Stand in a blue ring to refill snowballs.
@@ -63,7 +68,7 @@ npm i playwright && node tests/eight-players.mjs . 30
 ```
 `tests/chopper-test.mjs` (3 browsers: pilot, teammate gunner, enemy) and `tests/chopper-weights-sim.mjs` (headless host: seats, bot gunner, rockets, reps) cover the chopper and the weight yard. `tests/voice-test.mjs` covers chat and voice. `tests/mixed-devices.mjs` puts a laptop host and an iPad (touch) player in one room: stick, look, throw both ways.
 
-`tests/monsters.mjs` (laptop host + iPad kid) covers the monsters mode, helper and dress-up; `tests/monsters-sim.mjs . 2 6` plays whole rounds with bots to check the difficulty.
+`tests/monsters.mjs` (laptop host + iPad kid) covers the monsters mode, helper and dress-up; `tests/monsters-sim.mjs . 2 6` plays whole rounds with bots to check the difficulty. `tests/upgrades.mjs` covers skies, sleds, cards and music; `tests/tank.mjs` covers the tank and everything it can smash.
 
 ## Files
 - `index.html`, `css/style.css`: screens and HUD

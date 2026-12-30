@@ -62,7 +62,7 @@ ok(!guest, 'a guest cannot switch it for somebody else');
 // ---- 3. waves ----
 await H.evaluate(() => window.__snow.host.handle('HOST', { t: 'start' }));
 const freezeAi = () => H.evaluate(() => { const M = window.__snow.host.mons; M.think = () => {}; });
-ok(await until(J, () => window.__snow.game.mons.size >= 5 && /Wave 1 of 4/.test(document.getElementById('mini').textContent), null, 20000), 'wave 1 arrives on the iPad');
+ok(await until(J, () => window.__snow.game.mons.size >= 5 && /Wave 1 of 6/.test(document.getElementById('mini').textContent), null, 20000), 'wave 1 arrives on the iPad');
 ok(await H.evaluate(() => window.__snow.host.patrol.every((m) => !m.alive) && window.__snow.host.timeLeft() > 400), 'the old Frosty Patrol stays home and the round is 8 minutes');
 const d0 = await H.evaluate(() => Math.min(...window.__snow.host.mons.list.map((m) => Math.min(...[...window.__snow.host.players.values()].map((p) => Math.hypot(p.x - m.x, p.z - m.z))))));
 await sleep(3000);
@@ -112,8 +112,8 @@ const hpOf = (id) => H.evaluate((id) => window.__snow.host.mons.get(id)?.hp ?? 0
 if (PART.includes('2')) {
 // ---- 4. the Yeti ----
 if (PART === '2') await H.evaluate(() => window.__snow.host.handle('HOST', { t: 'start' }));
-await H.evaluate(() => { const M = window.__snow.host.mons; delete M.think; for (const m of M.list.splice(0)) m.alive = false; M.wave = 3; M.nextAt = window.__snow.host.now(); });
-ok(await until(J, () => [...window.__snow.game.mons.values()].some((m) => m.type === 'yeti') && !!document.querySelector('#mini .boss'), null, 8000), 'wave 4 brings the Yeti, with a health bar in the corner');
+await H.evaluate(() => { const M = window.__snow.host.mons; delete M.think; for (const m of M.list.splice(0)) m.alive = false; M.wave = 5; M.nextAt = window.__snow.host.now(); });
+ok(await until(J, () => [...window.__snow.game.mons.values()].some((m) => m.type === 'yeti') && !!document.querySelector('#mini .boss'), null, 8000), 'the last wave brings the Yeti, with a health bar in the corner');
 await H.evaluate(([k, h]) => { const G = window.__snow.host, B = G.mons.boss; for (const m of [...G.mons.list]) if (m !== B) G.mons.list.splice(G.mons.list.indexOf(m), 1); B.x = -6; B.z = 30; B.hold = G.now() + 2.5; B.stompAt = B.throwAt = G.now() + 2.5; }, [kidId, hostId]);
 for (const [P, x] of [[H, -9], [J, -4]]) await P.evaluate((x) => { const g = window.__snow.game; g.pos.set(x, 0, 41); g.vel.set(0, 0, 0); g.yaw = 0; g.pitch = 0.12; }, x);
 await sleep(1800); await shot(J, 'yeti-ipad'); await shot(H, 'yeti-laptop');

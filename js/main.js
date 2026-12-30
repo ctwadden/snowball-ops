@@ -1,4 +1,8 @@
 // Screens and glue: sign-in -> face -> host/join -> game.
+import { BOXES, collide } from './world.js';
+import { DIFF } from './cards.js';
+import { SKIES } from './sky.js';
+import { musicVol, setMusicVolume } from './music.js';
 import { CONFIG } from './config.js';
 import { googleAvailable, mountGoogleButton, nameUser } from './auth.js';
 import { FaceEditor, savedFace, saveFace, forgetFace, defaultFace, loadImage, safeFaceData } from './face.js';
@@ -179,7 +183,7 @@ function startGame(isHost, send) {
   game = new Game({ container: $('world'), send, me: { name: user.name, verified: user.verified, face: face || defaultFace(user.name.length) }, isHost, quality, onEvent });
   touchUi = new TouchControls(game, { onMenu: () => renderMenu(), onStart: () => host?.handle('HOST', { t: 'start' }), onQr: () => showQr(true) });
   keepAwake(); touchUi.setOn(device() === 'ipad');
-  window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; } };
+  window.__snow = { get game() { return game; }, get host() { return host; }, get net() { return net; }, get code() { return code; }, boxes: BOXES, collideTest: (q) => { const p = { ...q }; collide(p); return p; } };
   const g = game; // ignore stray messages that arrive after leaving this game
   return (msg) => { queue = queue.then(() => { if (game === g) return g.onMessage(msg); }).catch((e) => console.error(e)); };
 }
@@ -187,7 +191,7 @@ function startGame(isHost, send) {
 async function hostGame(fixed = '') {
   net = new HostNet();
   try { code = await net.start(5, fixed); } catch (e) { net = null; throw e; }
-  host = new HostGame(net, { mode: Q.get('mode') && fixed ? Q.get('mode') : $('mode').value, roundSec: +$('round').value });
+  host = new HostGame(net, { mode: Q.get('mode') && fixed ? Q.get('mode') : $('mode').value, roundSec: +$('round').value, diff: localStorage.getItem('snowops.diff') || 'normal' });
   host.hostId = 'HOST';
   const deliver = startGame(true, (m) => host.handle('HOST', m));
   host.toLocal = deliver;
@@ -264,7 +268,7 @@ function afterJoin(isHost) {
   } catch (e) { console.warn('voice off', e); }
   $('host-controls').classList.toggle('hidden', !isHost);
   $('mode-live').value = isHost ? host.mode : 'ctf';
-  $('sens').value = game.sens; $('vol').value = volume;
+  drawLive.key = ''; $('sens').value = game.sens; $('vol').value = volume;
   renderMenu();
 }
 
@@ -306,6 +310,35 @@ $('btn-resume').onclick = () => {
 $('btn-start').onclick = () => host?.handle('HOST', { t: 'start' });
 $('btn-bot-add').onclick = () => host?.handle('HOST', { t: 'bot+' });
 $('btn-bot-rem').onclick = () => host?.handle('HOST', { t: 'bot-' });
+// Big picture buttons for the game, difficulty and sky. The hidden drop-downs keep the chosen value.
+const MODE_ART = {
+  yeti: ['☃️', 'Snow Monsters', 'Everyone together against the Yeti'], ctf: ['🚩', 'Capture the Flag', 'Grab their flag, bring it home'], teams: ['❄️', 'Team Freeze', 'Two teams, most freezes wins'],
+  koth: ['☕', 'King of the Hill', 'Hold the hot cocoa hill'], ffa: ['🎯', 'Free-for-all', 'Everyone for themselves'],
+};
+function tiles(box, value, pick) {
+  $(box).innerHTML = Object.entries(MODE_ART).map(([k, [ic, n, d]]) => `<button type="button" data-v="${k}" class="tile t-${k}${k === value ? ' sel' : ''}" aria-pressed="${k === value}"><i>${ic}</i><b>${n}</b><small>${d}</small></button>`).join('');
+  $(box).onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) pick(b.dataset.v); };
+}
+function segs(box, list, value, pick) {
+  $(box).innerHTML = list.map(([k, ic, n]) => `<button type="button" data-v="${k}" class="${k === value ? 'sel' : ''}" aria-pressed="${k === value}"><i>${ic}</i><span>${n}</span></button>`).join('');
+  $(box).onclick = (e) => { const b = e.target.closest('[data-v]'); if (b) pick(b.dataset.v); };
+}
+const DIFFS = Object.entries(DIFF).map(([k, d]) => [k, d.ic, d.name]), SKYS = [['auto', '🎲', 'Surprise me'], ...Object.entries(SKIES).map(([k, d]) => [k, d.ic, d.name])];
+function drawPickers() {
+  const dv = localStorage.getItem('snowops.diff') || 'normal';
+  tiles('mode-tiles', $('mode').value, (v) => { $('mode').value = v; localStorage.setItem('snowops.mode', v); drawPickers(); });
+  segs('diff-pick', DIFFS, dv, (v) => { localStorage.setItem('snowops.diff', v); drawPickers(); });
+}
+function drawLive() {
+  if (!host) return;
+  const key = [host.mode, host.diff, host.sky].join(); if (key === drawLive.key) return; drawLive.key = key; $('mode-live').value = host.mode;
+  tiles('mode-live-tiles', host.mode, (v) => { $('mode-live').value = v; host.handle('HOST', { t: 'mode', mode: v }); drawLive(); });
+  segs('diff-live', DIFFS, host.diff, (v) => { localStorage.setItem('snowops.diff', v); host.handle('HOST', { t: 'env', diff: v }); drawLive(); });
+  segs('sky-live', SKYS, host.sky, (v) => { host.handle('HOST', { t: 'env', sky: v }); drawLive(); });
+}
+{ const m = localStorage.getItem('snowops.mode'); if (MODE_ART[m]) $('mode').value = m; $('music').value = musicVol; $('music').oninput = (e) => setMusicVolume(+e.target.value); }
+drawPickers();
+$('cards').addEventListener('pointerdown', (e) => { const b = e.target.closest('[data-k]'); if (b) { e.preventDefault(); e.stopPropagation(); game?.pickCard(b.dataset.k); } });
 $('mode-live').onchange = (e) => host?.handle('HOST', { t: 'mode', mode: e.target.value });
 $('btn-leave').onclick = () => { if (confirm(host ? 'Leave? You are the host: the game ends for everyone.' : 'Leave the game?')) leave(''); };
 $('btn-copy').onclick = () => {
@@ -345,8 +378,9 @@ function renderMenu() {
   const tapW = game.touch ? 'Tap' : 'Click';
   $('lobby-state').textContent = (ph === 'lobby' ? (host ? `Warm-up: run around while people join. ${tapW} Start round when everyone is in.` : 'Warm-up: waiting for the host to start the round.')
     : ph === 'play' ? 'Round in progress.' : 'Round over.')
-    + (game.coop && ph !== 'play' ? ' Everyone is on one team: beat 3 waves of snow monsters, then the Yeti. Stand next to a frozen teammate to thaw them fast.' : '')
+    + (game.coop && ph !== 'play' ? ` Everyone is on one team: beat ${C.WAVES - 1} waves of snow monsters, then the Yeti. Pick a power after each wave. Stand next to a frozen teammate to thaw them fast.` : '')
     + (host && game.touch ? ' You\'re hosting on this device: keep the game open and the screen on. Switching apps pauses the game for everyone.' : '');
+  drawLive();
   $('btn-start').textContent = ph === 'play' ? 'Restart round' : ph === 'end' ? 'Play again' : 'Start round';
 }
 

@@ -1,5 +1,6 @@
 // Client-side models and poses: first-person arms, pickups, Frosty Patrol, mounted snow guns, snow tank.
 import * as THREE from '../vendor/three.module.js';
+import { compactRig } from './batch.js';
 
 const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.7, ...o });
 const glowTex = (() => {
@@ -249,7 +250,7 @@ export function makePatrol() {
   tg.fillStyle = 'rgba(120,10,10,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 26px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('☃ FROSTY PATROL', 128, 25);
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(1.6, 0.3, 1); tag.position.y = 3.15; g.add(tag);
   g.userData = { body, armR, held };
-  return g;
+  return compactRig(g, { key: 'patrol' });
 }
 
 // ---------------- mounted snow machine gun ----------------
@@ -270,7 +271,7 @@ export function makeTurret() {
   for (const sx of [-1, 1]) { const h = cyl(0.02, 0.02, 0.22, dark, 6); h.position.set(sx * 0.12, -0.02, 0.5); h.rotation.y = Math.PI; pitch.add(h); }
   const shield = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.5, 0.05), std(0xbfe6ff, { roughness: 0.1, transparent: true, opacity: 0.55 })); shield.position.set(0, 0.12, -0.12); pitch.add(shield);
   g.userData = { yaw, pitch, barrels };
-  return g;
+  return compactRig(g, { key: 'turret' });
 }
 
 // ---------------- snow tank ----------------
@@ -301,7 +302,7 @@ export function makeTank() {
   tg.fillStyle = 'rgba(20,60,110,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 26px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('❄ SNOW TANK', 128, 25);
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(1.8, 0.34, 1); tag.position.y = 2.9; g.add(tag);
   g.userData = { tur, pitch, tag };
-  return g;
+  return compactRig(g);
 }
 
 // ---------------- snow helicopter ----------------
@@ -334,7 +335,7 @@ export function makeHeli() {
   tg.fillStyle = 'rgba(20,60,110,.85)'; tg.beginPath(); tg.roundRect(0, 0, 256, 48, 14); tg.fill(); tg.fillStyle = '#fff'; tg.font = '800 24px system-ui'; tg.textAlign = 'center'; tg.textBaseline = 'middle'; tg.fillText('🚁 SNOW CHOPPER', 128, 25);
   const tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(tagC), depthTest: false, transparent: true })); tag.scale.set(2.0, 0.38, 1); tag.position.y = 3.4; g.add(tag);
   g.userData = { body, rotor, blur, tail, gun, barrels, tag };
-  return g;
+  return compactRig(g);
 }
 
 // Low-poly chunks of snow (for snowmen blowing apart and hit splashes).
@@ -442,5 +443,5 @@ export function makeMonster(type) {
     if (type === 'bandit') held = add(K.sph, K.white, 0.75, 0.32, 0, 0.16, 0.16, 0.16, armR);
   }
   Object.assign(g.userData, { body, armL, armR, held });
-  return g;
+  return compactRig(g, { key: 'mon-' + type });
 }

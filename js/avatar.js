@@ -1,6 +1,7 @@
 // Low-poly tactical teacher: faceted parka in team colour, plate carrier, snow goggles, pack, knee pads, face photo.
 import * as THREE from '../vendor/three.module.js';
 import { accHex } from './look.js';
+import { compactRig } from './batch.js';
 
 const geo = {
   body: new THREE.CylinderGeometry(0.34, 0.42, 0.95, 7),
@@ -154,6 +155,7 @@ export function makeAvatar({ name, color, faceImg, verified, sub, look }) {
   root.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
   ice.castShadow = false; ring.castShadow = false;
 
+  compactRig(root, { keep: [head, face, held, ice, ring] });
   const av = { root, fall, bob, rig, torso, legs, arms, neck, head, held, rifle, ice, ring, tag, faceTex, faceSnow, chestSnow, walk: 0, throwT: 0, hitT: 0, hitHead: false, splats: [], t: Math.random() * 10, fallK: 0, prevY: 0, vy: 0 };
   setFace(av, faceImg);
   return av;
@@ -185,7 +187,7 @@ export function setFace(av, img) {
 const lerp = (a, b, k) => a + (b - a) * k;
 
 // Per-frame animation. speed m/s, y = feet height (for jumps), charge 0..1, pitch radians.
-export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false, lift = false, str = 0 }) {
+export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = false, pitch = 0, frozen = false, protect = false, scoop = false, zoom = false, snipe = false, lift = false, sled = false, str = 0 }) {
   const k = Math.min(1, dt * 14);
   av.t += dt;
   updateSplats(av, dt);
@@ -206,13 +208,14 @@ export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = f
     return;
   }
 
-  const air = Math.abs(av.vy) > 1.5;
+  if (sled) speed = 0;
+  const air = !sled && Math.abs(av.vy) > 1.5;
   av.walk += dt * Math.min(speed, 10) * 1.75;
   const amp = Math.min(1, speed / 6);
   const ph = av.walk;
   // Body bounce, forward lean when running, crouch drop.
   const crouchK = crouch || scoop ? 1 : 0;
-  av.bob.position.y = lerp(av.bob.position.y, Math.abs(Math.sin(ph)) * 0.07 * amp - crouchK * 0.42, k);
+  av.bob.position.y = lerp(av.bob.position.y, Math.abs(Math.sin(ph)) * 0.07 * amp - (sled ? 0.52 : crouchK * 0.42), k);
   av.bob.rotation.x = lerp(av.bob.rotation.x, -0.14 * amp - (scoop ? 0.35 : 0), k);
   av.torso.scale.y = 1 + Math.sin(av.t * 2.2) * 0.012; // breathing
 
@@ -222,6 +225,7 @@ export function animateAvatar(av, dt, { speed = 0, y = 0, charge = 0, crouch = f
     let hip = -Math.sin(p) * 0.75 * amp, knee = 0.08 + Math.max(0, Math.cos(p)) * 1.1 * amp;
     if (air) { hip = i ? -0.7 : -0.2; knee = i ? 1.2 : 0.5; }
     if (crouchK) { hip = -1.1 + hip * 0.3; knee = 1.9; }
+    if (sled) { hip = -1.45; knee = 0.35; }
     l.hip.rotation.x = lerp(l.hip.rotation.x, hip, k);
     l.knee.rotation.x = lerp(l.knee.rotation.x, knee, k);
   });

@@ -1,6 +1,7 @@
 // "Family vs. Snow Monsters": waves of snowbots, then the Yeti. Runs only in the host's browser (HostGame owns one).
 import * as THREE from '../vendor/three.module.js';
 import { C, MON, monHit, throwVelocity, solveAim } from './shared.js';
+import { CARD_TIME } from './cards.js';
 import { MAP, collide, groundAt, clearLine, solidAt, insideWing } from './world.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
@@ -15,10 +16,12 @@ export class Monsters {
   // How big the family is (bot helpers count half), so two players and ten players both get a fair fight.
   size() { let n = 0; for (const p of this.h.players.values()) n += p.isBot ? 0.5 : 1; return Math.max(1, n); }
   plan(n) {
-    const N = this.size(), r = Math.round;
+    const N = this.size() * this.h.D.count, r = (x) => Math.max(1, Math.round(x));
     if (n === 1) return { imp: r(3 + 2 * N) };
     if (n === 2) return { imp: r(2 + N), bandit: r(1 + N) };
     if (n === 3) return { imp: r(2 + N), bandit: r(N), brute: 1 + Math.floor(N / 3) };
+    if (n === 4) return { bandit: r(2 + N), imp: r(1 + N * 0.7) };
+    if (n === 5) return { imp: r(3 + 2 * N), brute: r(0.6 + N * 0.5) };
     return { yeti: 1, imp: 2 };
   }
 
@@ -46,23 +49,24 @@ export class Monsters {
     const K = MON[type], ps = [...this.h.players.values()]; if (!ps.length) return null;
     const p = near || ps[Math.floor(Math.random() * ps.length)];
     const [x, z] = near ? this.openSpot(near, 4, 8, K.r) : this.openSpot(p, 16, 28, K.r);
-    const max = type === 'yeti' ? Math.round(C.YETI_HP + C.YETI_HP_EACH * this.size()) : K.hp;
+    const max = type === 'yeti' ? Math.round((C.YETI_HP + C.YETI_HP_EACH * this.size()) * 1.15 * this.h.D.hp) : type === 'brute' ? Math.round(K.hp * this.h.D.hp) : K.hp;
     const m = { id: `mon${this.seq++}:${type}`, type, x, y: 0, z, ry: 0, vx: 0, vz: 0, hp: max, max, alive: true, protectUntil: 0, aimY: K.h * 0.5, target: null, look: 0, swatAt: 0, throwAt: t + 2 + Math.random() * 2, stompAt: t + 4, backTill: 0, stuck: 0, lost: 0, calls: 0, hold: t + (type === 'yeti' ? 2 : 0.6) };
     this.list.push(m); return m;
   }
   nextWave(t) {
     this.wave++; this.nextAt = 0; this.waveAt = t;
+    for (const p of this.h.players.values()) if (p.offer) this.h.takeCard(p, p.offer[Math.floor(Math.random() * p.offer.length)]); // ran out of time: lucky dip
     // A breather between waves: everyone still standing warms right up.
     for (const p of this.h.players.values()) if (p.alive) p.warmth = C.WARM_MAX;
     const plan = this.plan(this.wave);
     for (const [type, n] of Object.entries(plan)) for (let i = 0; i < n && this.list.length < C.MON_MAX; i++) this.spawn(type, t);
-    this.h.broadcast({ t: 'wave', n: this.wave, of: C.WAVES, boss: this.wave === C.WAVES });
+    this.h.broadcast({ t: 'wave', n: this.wave, of: C.WAVES, boss: this.wave === C.WAVES }); this.h.sendEnv();
   }
 
   // ---------- getting hit ----------
-  hitBy(from, to) {
+  hitBy(from, to, big = 0) {
     let best = null;
-    for (const m of this.list) { const w = monHit(from, to, m); if (w && (!best || w === 'head')) best = { m, head: w === 'head' }; }
+    for (const m of this.list) { const w = monHit(from, to, m, big * 0.2); if (w && (!best || w === 'head')) best = { m, head: w === 'head' }; }
     return best;
   }
   hurt(m, dmg, by, at, head = false) {
@@ -89,13 +93,27 @@ export class Monsters {
       this.stomps = []; this.wonAt = t; h.broadcast({ t: 'yetidown', by: by?.id || null });
     }
   }
+  splash(at, R, not, by) {
+    this.h.broadcast({ t: 'splash', at, r: R });
+    for (const m of [...this.list]) if (m !== not && m.alive && Math.hypot(m.x - at[0], m.z - at[2]) < R + MON[m.type].r) this.hurt(m, 1, by, [m.x, m.y + m.aimY, m.z]);
+  }
+  // Snowman Army card: that player's snowmen throw at the nearest monster.
+  army(t) {
+    for (const s of this.h.snowmen.values()) {
+      const p = this.h.players.get(s.owner), n = this.h.card(p, 'army'); if (!n || t < (s.throwAt || 0)) continue;
+      const eye = [s.x, s.y + 2, s.z]; let best = null, bd = 24;
+      for (const m of this.list) { const d = Math.hypot(m.x - s.x, m.z - s.z); if (d < bd && clearLine(V(...eye), V(m.x, m.y + m.aimY, m.z))) { bd = d; best = m; } }
+      s.throwAt = t + (best ? 1.7 / n : 0.4); if (!best) continue;
+      this.h.spawnBall(p.id, eye, solveAim(eye, [best.x + best.vx * bd / 26, best.y + best.aimY, best.z + best.vz * bd / 26], 26, C.BALL_G));
+    }
+  }
   callHelp(m, t) {
     m.calls++; const n = 2 + Math.round(this.size() / 2);
     for (let i = 0; i < n && this.list.length < C.MON_MAX; i++) this.spawn('imp', t, m);
     this.h.broadcast({ t: 'roar', i: m.id });
   }
   explode(at, R, kind, thrower) {
-    const dmg = { strike: 5, lrocket: 10, shell: 5 }[kind] || 4;
+    const dmg = { strike: 5, lrocket: 10, shell: 8 }[kind] || 4;
     for (const m of [...this.list]) if (Math.hypot(m.x - at[0], Math.max(0, Math.abs(m.y + m.aimY - at[1]) - m.aimY), m.z - at[2]) < R + MON[m.type].r) this.hurt(m, dmg, thrower, [m.x, m.y + m.aimY, m.z]);
   }
 
@@ -104,7 +122,8 @@ export class Monsters {
     const h = this.h; if (h.phase !== 'play') return;
     if (this.wonAt) { if (t - this.wonAt > 3.5) h.endRound(true); return; }
     if (this.nextAt) { if (t >= this.nextAt) this.nextWave(t); }
-    else if (this.wave < C.WAVES && (!this.list.length || (this.list.length <= 3 && t - this.waveAt > C.WAVE_MAX))) this.nextAt = t + C.WAVE_GAP;
+    else if (this.wave < C.WAVES && (!this.list.length || (this.list.length <= 3 && t - this.waveAt > C.WAVE_MAX))) { this.nextAt = t + CARD_TIME + 1; h.dealAll(); }
+    this.army(t);
     for (let i = this.stomps.length - 1; i >= 0; i--) if (t >= this.stomps[i].at) this.land(this.stomps.splice(i, 1)[0]);
     for (const m of [...this.list]) if (m.alive) this.think(m, dt, t);
   }
@@ -168,7 +187,7 @@ export class Monsters {
     if (t < m.backTill) go = -0.8;
     else if (m.sees && d < K.keep) go = 0;
     if (go > 0 && m.wp) { if (t > m.wpT || Math.hypot(m.wp[0] - m.x, m.wp[1] - m.z) < 0.8) m.wp = null; else { gx = m.wp[0] - m.x; gz = m.wp[1] - m.z; } }
-    const gd = Math.hypot(gx, gz) || 1, step = K.speed * dt * go;
+    const gd = Math.hypot(gx, gz) || 1, step = K.speed * h.D.speed * dt * go;
     const pos = { x: m.x + gx / gd * step, y: m.y, z: m.z + gz / gd * step };
     // Don't stand inside each other.
     for (const o of this.list) if (o !== m) { const ax = pos.x - o.x, az = pos.z - o.z, ad = Math.hypot(ax, az), w = K.r + MON[o.type].r; if (ad < w && ad > 0.01) { pos.x += ax / ad * Math.min(0.06, w - ad); pos.z += az / ad * Math.min(0.06, w - ad); } }

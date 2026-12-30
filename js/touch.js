@@ -18,6 +18,7 @@ export function touchText(t) {
   return String(t)
     .replace(/W\/S\/A\/D fly|fly with W\/S\/A\/D/g, 'left stick flies')
     .replace(/W\/S drive · A\/D turn|W\/S drive, A\/D turn/g, 'left stick drives')
+    .replace(/<kbd>C<\/kbd>/g, '👁')
     .replace(/Space up(,| ·) C down/g, '⤒ up$1 ⤓ down')
     .replace(/the mouse|mouse aims|mouse/g, (m) => (m === 'mouse aims' ? 'drag to aim' : 'your finger'))
     .replace(/[Hh]old left-click/g, (m) => (m[0] === 'H' ? 'Hold' : 'hold') + ' ❄ FIRE')
@@ -25,6 +26,7 @@ export function touchText(t) {
     .replace(/[Hh]old right-click/g, (m) => (m[0] === 'H' ? 'Hold' : 'hold') + ' 🎯')
     .replace(/right-click/gi, '🎯')
     .replace(/Your click now/g, 'Your ❄ FIRE button now').replace(/Click fires/g, '❄ FIRE fires').replace(/\bclick\b/g, '❄ FIRE')
+    .replace(/<b>H<\/b>/g, '<b>🛷 SLED</b>')
     .replace(/<b>E<\/b>/g, '<b>✋ USE</b>').replace(/\bE to\b|\bE hop\b|\bE jump\b|\bE climb\b|\bE get\b|\bE works\b|\bpresses E\b|\bPress E\b|\bpress E\b/g, (m) => m.replace('E', '✋ USE'))
     .replace(/<b>Q<\/b>|\bQ\b(?= to)/g, '⛄').replace(/Press ⛄/g, 'Tap ⛄').replace(/Press Q/g, 'Tap ⛄')
     .replace(/[Hh]old <b>R<\/b>|[Hh]old R\b/g, (m) => (m[0] === 'H' ? 'Hold' : 'hold') + ' 🫳 SCOOP')
@@ -40,11 +42,11 @@ export function touchText(t) {
 // Button list: id, label, what it does. kind 'hold' = press/release, 'tap' = once.
 const BTNS = [
   ['fire', '❄', 'hold'], ['alt', '🎯', 'hold'], ['jump', '⤒', 'hold'], ['crouch', '⤓', 'hold'],
-  ['use', '✋', 'tap'], ['snowman', '⛄', 'tap'], ['scoop', '🫳', 'hold'], ['grenade', '💣', 'hold'],
+  ['use', '✋', 'tap'], ['sled', '🛷', 'tap'], ['snowman', '⛄', 'tap'], ['scoop', '🫳', 'hold'], ['grenade', '💣', 'hold'],
   ['swap', '🔁', 'tap'], ['trap', '🧊', 'tap'], ['gunner', '🤖', 'tap'], ['drone', '🛸', 'tap'], ['strike', '❄5', 'tap'],
   ['menu', '☰', 'tap'], ['scores', '🏆', 'tap'], ['start', '▶', 'tap'], ['qr', '📱', 'tap'], ['lfire', '🎯', 'hold'], ['scope', '🔭', 'tap'], ['callouts', '💬', 'tap'], ['chat', '⌨', 'tap'], ['talk', '🎙', 'hold'],
 ];
-const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN', lfire: 'SHOOT', scope: 'ZOOM', trap: 'ICE TRAP' };
+const LABELS = { fire: 'THROW', alt: 'AIM', jump: 'JUMP', crouch: 'CROUCH', use: 'USE', sled: 'SLED', snowman: 'SNOWMAN', scoop: 'SCOOP', grenade: 'GRENADE', swap: 'SWAP', gunner: 'BOT GUNNER', drone: 'DRONE', strike: 'STRIKE', talk: 'TALK', start: 'START ROUND', qr: 'QR TO JOIN', lfire: 'SHOOT', scope: 'ZOOM', trap: 'ICE TRAP' };
 
 export class TouchControls {
   constructor(game, { onMenu, onStart, onQr } = {}) {
@@ -146,6 +148,7 @@ export class TouchControls {
       case 'grenade': g.pressGrenade(); break;
       case 'talk': g.pushToTalk(true); break;
       case 'use': g.useKey(); break;
+      case 'sled': if (g.inTank) g.tankCam(); else g.toggleSled(); break;
       case 'snowman': g.buildSnowman(); break;
       case 'swap': g.swapWeapon(); break;
       case 'trap': g.placeTrap(); break;
@@ -182,16 +185,16 @@ export class TouchControls {
   refresh() {
     if (!this.on || !this.root) return;
     const g = this.g, foot = g.alive && !g.inTank && !g.inHeli && g.mount < 0, lifting = g.lifting >= 0, pilot = g.inHeli && !g.heliGun;
-    if (g.zoomHeld && !foot) g.zoomHeld = false; // frozen or in a vehicle: back to normal view
+    if (g.zoomHeld && !foot && !g.inTank) g.zoomHeld = false; // frozen or in a vehicle: back to normal view
     const vis = {
       fire: true, jump: g.mount < 0 && !g.inTank && !g.heliGun, crouch: !g.inTank && g.mount < 0 && !g.heliGun,
-      alt: (foot && !lifting) || pilot, use: !!$('use-hint') && !$('use-hint').classList.contains('hidden') || !foot || lifting,
-      snowman: foot && !lifting, scoop: foot && !lifting && g.ammo < C.AMMO_MAX, grenade: foot && !lifting && g.bombs > 0,
+      alt: (foot && !lifting) || pilot || g.inTank, use: !!$('use-hint') && !$('use-hint').classList.contains('hidden') || !foot || lifting,
+      sled: (foot && !lifting) || g.inTank, snowman: foot && !lifting, scoop: foot && !lifting && g.ammo < g.ammoMax(), grenade: foot && !lifting && g.bombs > 0,
       swap: foot && (g.blast > 0 || g.rockets > 0), trap: foot && !lifting && g.traps > 0, gunner: pilot && !g.heliGunner, drone: !!g.rewards?.drone, strike: !!g.rewards?.strike,
       menu: true, scores: true, callouts: true, chat: true, talk: !!g.voice?.mic,
       start: g.isHost && g.phase !== 'play', qr: g.isHost && g.phase !== 'play',
       // Left-hand copies of fire and zoom, so either thumb can shoot.
-      lfire: true, scope: foot && !lifting,
+      lfire: true, scope: (foot && !lifting) || g.inTank,
     };
     for (const [id] of BTNS) $('tb-' + id)?.classList.toggle('gone', !vis[id]);
     const set = (id, ic, lb) => { const b = $('tb-' + id); if (!b) return; const s = b.querySelector('span'), m = b.querySelector('small'); if (s.textContent !== ic) s.textContent = ic; if (m && m.textContent !== lb) m.textContent = lb; };
@@ -208,6 +211,7 @@ export class TouchControls {
     set('scope', '🔭', g.zoomHeld ? 'ZOOM OUT' : 'ZOOM');
     set('lfire', $('tb-fire').querySelector('span').textContent, $('tb-fire').querySelector('small').textContent);
     $('tb-scope')?.classList.toggle('on', !!g.zoomHeld); $('tb-alt')?.classList.toggle('on', !pilot && !!g.zoomHeld);
+    set('sled', g.inTank ? '👁' : '🛷', g.inTank ? (g.tankView === 'in' ? 'OUTSIDE' : 'INSIDE') : g.sled ? 'GET OFF' : 'SLED'); $('tb-sled')?.classList.toggle('on', !!g.sled);
     set('jump', '⤒', g.inHeli ? 'UP' : 'JUMP');
     set('crouch', '⤓', g.inHeli ? 'DOWN' : 'CROUCH');
     set('start', '▶', g.phase === 'end' ? 'PLAY AGAIN' : 'START ROUND');

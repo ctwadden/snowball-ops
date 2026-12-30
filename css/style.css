@@ -449,3 +449,34 @@ body.touch #hud:has(#tb-start:not(.gone)) #alerts { top: 122px; }
 @media (max-width: 560px) and (orientation: portrait) { #dress .card { grid-template-columns: 1fr; grid-template-rows: 32% minmax(0, 1fr); } }
 /* End of round: the menu sits beside the results instead of on top of them. */
 @media (min-width: 900px) and (min-height: 501px) { body:not(.locked) #scoreboard.show { left: calc(50% + 182px); width: min(640px, calc(100vw - 410px)); } }
+
+/* ---------- picture buttons: game, difficulty, sky ---------- */
+.tiles { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin: 4px 0 10px; }
+.tile { grid-column: span 2; min-height: 104px; border-radius: 16px; border: 3px solid transparent; padding: 8px 6px; color: #fff; cursor: pointer; text-align: center; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font: inherit; text-shadow: 0 1px 3px rgba(0,0,0,.45); transition: transform .12s; }
+.tile:hover { transform: translateY(-2px); } .tile:active { transform: scale(.97); }
+.tile:first-child, .tile:nth-child(2) { grid-column: span 3; }
+.tile i { font-style: normal; font-size: 34px; line-height: 1.1; } .tile b { font-size: 14.5px; line-height: 1.15; } .tile small { font-size: 11px; line-height: 1.2; opacity: .92; }
+.t-yeti { background: linear-gradient(160deg, #1c2f6b, #14806a 60%, #7b3fb0); } .t-ctf { background: linear-gradient(160deg, #c63a33, #2b6fc4); } .t-teams { background: linear-gradient(160deg, #1f7fb8, #1b4f86); } .t-koth { background: linear-gradient(160deg, #a8622b, #6e3a1b); } .t-ffa { background: linear-gradient(160deg, #2c8a57, #1c5a52); }
+.tile.sel { border-color: #ffd36b; box-shadow: 0 0 0 3px rgba(255,211,107,.35); }
+.tiles.small .tile { min-height: 62px; padding: 5px 4px; border-radius: 13px; } .tiles.small .tile i { font-size: 22px; } .tiles.small .tile b { font-size: 12px; } .tiles.small .tile small { display: none; } .tiles.small { gap: 6px; margin: 6px 0; }
+.segs { display: flex; gap: 6px; margin: 6px 0 10px; } .segs button { flex: 1; min-height: 44px; border-radius: 12px; border: 2px solid var(--line); background: rgba(255,255,255,.07); color: #fff; font: 700 13px system-ui; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 4px; } .segs i { font-style: normal; font-size: 19px; }
+.segs button.sel { border-color: #ffd36b; background: rgba(255,181,71,.22); }
+.segs.icons { display: grid; grid-template-columns: repeat(3, 1fr); } .segs.icons button { flex-direction: column; gap: 0; font-size: 11px; min-height: 48px; }
+/* ---------- power cards ---------- */
+#cards { position: absolute; left: 50%; top: 58px; transform: translateX(-50%); z-index: 30; text-align: center; pointer-events: auto; animation: cardsIn .35s cubic-bezier(.2,1.4,.5,1); }
+#cards h5 { margin: 0 0 6px; font-size: 17px; text-shadow: 0 2px 6px rgba(0,0,0,.7); } #cards h5 small { font-size: 12px; opacity: .85; }
+#cards .row3 { display: flex; gap: 10px; }
+.pc { position: relative; width: 158px; min-height: 128px; padding: 10px 8px; border-radius: 16px; border: 2px solid rgba(190,230,255,.75); background: linear-gradient(170deg, rgba(42,96,160,.94), rgba(16,36,72,.94)); color: #fff; font: inherit; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; touch-action: manipulation; box-shadow: 0 8px 22px rgba(0,0,0,.35); }
+.pc:hover, .pc:active { border-color: #ffd36b; background: linear-gradient(170deg, rgba(62,126,200,.96), rgba(22,48,92,.96)); } .pc i { font-style: normal; font-size: 32px; line-height: 1.1; } .pc-triple i { font-size: 22px; } .pc b { font-size: 15px; } .pc small { font-size: 12px; opacity: .92; line-height: 1.25; }
+.pc kbd { position: absolute; left: 8px; top: 8px; font: 800 13px system-ui; padding: 2px 7px; border-radius: 6px; background: #fff; color: #0b1a2a; }
+#cards .tm { height: 5px; margin-top: 7px; border-radius: 9px; background: rgba(0,0,0,.35); overflow: hidden; } #cards .tm i { display: block; height: 100%; background: #ffd36b; animation: cardsT linear forwards; transform-origin: left; }
+@keyframes cardsT { to { transform: scaleX(0); } } @keyframes cardsIn { from { opacity: 0; transform: translateX(-50%) translateY(-24px) scale(.92); } }
+#hud:has(#cards:not(.hidden)) #alerts { visibility: hidden; }
+#tb-sled { right: 240px; bottom: 258px; } #tb-sled.on { background: rgba(46,160,90,.75); border-color: #fff; }
+@media (max-height: 500px) { #cards { top: 48px; } .pc { width: 132px; min-height: 92px; padding: 6px; border-radius: 13px; } .pc i { font-size: 22px; } .pc-triple i { font-size: 15px; } .pc b { font-size: 12.5px; } .pc small { font-size: 10.5px; } #cards h5 { font-size: 13px; margin-bottom: 3px; }
+  #tb-sled { right: calc(max(14px, env(safe-area-inset-right)) + 202px); bottom: 74px; } }
+#host-controls .row.gap .btn { padding-left: 12px; padding-right: 12px; font-size: 14px; } #host-controls .row.gap { flex-wrap: nowrap; gap: 6px; } #host-controls #btn-start { flex: 1; }
+
+/* Inside the tank the dashboard shows it all, so the snowball row and key hints make room. */
+body.in-tank #ammo, body.in-tank #pile-hint { display: none; } body.in-tank #power-hud { bottom: auto; top: 56px; } body.in-tank #power-hud > * { white-space: nowrap; } body.in-tank #alerts { top: 104px; }
+body.touch.in-tank #power-hud { bottom: auto; top: 64px; max-width: 44vw; }

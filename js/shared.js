@@ -43,10 +43,12 @@ export const C = {
   // Snow Mind (pickup): your team's snowmen (and the Frosty Patrol) march on the enemy and throw for MIND_TIME seconds.
   MIND_TIME: 20, MIND_SPEED: 3.0, MIND_SIGHT: 30, MIND_EVERY: 1.5,
   // Family vs. Snow Monsters: waves, then the Yeti. Yeti health = YETI_HP + YETI_HP_EACH per player.
-  COOP_SEC: 480, WAVES: 4, WAVE_GAP: 5, WAVE_MAX: 75, MON_MAX: 16, YETI_HP: 16, YETI_HP_EACH: 12, STOMP_R: 6.5, STOMP_WAIT: 1.2, COOP_STRIKE: 8, COOP_THAW_AT: 75, COOP_PROTECT: 3, BONK_GAP: 1.1, RESCUE_R: 2.4, RESCUE_X: 3,
+  COOP_SEC: 660, WAVES: 6, WAVE_GAP: 5, WAVE_MAX: 75, MON_MAX: 16, YETI_HP: 16, YETI_HP_EACH: 12, STOMP_R: 6.5, STOMP_WAIT: 1.2, COOP_STRIKE: 8, COOP_THAW_AT: 75, COOP_PROTECT: 3, BONK_GAP: 1.1, RESCUE_R: 2.4, RESCUE_X: 3,
   // Little Kid helper: hits do half, one hit never takes more than KID_CAP heat, warms and thaws faster, throws bend toward a target near the crosshair.
   KID_HURT: 0.5, KID_CAP: 50, KID_REGEN: 2, KID_CONE: 0.2, KID_CHARGE: 0.65,
-  TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.5, TANK_SHELL: 40, TANK_SPLASH: 3.4, TANK_RESPAWN: 30,
+  // Sleds: push speed, top speed, how hard hills pull, and the bonk when you ride into someone.
+  SLED_PUSH: 10.5, SLED_MAX: 21, SLED_HILL: 26, SLED_BONK: 9, SLED_CHILL: 35, SLED_GAP: 1.5,
+  TANK_HP: 16, TANK_SPEED: 7, TANK_TURN: 1.6, TANK_EVERY: 1.2, TANK_SHELL: 46, TANK_SPLASH: 5, TANK_WRECK: 2.4, TANK_RAM: 45, WRECK_BACK: 50, TANK_RESPAWN: 30,
 };
 
 // A bomb or shell bounces off whatever it hit instead of stopping.
@@ -81,8 +83,8 @@ export const MON = {
 };
 export const monType = (id) => { const m = /^mon\d+:(\w+)$/.exec(String(id)); return m && MON[m[1]] ? m[1] : null; };
 // Did a ball going from -> to touch this monster (feet at x,y,z)? A bit generous: they're for all ages.
-export function monHit(from, to, m) {
-  const K = MON[m.type], d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), n = Math.max(1, Math.ceil(d / 0.25)), rr = (K.r + C.BALL_R + 0.12) ** 2;
+export function monHit(from, to, m, extra = 0) {
+  const K = MON[m.type], d = Math.hypot(to[0] - from[0], to[1] - from[1], to[2] - from[2]), n = Math.max(1, Math.ceil(d / 0.25)), rr = (K.r + C.BALL_R + 0.12 + extra) ** 2;
   for (let i = 1; i <= n; i++) {
     const t = i / n, y = from[1] + (to[1] - from[1]) * t - m.y;
     if (y < -0.1 || y > K.h + 0.15) continue;
