@@ -1,0 +1,1 @@
+{"name":"dead-air","type":"module","private":true,"scripts":{"test":"node mission-test.mjs && node guest.mjs && node reconnect.mjs","build":"node build.cjs"},"dependencies":{"three":"0.187.0"},"devDependencies":{"esbuild":"0.28.2"}}
