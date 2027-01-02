@@ -1,0 +1,71 @@
+RIFTBORNE   /   FRONTIER                                          2.2
+
+PLAY ONLINE
+
+https://ctwadden.github.io/snowball-ops/riftborne/
+
+Open the link in Safari or Chrome. Select Play with friends, choose a mode and room size, keep Online selected, then press Create room. Wait for Online room open. Choose Copy invite link and send that room link to a friend. They tap Join friend. When you see the connection count change, press Launch squad. The general game link is permanent while the site is published. A room is temporary and requires the host to stay connected. Rivals can draw if both sides reach five on the same tick.
+
+HOLD HAVEN
+
+On a computer, open Riftborne-Frontier.html in Safari or Chrome. For the best reflections choose Settings → Graphics → High detail. Use Balanced or Performance if you need a smoother frame rate. For iPad, open the GitHub Pages address above in Safari or use the Mac Wi-Fi launcher described below.
+
+1. Select Defend Haven. If you have a save, Replay Haven lets you try the siege without overwriting it. Choose Continue campaign to advance that save.
+2. Start with the Rift launcher. Defend now deploys a mortar, sentry and Skyguard. Plan defences gives you 90 seconds to prepare the first wave and 45 seconds between waves. In solo the timer pauses inside Command. Choose Prepare on foot to run the clock, or Start wave to fight immediately.
+3. Face the walker. Hold F and click, or hold Track and the orange fire button on iPad. Move out of red impact circles. Press V or tap Strike while facing enemies to call in orbital fire. It recharges in 24 seconds.
+4. Follow the gold markers. Press E or tap Escort within 10 m, or stop next to a gold marker for half a second. Three engineers arrive in each wave. Bring at least four of the six to safety and keep the shelter standing. When the road clears you have 35 seconds to get any remaining engineers moving. Command → Squad → Evacuate sends your troops to help.
+5. After victory, choose Return to town → Go to hangar. Approach your Kestrel, board it and jump to orbit. Open the star chart to travel.
+
+WEAPONS
+
+Use 1–5, tap Swap, or open Command → Armoury. The colony lends you all five weapons here. Your personal equipment returns when you leave.
+
+1  Pulse blaster   Rapid fire against infantry. Stop firing briefly to cool it.
+2  Arc sabre       Swing at close range to strike and deflect shots.
+3  Scatter laser   Hit a group near the shelter.
+4  Rail lance      Pick off a captor at long range.
+5  Rift launcher   Three guided rockets with splash damage. One reloads every 3.6 seconds.
+
+Command → Defences offers rangers, snares, sentries, shields, mortars and Skyguard. Select a weapon, then a road post. Select the same weapon and post to recover the supply. A mortar on the inner north post can hit the walker. Skyguard shoots incoming landing craft. Auto deploy fills available posts using your supply.
+
+PLAY WITH A FRIEND ON YOUR WI-FI
+
+1. Unzip this folder on the Mac. Use the same trusted Wi-Fi on both devices.
+2. Double-click Play-on-iPad.command on the Mac. It uses Node.js. Keep the Mac awake and leave Terminal open. If needed, open the first address printed in Terminal.
+3. Open the game on the Mac by clicking the address below the QR code. To host on an iPad instead, scan this first QR code with the iPad camera and open it in Safari. Hold the iPad sideways.
+4. In the game, choose Play with friends. Pick a battle, choose 2 or 4 players and press Create room. Keep the Wi-Fi option selected.
+5. Have the other player scan the NEW QR code inside the room, or send them the link from Copy invite link. If the browser selects the address, choose Copy. Your friend taps Join friend. Wait for the connected count to change, then press Launch squad.
+6. Keep the game in front while playing. Control + C in the Mac Terminal closes the Wi-Fi server. Starting again generates a new address and room.
+
+The first QR opens the game. The second QR invites a friend to your specific room. The link works only on this Wi-Fi while the launcher is running. Some guest networks keep devices apart. If that happens, use your usual home network.
+
+PLAY FROM DIFFERENT HOMES
+
+On a computer, open Riftborne-Frontier.html in Chrome or Safari. Go to Play with friends and choose Online. On the Mac Wi-Fi launcher choose Online · other networks. Pick a mode, create a room and wait for Online room open.
+
+If your friend already has Frontier, send the six-character room code. They open Play with friends, choose Online, enter the code and select Join room.
+
+Otherwise, use Download invite file and send the generated HTML file. Your friend saves the file, opens it in a desktop browser and chooses Join friend. It includes the game and your room information. Your campaign stays on your device.
+
+Internet rooms use PeerJS signalling and a direct browser connection. Both sides must stay online. A restrictive router, VPN, browser or school network can block peer connections. Only invite trusted players. If a device leaves, reopen the invitation while the leader is still hosting.
+
+GAME TYPES
+
+Co-op · Colony invasion
+Defend the same settlement. The host chooses Defend now or Plan defences on the Hold Haven briefing. Guests can change roles in Command. Open Command → Squad to change between ground rescue, command, air support and orbit. The battle clock keeps running in the online command panel.
+
+Rivals · Space dogfight / Ground battle
+The first guest opposes the host. With four players, pilots 1 and 3 are Haven, pilots 2 and 4 are Veyr. First team to five wins. The host can start a rematch.
+
+Co-op · Host campaign / Rivals · Host campaign
+These use the host’s campaign. In Rivals, the opposing pilot can order a raid from the star chart. For a save in a town, return to the hangar in solo first. Quick battles and guest sessions leave existing saves alone.
+
+CAMPAIGN
+
+Visit allied settlements, follow the amber lift to the hidden camp, trade with residents and build facilities. Trust below 40 risks a revolt after 90 seconds away. Use relief shipments to raise trust. Choose Go to hangar to travel.
+
+Desktop controls include the mouse for aim, W A S D to move, Click or R to shoot, F to track, N for Command, E to interact, P for Menu and Tab to free the cursor. On iPad, steer with the left stick, drag the view to turn, and hold Track or Fire. Tap a nearby action to interact. Look in Field Manual for more.
+
+Export your campaign in Settings before changing the browser, device or site. Saves are stored in the current browser. Use Settings → Import on the title screen to move a save.
+
+The Publish folder holds the web page and its two images. Keep those three files together. The game source is under src and the stage comparisons are in Lab.

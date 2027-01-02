@@ -1,0 +1,1 @@
+{"name":"riftborne","version":"3.0.0","type":"module","private":true,"scripts":{"build":"node build.mjs","test":"node --test tests/*.test.js"},"dependencies":{"three":"0.170.0"},"devDependencies":{"esbuild":"0.25.12"}}

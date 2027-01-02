@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><head>
+<meta charset="utf-8"><meta name="squad" content=""><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="theme-color" content="#070f18"><title>Riftborne 3.0 · Rift Siege</title><meta name="description" content="Survive the Rift Siege, defend Haven solo, invite your squad for co-op, or challenge a friend to a dogfight. Play on desktop or iPad.">
+<style>/*STYLE*/</style></head><body>
+<div id="art"></div><div id="cinders"></div>
+<canvas id="game"></canvas>
+<div id="hud" hidden>
+<div id="shade"></div><div id="shieldFX" hidden><svg width="100%" height="100%"><defs><pattern id="cells" width="72" height="41.57" patternUnits="userSpaceOnUse"><path d="M-12 0H12L24 20.785 12 41.57H-12M24 20.785H48L60 0H84M48 20.785 60 41.57H84" fill="none" stroke="#84f6ff" stroke-width="1.6"/></pattern></defs><rect width="100%" height="100%" fill="url(#cells)"/></svg></div><div id="damage"></div><div id="markers"></div>
+<div id="mission"><div id="place"></div><strong id="order"></strong><span id="task"></span><span id="controlStatus"></span></div>
+<div id="lance" hidden></div><div id="toolbar"></div><div id="raid"></div>
+<div id="scanner" hidden>
+ <div id="radarStatus"></div><div id="plot"></div><div id="scale"></div>
+ <button id="turnBack" data-do="about" aria-label="Turn 180 degrees"><span>↶</span> Turn 180°</button>
+</div>
+<div id="incoming" hidden><svg viewBox="0 0 120 120" fill="none"><path d="M35 19Q60 4 85 19" stroke="#ff5038" stroke-width="4"/><path d="M56 10L60 5L64 10" stroke="#ffd0a5" stroke-width="2"/></svg></div>
+<div id="fireControl"></div><div id="crew"></div>
+<div id="salvo" hidden>
+ <div id="laser"></div>
+ <button id="pulse" aria-label="Defensive pulse"></button>
+ <button id="missile" aria-label="Fire seeker missile"></button>
+ <button id="torpedo" aria-label="Launch heavy torpedo"></button>
+</div>
+<div id="reticle"><i></i></div><div id="hitmark">×</div>
+<div id="instruments"></div><div id="message"></div><div id="support"></div><div id="interact"></div><div id="capture"></div>
+<div id="siegeTop" hidden></div><div id="siegeCore" hidden></div><div id="banner" role="status"></div><div id="numbers"></div>
+<div id="vitals"></div><div id="arms"></div><div id="tips"></div>
+<div id="touch"></div><div id="fade"></div><div id="death"></div>
+</div>
+<div id="valeHUD" role="status" hidden></div>
+<main id="ui"></main>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<div id="toast" role="status"></div>
+<script>/*PEER*/</script>
+<script>/*GAME*/</script>
+</body></html>
