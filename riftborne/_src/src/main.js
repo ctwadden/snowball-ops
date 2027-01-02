@@ -5,7 +5,7 @@ import {guideRequested} from './guide.js'
 import {dispatch,vignette,trailer,defend} from './transmission.js'
 import {rack} from './battery.js'
 import {downloadInvite} from './invite.js'
-import {visit,perspective,issue,joinDuty,advance,ensure} from './front.js'
+import {opening,visit,perspective,issue,joinDuty,advance,ensure} from './front.js'
 import {match,position,arena,enemySeat,roomUrl,readInvite,matchStep,options} from './party.js'
 import {commandPage,partyPage,matchPage} from './command.js'
 import {lanGame} from './link.js'
@@ -107,7 +107,8 @@ function start(state){
  if(net.side==='host')for(let c of net.connections.values())arrive(c.id)
  playing(true);panel=0
  if(s.colony){for(const p of s.pilots){p.shells??=3;p.loading??=0}}
- show(s.colony?.phase==='peace'?'signal':s.colony?'front':'');saveGame();if(!view)input.lock()
+ // A reload can land between winning and reading the ending. Show it once.
+ show(s.won&&!s.finale?'victory':opening(s)?'signal':s.colony?'front':'');saveGame();if(!view)input.lock()
 }
 function quit(){
  saveGame();net.close();s=null;playing(false);show('home')
@@ -138,6 +139,7 @@ function receive(id,m){
   if(view==='front'&&!s.colony||['scored','fallen'].includes(view)&&!finished())show('')
   if(s.colony?.phase==='done'&&prior?.colony?.phase!=='done')show('front')
   if(!prior?.colony&&s.colony){panel=3;show('front')}
+  if(prior&&!prior.won&&s.won)show('victory')
   if(s.colony?.phase==='raid'&&prior?.colony?.phase!=='raid'&&view==='front')show('')
   if(guestPause!==m.paused){guestPause=m.paused;input.clear();sound.quiet()}
   if(view==='room')show('')
@@ -147,7 +149,7 @@ function receive(id,m){
   if(!guestPause&&el('toast').textContent==='Flight leader paused the squad')el('toast').style.opacity=0
  }
 }
-function resume(){if(s?.report)delete s.report;show('');input.lock()}
+function resume(){if(s?.report)delete s.report;if(view==='victory'&&s&&net.side!=='guest'){s.finale=true;saveGame()};show('');input.lock()}
 function launchRoom(){
  if(net.side!=='host'||!net.online)return
  if(enemySeat(net.mode,1)&&!net.connections.size)return notify('Wait for a friend to join.')
@@ -433,7 +435,7 @@ function frame(now){
     display.prepare(current())
     for(let id of Object.keys(lastInput))if(now-lastInput[id]>350)inputs[id]={}
     inputs[0]=live()?input.sample():{}
-    let oldFront=s.colony?.phase,win=s.won,old=s.phase,credits=s.credits,split=Math.ceil(elapsed/.017)||1
+    let oldFront=s.colony?.phase,win=s.won,freed=s.liberated,old=s.phase,credits=s.credits,split=Math.ceil(elapsed/.017)||1
     for(let i=0;i<split;i++)(s.siege?siegeStep:s.match?matchStep:advance)(s,inputs,elapsed/split,display.env.obstacles)
     if(oldFront!==s.colony?.phase){
      saveGame()
@@ -447,7 +449,8 @@ function frame(now){
      }
      saveGame();show('debrief')
     }
-    if(!win&&s.won)show('victory')
+    if(!win&&s.won){delete s.finale;show('victory')}
+    else if(s.liberated!==freed)notify(s.msg)
     if(s.phase!==old||credits!==s.credits||now-checkpoint>5000){checkpoint=now;saveGame()}
    }
    if(net.side==='host'&&now-sendAt>=(s.colony?52:39)){

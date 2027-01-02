@@ -72,10 +72,15 @@ export function raid(s,i){
  return true
 }
 export function capture(s){
- const i=s.world;s.owners[i]=1;s.cleared[i]=true;s.liberated++;s.progress=0
- const bounty=1150+150*i+150*s.owners.filter(Boolean).length
+ const i=s.world
+ // The full bounty is paid once per world. Losing Haven and taking it back
+ // used to earn twice as much as holding it.
+ s.freed??=s.owners.map((o,j)=>!j||!!o)
+ const first=!s.freed[i]
+ s.freed[i]=true;s.owners[i]=1;s.cleared[i]=true;s.liberated++;s.progress=0
+ const bounty=first?1150+150*i+150*s.owners.filter(Boolean).length:300
  s.credits+=bounty
- record(s,worlds[i][0]+' liberated   +'+bounty+' CR')
+ record(s,worlds[i][0]+(first?' liberated':' retaken')+'   +'+bounty+' CR')
  if(s.owners.every(Boolean)&&!s.raid){s.won=true;record(s,'All six gates restored. The fleet is coming home.')}
  else if(!s.raid&&s.owners.filter(Boolean).length>1)s.nextRaid=22
 }
@@ -153,7 +158,9 @@ export function offers(s){
 export function purchase(s,id){
  let row=offers(s)[id]
  if(!row||!dock(s)||s.credits<row[2]||!['Buy','Repair','Pilot','Upgrade'].includes(row[3]))return false
- row[4]();s.credits-=row[2];record(s,row[0]+'  /  '+row[3]);return true
+ row[4]();s.credits-=row[2]
+ const done={Buy:'Purchased',Repair:'Repaired',Pilot:'Ready to fly',Upgrade:'Upgraded'}[row[3]]
+ record(s,offers(s)[id][0]+'  /  '+done);return true
 }
 export function snapshot(s){
  const out=JSON.parse(JSON.stringify(s));out.pilots=out.pilots.slice(0,1);delete out.pilots[0].tapUntil;delete out.pilots[0].tapTool;out.events=[];delete out.report;out.ordnance=out.ordnance.filter(m=>m.owner===0);out.bolts=out.bolts.filter(b=>b.owner===0||b.owner>4)
@@ -165,6 +172,7 @@ export function restore(json){
  if(s.pods===undefined)s.pods=[]
  if(!Array.isArray(s.pods)||s.pods.length>12||s.pods.some(a=>!a||![a.x,a.y,a.z,a.until,a.id].every(Number.isFinite)))throw Error('Invalid salvage')
  validateStrike(s)
+ if(s.freed!==undefined&&(!arr(s.freed,6)||s.freed.some(v=>typeof v!=='boolean')))throw Error('Invalid bounty record')
  delete s.report
  if(s.integrity===undefined)s.integrity=newSites()
  if(!arr(s.integrity,6)||s.integrity.some((row,i)=>!arr(row,10)||row.some((n,j)=>!Number.isFinite(n)||n<0||n>sites(i)[j].max)))throw Error('Invalid outpost')

@@ -219,6 +219,9 @@ function control(s,p,k,dt,obs,sky,volley=null){
  }
  k.tap=false
 }
+// Two ships circling each other have no anchor, so a dogfight could slide past
+// the patrol boundary where no pilot can follow. Keep it around the squad.
+const dogfight=150
 function ai(s,b,dt,obs,sky){
  if(!b.hp||b.part)return
  const t=nearest(s,b),target=t||s.pilots[0],n=b.seed,u=s.time
@@ -235,12 +238,23 @@ function ai(s,b,dt,obs,sky){
  if(s.phase==='air'){
   const off=b.evil?60:20,side=b.seed%2===0?1:-1
   const lead=b.evil?100+sin(u*.6)*80:30+cos(u*.53)*8
-  const home=b.evil?target:s.pilots[0],theta=home.yaw+(b.evil?.52*sin(u*.71+b.seed):0)
+  const home=b.evil?target:s.pilots[0]
+  // Scouts commit to a heading and react late. Mirroring every turn kept them
+  // permanently off the nose, so a pilot who tracked one circled forever.
+  if(b.evil)b.course=b.course===undefined?home.yaw:b.course+wrap(home.yaw-b.course)*min(1,1.1*dt)
+  const theta=b.evil?b.course+.52*sin(u*.71+b.seed):home.yaw
   x=home.x-sin(theta)*lead+side*off*cos(theta)
   z=home.z-cos(theta)*lead-side*off*sin(theta)
   y=max(safeY(x,z,s.world)+12,home.y+(b.evil?12*sin(u*.61):4+cos(u*1.1)*4))
  }
  if(b.leader){z=target.z-95;y=target.y+18*sin(u*.4);x=target.x+64*sin(u*.215)}
+ if(s.phase==='orbit'){
+  const home=s.pilots.reduce((a,p)=>dist(p,b)<dist(a,b)?p:a),away=hypot(x-home.x,y-home.y,z-home.z)
+  if(away>dogfight){
+   const f=dogfight/away
+   x=home.x+(x-home.x)*f;y=home.y+(y-home.y)*f;z=home.z+(z-home.z)*f
+  }
+ }
  let length=hypot(x-b.x,y-b.y,z-b.z)||1, step=min(1,(s.phase==='air'?(b.evil?74:130):sky?22:2.35)*dt/length)
  b.x+=(x-b.x)*step;b.z+=(z-b.z)*step;b.y+=(y-b.y)*step
  if(s.phase==='air')b.y=max(b.y,safeY(b.x,b.z,s.world))
@@ -290,8 +304,9 @@ function threats(s,dt){
   }
  }else if(s.nextRaid>0&&(s.nextRaid-=dt)<=0){
   let options=s.owners.flatMap((o,i)=>o&&i!==s.world?[i]:[])
-  if(options.length)raid(s,options[s.defended%options.length])
-  else if(isAllied(s))raid(s,s.world)
+  const sent=options.length?raid(s,options[s.defended%options.length]):!isAllied(s)||raid(s,s.world)
+  // The fleet cannot launch while the lead pilot is down. Try again shortly.
+  if(!sent)s.nextRaid=5
  }
 }
 export function tick(s,inputs,dt,obstacles=[]){

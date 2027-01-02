@@ -97,9 +97,13 @@ body,button,#game{-webkit-touch-callout:none;-webkit-user-select:none}
 #interact:empty,#instruments:empty{display:none}
 #interact button,#interact span{border:1px solid #bddbf250;background:#071726ed;padding:0 18px;min-height:46px;gap:9px;border-radius:3px}
 #interact span{display:grid;place-content:center;font-weight:500;font-size:14px}
+/* The id selector above outranks .primary, which left dark text on a dark button. */
+#interact .primary{background:linear-gradient(108deg,#ffac64,#ff883d)}
 #interact .primary kbd{color:#0a1a2a;border-color:#0a1a2a55}
 #interact button:hover{border-color:var(--ice)}
 #interact.air{bottom:7%}#interact.seated{bottom:24%}
+/* Keep notices clear of the flight buttons. */
+#hud:not([hidden]):has(#interact.air button)~#toast{bottom:25%}
 #instruments{position:absolute;left:50%;transform:translateX(-50%);bottom:18%;color:#dffaff;background:#021522d1;white-space:nowrap;padding:8px 13px;border-top:1px solid #87e5f5aa;font:600 12px var(--mono);letter-spacing:.05em}
 #instruments strong{color:#9ef7ff}
 #touch,.touch #tips{display:none}

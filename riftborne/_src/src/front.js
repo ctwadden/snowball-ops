@@ -81,8 +81,10 @@ function depart(s){
  delete s.colony
  for(const p of s.pilots){if(!s.guns.includes(p.gun))p.gun=0;delete p.shells;delete p.loading;delete p.aiding;delete p.aidTime;delete p.duty;delete p.under;delete p.changeAt}
  encounter(s,'ground')
- mark(s,s.owners[s.world]?'Back at the hangar  /  Approach your fighter':'Uprising  /  Take back the relay')
+ mark(s,s.owners[s.world]?'Back at the hangar  /  Approach your fighter':worlds[s.world][0]+' has fallen  /  Take back the relay')
 }
+// The opening distress call belongs to Haven's first defence, not to every town.
+export const opening=s=>s.colony?.phase==='peace'&&!s.world&&!s.won&&!s.liberated&&!s.districts?.[0].held
 export function muster(s,mode){
  const c=s.colony
  if(!c||c.phase!=='peace'||!['protect','occupy'].includes(mode))return false
@@ -324,7 +326,11 @@ export function advance(s,inputs,dt,obstacles=[]){
    const r=ensure(s);r.trust=Math.max(45,r.trust);r.unrest=0;r.mode='liberated';r.stock=Math.max(10,r.stock)
   }
   if(s.phase==='ground'&&s.owners[s.world]&&(!own||old==='land'||old==='approach'||s.raid?.world===s.world)&&s.pilots.every(p=>!p.evil)){
-   if(visit(s)&&s.raid?.world===s.world)muster(s,'protect')
+   const news=own?'':s.msg
+   if(visit(s)){
+    if(news)mark(s,news)
+    if(s.raid?.world===s.world)muster(s,'protect')
+   }
   }
   return
  }

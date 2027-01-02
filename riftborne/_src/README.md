@@ -8,6 +8,16 @@ The first campaign mission begins with a live 3D distress call. The scene runs i
 
 The mission has a 90-second optional setup, two waves of three engineers and a 45-second resupply period. Rescue at least four and protect the shelter. After the roads clear, the carrier takes anyone still waiting after 35 seconds. Escort them yourself or order a squad to evacuate. High detail adds a second camera pass for reflections. Lower graphics settings are available on mobile.
 
+## Campaign fixes, January 2027
+
+Found by playing the full campaign from a new save to the ending. `tests/playthrough.test.js` covers each one.
+
+- Orbit dogfights stay around the squad instead of drifting out of reach.
+- Atmosphere scouts can be hit at every thruster level.
+- Continuing a save shows the town page, or the ending once if it was missed.
+- The full liberation bounty is paid once per world. A retake pays 300 CR.
+- The main action prompt is readable, and capture bounties and shipyard receipts are correct.
+
 ## Version 3.0
 
 **Rift Siege** is a new endless survival mode on all six worlds, for one, two or four pilots. Waves mix five Veyr types, and a Harbinger boss lands every fifth wave. Pilots dash, fill an Overdrive meter, build score streaks and choose one of three upgrades after each wave. Best scores are stored with the player's settings. The mode never touches a campaign save.
